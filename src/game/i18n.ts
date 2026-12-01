@@ -6,6 +6,7 @@ export interface Translations {
   quickSkirmish: string;
   leaderboards: string;
   controlsHint: string;
+  controlsHintMobile: string;
   offlineRank: string;
   winRate: string;
   streak: string;
@@ -127,6 +128,7 @@ export const I18N: Record<Language, Translations> = {
     quickSkirmish: 'Đấu Nhanh AI',
     leaderboards: 'Bảng Xếp Hạng',
     controlsHint: 'Kéo điểm để điều quân · Kéo nối nhiều điểm để tổng công · Nhấp đúp nâng cấp · A Chọn tất cả · Space Tạm dừng',
+    controlsHintMobile: 'Chạm & kéo để xuất quân · Vuốt qua nhiều nhà để tổng công · Chạm 2 lần nâng nhà',
     offlineRank: 'Hạng',
     winRate: 'Tỉ lệ thắng',
     streak: 'Chuỗi thắng',
@@ -271,6 +273,7 @@ export const I18N: Record<Language, Translations> = {
     quickSkirmish: 'Quick Skirmish',
     leaderboards: 'Leaderboards',
     controlsHint: 'Drag to dispatch · Sweep nodes to chain-attack · Double-click to upgrade · A Select All · Space Pause',
+    controlsHintMobile: 'Touch & drag to attack · Sweep houses to chain-send · Double-tap to upgrade',
     offlineRank: 'Rank',
     winRate: 'Win Rate',
     streak: 'Streak',

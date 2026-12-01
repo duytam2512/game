@@ -20,31 +20,31 @@ export function SkirmishModal({
   const [config, setConfig] = useState<SkirmishConfig>(initialConfig);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-4">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.skirmishTitle}
-        className="surface-panel w-full max-w-lg max-h-[92vh] flex flex-col rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-lg max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-[#1f2429] tracking-tight">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+          <div className="min-w-0">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1f2429] tracking-tight truncate">
               {t.skirmishTitle}
             </h2>
-            <p className="text-xs text-[#4f5963] mt-1">{t.skirmishSubtitle}</p>
+            <p className="text-[11px] sm:text-xs text-[#4f5963] mt-0.5 sm:mt-1 line-clamp-2">{t.skirmishSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto war-scroll p-5 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto war-scroll p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Factions */}
           <div>
             <label className="block text-xs font-bold text-[#1f2429] mb-2">
@@ -56,7 +56,7 @@ export function SkirmishModal({
                   key={count}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, factionsCount: count }))}
-                  className={`min-h-[44px] rounded-lg text-sm font-mono-num font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] rounded-xl sm:rounded-lg text-sm font-mono-num font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                     config.factionsCount === count
                       ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
                       : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
@@ -79,7 +79,7 @@ export function SkirmishModal({
                   key={size}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, mapSize: size }))}
-                  className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-1.5 sm:px-2 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold border-[1.5px] transition-all truncate cursor-pointer ${
                     config.mapSize === size
                       ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
                       : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
@@ -170,18 +170,18 @@ export function SkirmishModal({
           </div>
         </div>
 
-        <div className="px-5 sm:px-6 py-4 border-t border-[#1f2429]/20 bg-[#ecebe3] flex items-center justify-end gap-3">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[#1f2429]/20 bg-[#ecebe3] grid grid-cols-2 sm:flex items-center sm:justify-end gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="btn-ink-paper min-h-[44px] px-4 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-all"
+            className="btn-ink-paper min-h-[46px] sm:min-h-[44px] px-4 rounded-xl sm:rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-all flex items-center justify-center"
           >
             {t.cancel}
           </button>
           <button
             type="button"
             onClick={() => onStartSkirmish(config)}
-            className="btn-ink-primary min-h-[44px] px-5 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all"
+            className="btn-ink-primary min-h-[46px] sm:min-h-[44px] px-4 sm:px-5 rounded-xl sm:rounded-lg text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-all"
           >
             <Swords className="w-4 h-4" />
             {t.startMatch}

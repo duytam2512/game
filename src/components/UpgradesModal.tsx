@@ -47,32 +47,32 @@ export function UpgradesModal({
   const maxTotalLevels = UPGRADE_DEFS.reduce((a, d) => a + d.maxLevel, 0);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.upgradesTitle}
-        className="surface-panel w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-4xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1f2429] tracking-tight">
+            <h2 className="font-display text-xl sm:text-3xl font-bold text-[#1f2429] tracking-tight truncate">
               {t.upgradesTitle}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#4f5963]">
-              <span>{t.upgradesSubtitle}</span>
-              <span aria-hidden="true">·</span>
+            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-[#4f5963]">
+              <span className="hidden sm:inline">{t.upgradesSubtitle}</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
               <span className="font-mono-num font-bold text-[#1f2429]">
                 {totalLevels}/{maxTotalLevels} {t.levelLabel}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="bg-[#f8f7f2] border-[1.5px] border-[#1f2429] rounded-lg px-3.5 h-11 flex items-center gap-2 shadow-[2px_2px_0_rgba(31,36,41,0.75)]">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="bg-[#f8f7f2] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg px-2.5 sm:px-3.5 h-10 sm:h-11 flex items-center gap-1.5 sm:gap-2 shadow-[2px_2px_0_rgba(31,36,41,0.75)]">
               <Coins className="w-4 h-4 text-[#d97706] shrink-0" />
-              <span className="font-mono-num text-base font-bold text-[#b45309]">
+              <span className="font-mono-num text-sm sm:text-base font-bold text-[#b45309]">
                 {gold.toLocaleString()}
               </span>
               <span className="text-xs font-semibold text-[#525c66] hidden sm:inline">
@@ -84,7 +84,7 @@ export function UpgradesModal({
               type="button"
               onClick={onClose}
               aria-label={t.close}
-              className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
+              className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -92,8 +92,8 @@ export function UpgradesModal({
         </div>
 
         {/* Upgrades Grid */}
-        <div className="flex-1 overflow-y-auto war-scroll p-4 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex-1 overflow-y-auto war-scroll p-3 sm:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             {UPGRADE_DEFS.map((def) => {
               const Icon = UPGRADE_ICON[def.key];
               const level = save.profile.upgrades[def.key] ?? 0;
@@ -109,7 +109,7 @@ export function UpgradesModal({
               return (
                 <div
                   key={def.key}
-                  className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429] shadow-[3px_3px_0_rgba(31,36,41,0.78)] rounded-lg p-4 flex flex-col justify-between gap-4"
+                  className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.78)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.78)] rounded-xl sm:rounded-lg p-3.5 sm:p-4 flex flex-col justify-between gap-3 sm:gap-4"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">

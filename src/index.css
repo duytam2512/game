@@ -53,16 +53,28 @@
   background-image: radial-gradient(rgba(31, 36, 41, 0.1) 1px, transparent 1px);
   background-size: 18px 18px;
   border: 1.5px solid #1f2429;
-  box-shadow: 6px 6px 0 rgba(31, 36, 41, 0.88);
+  box-shadow: 4px 4px 0 rgba(31, 36, 41, 0.86);
   color: #1f2429;
+}
+
+@media (min-width: 640px) {
+  .surface-panel {
+    box-shadow: 6px 6px 0 rgba(31, 36, 41, 0.88);
+  }
 }
 
 /* Crisp Architectural Ink-on-Paper HUD Card */
 .surface-hud {
   background-color: rgba(246, 245, 239, 0.96);
   border: 1.5px solid #1f2429;
-  box-shadow: 3px 3px 0 rgba(31, 36, 41, 0.82);
+  box-shadow: 2px 2px 0 rgba(31, 36, 41, 0.8);
   color: #1f2429;
+}
+
+@media (min-width: 640px) {
+  .surface-hud {
+    box-shadow: 3px 3px 0 rgba(31, 36, 41, 0.82);
+  }
 }
 
 /* Architectural Primary Ink-Stamp Action Button */
@@ -88,8 +100,14 @@
 .btn-ink-paper {
   background-color: #f6f5ef;
   border: 1.5px solid #1f2429;
-  box-shadow: 3px 3px 0 rgba(31, 36, 41, 0.85);
+  box-shadow: 2px 2px 0 rgba(31, 36, 41, 0.84);
   color: #1f2429;
+}
+
+@media (min-width: 640px) {
+  .btn-ink-paper {
+    box-shadow: 3px 3px 0 rgba(31, 36, 41, 0.85);
+  }
 }
 
 .btn-ink-paper:hover {
@@ -120,6 +138,15 @@
 
 .war-scroll::-webkit-scrollbar-thumb:hover {
   background: #525c66;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

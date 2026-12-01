@@ -68,9 +68,23 @@ export function TitleOverlay({
             ? t.syncOffline
             : t.syncCheck;
 
+  const syncLabelShort = updateAvailable
+    ? t.syncApplyNow
+    : syncState === 'checking'
+      ? t.syncChecking
+      : syncState === 'updating'
+        ? t.syncUpdating
+        : syncState === 'up-to-date'
+          ? t.syncUpToDate
+          : syncState === 'offline'
+            ? t.syncOffline
+            : language === 'vi'
+              ? 'Đồng bộ'
+              : 'Sync';
+
   return (
     <div className="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-y-auto war-scroll">
-      {/* Subtle architectural paper scrim on left only so the live pen-and-ink battlefield stays crisp on the right */}
+      {/* Subtle architectural paper scrim on left/bottom so the live pen-and-ink battlefield stays visible */}
       <div
         className="fixed inset-0 pointer-events-none"
         style={{
@@ -79,16 +93,16 @@ export function TitleOverlay({
         }}
       />
 
-      {/* Dedicated Non-Overlapping Top Utility Bar */}
-      <header className="relative z-20 flex-none flex items-center justify-between sm:justify-end flex-wrap gap-2 px-4 sm:px-6 pt-[max(0.85rem,env(safe-area-inset-top))] pb-2 pointer-events-none">
-        <div className="flex items-center flex-wrap gap-2 pointer-events-auto">
+      {/* Dedicated Single-Row Mobile / Desktop Top Utility Bar */}
+      <header className="relative z-20 flex-none flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1.5 sm:pb-2 pointer-events-none">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto min-w-0">
           <PWAInstallButton language={language} compact />
           <button
             type="button"
             onClick={updateAvailable ? onApplyUpdate : onSyncNow}
             disabled={syncState === 'checking' || syncState === 'updating'}
             title={syncLabel}
-            className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-70 ${
+            className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-70 ${
               updateAvailable ? 'btn-ink-primary' : 'btn-ink-paper'
             }`}
           >
@@ -103,16 +117,17 @@ export function TitleOverlay({
                       : 'text-[#2563eb]'
               }`}
             />
-            <span>{syncLabel}</span>
+            <span className="sm:hidden">{syncLabelShort}</span>
+            <span className="hidden sm:inline">{syncLabel}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <div className="surface-hud flex items-center rounded-lg p-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
+          <div className="surface-hud flex items-center rounded-xl sm:rounded-lg p-0.5 sm:p-1">
             <button
               type="button"
               onClick={() => onChangeLanguage('vi')}
-              className={`min-h-[36px] px-3 text-xs font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 language === 'vi'
                   ? 'bg-[#1f2429] text-[#f5f4ee]'
                   : 'text-[#4f5963] hover:text-[#1f2429]'
@@ -123,7 +138,7 @@ export function TitleOverlay({
             <button
               type="button"
               onClick={() => onChangeLanguage('en')}
-              className={`min-h-[36px] px-3 text-xs font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 language === 'en'
                   ? 'bg-[#1f2429] text-[#f5f4ee]'
                   : 'text-[#4f5963] hover:text-[#1f2429]'
@@ -138,25 +153,23 @@ export function TitleOverlay({
             onClick={onToggleMute}
             aria-label={muted ? t.soundOff : t.soundOn}
             title={muted ? t.soundOff : t.soundOn}
-            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all cursor-pointer"
+            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
         </div>
       </header>
 
-      {/* Main Left Architectural Sketchbook Drafting Card */}
-      <div className="relative z-10 flex-1 flex items-center px-4 sm:px-10 lg:px-14 py-3">
-        <div className="surface-panel max-w-[460px] w-full rounded-xl p-5 sm:p-6 pointer-events-auto">
+      {/* Main Architectural Sketchbook Drafting Card */}
+      <div className="relative z-10 flex-1 flex items-end sm:items-center px-3 sm:px-10 lg:px-14 py-2 sm:py-3">
+        <div className="surface-panel max-w-[460px] w-full rounded-2xl sm:rounded-xl p-4 sm:p-6 pointer-events-auto">
           {/* Pen-and-Ink Emblem + Title Lockup */}
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3 sm:gap-3.5">
             <svg
-              width="56"
-              height="56"
               viewBox="0 0 60 60"
               fill="none"
               aria-hidden="true"
-              className="shrink-0"
+              className="w-11 h-11 sm:w-14 sm:h-14 shrink-0"
             >
               <rect
                 x="3"
@@ -197,17 +210,17 @@ export function TitleOverlay({
               <circle cx="47" cy="18" r="3.6" fill="#059669" stroke="#1f2429" strokeWidth="1.4" />
             </svg>
             <div className="min-w-0">
-              <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#1f2429] leading-none">
+              <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#1f2429] leading-none">
                 POINT WAR
               </h1>
-              <p className="text-xs sm:text-sm text-[#4e5862] mt-1 leading-snug">
+              <p className="text-[11px] sm:text-sm text-[#4e5862] mt-1 leading-snug line-clamp-2">
                 {t.subtitle}
               </p>
             </div>
           </div>
 
           {/* Unboxed Offline Standing Metadata Line */}
-          <div className="mt-4 mb-5 py-2.5 border-y border-[#1f2429]/20 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#46505a]">
+          <div className="mt-3 sm:mt-4 mb-3.5 sm:mb-5 py-2 sm:py-2.5 border-y border-[#1f2429]/20 flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-[#46505a]">
             <span className="font-bold text-[#1f2429]">{save.profile.callsign}</span>
             <span className="text-[#8a939c]" aria-hidden="true">·</span>
             <span className="font-mono-num font-bold" style={{ color: div.accent }}>
@@ -237,11 +250,11 @@ export function TitleOverlay({
           </div>
 
           {/* Primary + Secondary CTAs (>= 44px touch targets) */}
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={onOpenCampaign}
-              className="btn-ink-primary w-full min-h-[50px] px-4 rounded-lg font-semibold text-base flex items-center justify-between transition-all duration-150 cursor-pointer"
+              className="btn-ink-primary w-full min-h-[48px] sm:min-h-[50px] px-4 rounded-xl sm:rounded-lg font-semibold text-[15px] sm:text-base flex items-center justify-between transition-all duration-150 cursor-pointer"
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
                 <Crosshair className="w-4 h-4 shrink-0" />
@@ -255,7 +268,7 @@ export function TitleOverlay({
             <button
               type="button"
               onClick={onOpenUpgrades}
-              className="btn-ink-paper w-full min-h-[46px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between transition-all duration-150 cursor-pointer"
+              className="btn-ink-paper w-full min-h-[44px] sm:min-h-[46px] px-4 rounded-xl sm:rounded-lg font-semibold text-sm flex items-center justify-between transition-all duration-150 cursor-pointer"
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
                 <Wrench className="w-4 h-4 text-[#d97706] shrink-0" />
@@ -269,11 +282,11 @@ export function TitleOverlay({
               </span>
             </button>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={onOpenSkirmish}
-                className="btn-ink-paper min-h-[46px] px-3.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
+                className="btn-ink-paper min-h-[44px] sm:min-h-[46px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
               >
                 <Swords className="w-4 h-4 text-[#2563eb] shrink-0" />
                 {t.quickSkirmish}
@@ -282,7 +295,7 @@ export function TitleOverlay({
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="btn-ink-paper min-h-[46px] px-3.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
+                className="btn-ink-paper min-h-[44px] sm:min-h-[46px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
               >
                 <Trophy className="w-4 h-4 text-[#d97706] shrink-0" />
                 {t.leaderboards}
@@ -290,8 +303,26 @@ export function TitleOverlay({
             </div>
           </div>
 
-          {/* Compact Architectural Legend (5 base types) */}
-          <div className="mt-5 pt-4 border-t border-[#1f2429]/15 grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
+          {/* Mobile Compact 5-Base Strip (keeps card crisp on phones) */}
+          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-5 gap-1.5 sm:hidden">
+            {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
+              <div
+                key={kind}
+                className="flex flex-col items-center text-center gap-1"
+                title={t.nodeDescs[kind]}
+              >
+                <div className="w-8 h-8 rounded-lg bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center">
+                  <NodeKindIcon kind={kind} size={17} />
+                </div>
+                <span className="text-[10px] font-bold text-[#1f2429] leading-tight line-clamp-1">
+                  {t.nodeNames[kind]}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop/Tablet Full Architectural Legend */}
+          <div className="hidden sm:grid mt-5 pt-4 border-t border-[#1f2429]/15 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
             {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
               <div key={kind} className="flex items-start gap-2">
                 <div className="mt-0.5 w-7 h-7 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
@@ -311,10 +342,11 @@ export function TitleOverlay({
         </div>
       </div>
 
-      {/* Quiet Ink Footer Hint */}
-      <footer className="relative z-10 flex-none px-4 sm:px-10 lg:px-14 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-1 pointer-events-none">
-        <p className="inline-block bg-[#f4f3ed]/90 border border-[#1f2429]/25 rounded-md px-3 py-1 text-xs text-[#3b444d] font-medium">
-          {t.controlsHint}
+      {/* Quiet Ink Footer Hint (Touch hint on mobile, keyboard hint on desktop) */}
+      <footer className="relative z-10 flex-none px-3 sm:px-10 lg:px-14 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-1 pointer-events-none">
+        <p className="inline-block bg-[#f4f3ed]/90 border border-[#1f2429]/25 rounded-lg sm:rounded-md px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs text-[#3b444d] font-medium">
+          <span className="sm:hidden">{t.controlsHintMobile}</span>
+          <span className="hidden sm:inline">{t.controlsHint}</span>
         </p>
       </footer>
     </div>

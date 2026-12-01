@@ -45,22 +45,22 @@ export function CampaignModal({
   const clearedCount = Object.keys(save.mapRecords).length;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.campaignTitle}
-        className="surface-panel w-full max-w-5xl max-h-[90vh] flex flex-col rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-5xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1f2429] tracking-tight">
+            <h2 className="font-display text-xl sm:text-3xl font-bold text-[#1f2429] tracking-tight truncate">
               {t.campaignTitle}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#4f5963]">
-              <span>{t.campaignSubtitle}</span>
-              <span aria-hidden="true">·</span>
+            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-[#4f5963]">
+              <span className="hidden sm:inline">{t.campaignSubtitle}</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
               <span className="font-mono-num font-bold text-[#1f2429]">
                 {clearedCount}/{ALL_SECTORS.length} {t.sectorCleared}
               </span>
@@ -75,15 +75,15 @@ export function CampaignModal({
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Category Tabs: Classic Campaign / River & Bridges / World Countries */}
-        <div className="px-5 sm:px-6 py-3 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-lg overflow-x-auto max-w-full">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full sm:w-auto">
             {(
               [
                 ['campaign', t.tabClassic, Map],
@@ -95,7 +95,7 @@ export function CampaignModal({
                 key={key}
                 type="button"
                 onClick={() => setCategory(key)}
-                className={`min-h-[38px] px-3.5 text-xs font-bold rounded-md flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flex-1 sm:flex-initial min-h-[38px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === key
                     ? 'bg-[#1f2429] text-[#f5f4ee]'
                     : 'text-[#4b5560] hover:text-[#1f2429]'
@@ -108,7 +108,7 @@ export function CampaignModal({
           </div>
 
           {(category === 'river' || category === 'world') && (
-            <div className="text-xs font-medium text-[#1d4ed8] flex items-center gap-1.5">
+            <div className="text-[11px] sm:text-xs font-medium text-[#1d4ed8] flex items-center gap-1.5 px-1 sm:px-0">
               <Waves className="w-3.5 h-3.5 shrink-0" />
               <span>{t.riverHint}</span>
             </div>
@@ -116,8 +116,8 @@ export function CampaignModal({
         </div>
 
         {/* Sector Grid */}
-        <div className="flex-1 overflow-y-auto war-scroll p-4 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex-1 overflow-y-auto war-scroll p-3 sm:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {activeSectors.map((sector) => {
               const record = save.mapRecords[sector.id];
               const name = language === 'vi' ? sector.nameVi : sector.nameEn;
@@ -129,12 +129,12 @@ export function CampaignModal({
                   key={sector.id}
                   type="button"
                   onClick={() => onSelectSector(sector)}
-                  className="group text-left bg-[#f7f6f0] hover:bg-[#efeee6] border-[1.5px] border-[#1f2429] shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-lg p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
+                  className="group text-left bg-[#f7f6f0] hover:bg-[#efeee6] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
                 >
                   <div>
                     {/* Architectural Pen-and-Ink Mini Map Preview */}
                     <div
-                      className={`relative h-28 w-full rounded-md border border-[#1f2429]/60 mb-3 overflow-hidden ${
+                      className={`relative h-32 sm:h-28 w-full rounded-lg sm:rounded-md border border-[#1f2429]/60 mb-2.5 sm:mb-3 overflow-hidden ${
                         isOcean ? 'bg-[#c9d4da]' : 'bg-[#e5e6df]'
                       }`}
                     >

@@ -119,12 +119,15 @@ export function PWAInstallButton({ language, compact = false }: PWAInstallButton
       <button
         type="button"
         onClick={handleClick}
-        className={`btn-ink-paper flex items-center justify-center gap-2 rounded-lg font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer ${
-          compact ? 'min-h-[44px] px-3.5 text-xs' : 'min-h-[46px] px-4 text-sm w-full'
+        className={`btn-ink-paper flex items-center justify-center gap-1.5 sm:gap-2 font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer ${
+          compact
+            ? 'min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs'
+            : 'min-h-[46px] px-4 rounded-xl sm:rounded-lg text-sm w-full'
         }`}
       >
-        <Download className="w-4 h-4 text-[#2563eb] shrink-0" />
-        <span>{t.installApp}</span>
+        <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2563eb] shrink-0" />
+        <span className="sm:hidden">{language === 'vi' ? 'Tải app' : 'Install'}</span>
+        <span className="hidden sm:inline">{t.installApp}</span>
       </button>
 
       {guideModal}

@@ -68,6 +68,7 @@ export class PointWarEngine {
   private viewHeight = 720;
   private dpr = 1;
   private scale = 1;
+  private mobileVisualBoost = 1;
   private offsetX = 0;
   private offsetY = 0;
 
@@ -278,14 +279,16 @@ export class PointWarEngine {
     this.canvas.style.height = `${h}px`;
 
     // Safe margins for perimeter HUD (keep 85%+ clear, optimized for mobile notches/toolbars)
+    const isPhone = w < 640;
     const isNarrow = w < 768;
-    const padTop = this.isDemo ? 20 : isNarrow ? 78 : 68;
-    const padBottom = this.isDemo ? 20 : isNarrow ? 64 : 58;
-    const padSide = this.isDemo ? 18 : isNarrow ? 14 : 32;
+    const padTop = this.isDemo ? 16 : isPhone ? 74 : isNarrow ? 76 : 68;
+    const padBottom = this.isDemo ? 16 : isPhone ? 68 : isNarrow ? 64 : 58;
+    const padSide = this.isDemo ? 14 : isPhone ? 6 : isNarrow ? 12 : 32;
 
     const availW = Math.max(200, w - padSide * 2);
     const availH = Math.max(200, h - padTop - padBottom);
     this.scale = Math.min(availW / WORLD_WIDTH, availH / WORLD_HEIGHT);
+    this.mobileVisualBoost = !this.isDemo && this.scale < 0.54 ? 1.22 : this.scale < 0.58 ? 1.1 : 1;
     this.offsetX = (w - WORLD_WIDTH * this.scale) * 0.5;
     this.offsetY = padTop + (availH - WORLD_HEIGHT * this.scale) * 0.5;
   }
@@ -301,11 +304,11 @@ export class PointWarEngine {
   }
 
   private findNodeAt(wx: number, wy: number, extraRadius = 16): GameNode | null {
-    const touchBonus = this.viewWidth < 768 ? 11 : 0;
+    const touchBonus = this.viewWidth < 768 ? 16 : 0;
     let best: GameNode | null = null;
     let bestDistSq = Infinity;
     for (const node of this.nodes) {
-      const r = node.radius + extraRadius + touchBonus;
+      const r = node.radius * this.mobileVisualBoost + extraRadius + touchBonus;
       const dx = wx - node.x;
       const dy = wy - node.y;
       const dSq = dx * dx + dy * dy;
@@ -2199,11 +2202,12 @@ export class PointWarEngine {
   }
 
   private drawUnits(ctx: CanvasRenderingContext2D) {
+    const unitScale = this.mobileVisualBoost;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
       const vis = FACTION_VISUALS[u.owner];
-      const dotR = u.speed > BASE_UNIT_SPEED * 1.2 ? 8.3 : 7.6;
+      const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.3 : 7.6) * unitScale;
 
       // Hand-inked water ripple wake when wading across rivers or sea straits
       if (this.terrain && this.isPointInWater(u.x, u.y)) {
@@ -2267,9 +2271,11 @@ export class PointWarEngine {
   }
 
   private drawNodes(ctx: CanvasRenderingContext2D) {
+    const boost = this.mobileVisualBoost;
+    const textBoost = boost > 1 ? 1.15 : 1;
     for (const node of this.nodes) {
       const vis = FACTION_VISUALS[node.owner];
-      const r = node.radius * node.pulseScale;
+      const r = node.radius * node.pulseScale * boost;
       const isNeutral = node.owner === 'neutral';
 
       ctx.save();
@@ -2325,17 +2331,18 @@ export class PointWarEngine {
 
       // 4. High-contrast Charcoal Ink Unit Count Plaque anchored on lower front
       const countText = String(Math.floor(node.units));
-      ctx.font = `700 ${node.kind === 'citadel' ? 14 : 13.5}px "JetBrains Mono", monospace`;
+      const fontSize = Math.round((node.kind === 'citadel' ? 14 : 13.5) * textBoost * 10) / 10;
+      ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
       const textW = ctx.measureText(countText).width;
-      const plaqueW = Math.max(30, textW + 14);
-      const plaqueH = 20;
+      const plaqueW = Math.max(30 * textBoost, textW + 14 * textBoost);
+      const plaqueH = 20 * textBoost;
       const plaqueY = r * 0.58;
 
       ctx.fillStyle = isNeutral ? '#2f373f' : '#1f2429';
       ctx.strokeStyle = isNeutral ? '#f7f6f0' : vis.color;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 5);
+      ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 5 * textBoost);
       ctx.fill();
       ctx.stroke();
 

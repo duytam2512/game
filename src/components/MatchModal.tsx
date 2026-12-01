@@ -49,12 +49,12 @@ export function MatchModal({
     const advice = showAdvice ? getTacticalAdvice(meta, language, null) : null;
 
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-4">
+      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2.5 sm:p-4">
         <div
           role="dialog"
           aria-modal="true"
           aria-label={t.pauseTitle}
-          className="surface-panel w-full max-w-sm max-h-[90vh] overflow-y-auto war-scroll rounded-xl p-6"
+          className="surface-panel w-full max-w-sm max-h-[90dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl p-5 sm:p-6"
         >
           <h2 className="font-display text-3xl font-bold text-[#1f2429] tracking-tight">
             {t.pauseTitle}
@@ -146,15 +146,15 @@ export function MatchModal({
     const advice = showAdvice ? getTacticalAdvice(outcome.meta, language, outcome) : null;
 
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-4">
+      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2.5 sm:p-4">
         <div
           role="dialog"
           aria-modal="true"
           aria-label={isWin ? t.victoryTitle : t.defeatTitle}
-          className="surface-panel w-full max-w-md max-h-[92vh] overflow-y-auto war-scroll rounded-xl"
+          className="surface-panel w-full max-w-md max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
         >
           {/* Header Banner */}
-          <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+          <div className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2
@@ -196,11 +196,11 @@ export function MatchModal({
           </div>
 
           {/* Metrics Grid */}
-          <div className="p-5 sm:p-6">
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-lg p-3">
-                <div className="text-[11px] text-[#525c66] font-medium">{t.score}</div>
-                <div className="mt-1 font-mono-num text-lg font-bold text-[#1f2429]">
+          <div className="p-4 sm:p-6">
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-xl sm:rounded-lg p-2.5 sm:p-3">
+                <div className="text-[10px] sm:text-[11px] text-[#525c66] font-medium">{t.score}</div>
+                <div className="mt-0.5 sm:mt-1 font-mono-num text-base sm:text-lg font-bold text-[#1f2429]">
                   {outcome.score.toLocaleString()}
                 </div>
                 {outcome.isNewBestScore && (
@@ -210,19 +210,19 @@ export function MatchModal({
                 )}
               </div>
 
-              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-lg p-3">
-                <div className="text-[11px] text-[#525c66] font-medium">{t.coinsEarned}</div>
-                <div className="mt-1 font-mono-num text-lg font-bold text-[#b45309] flex items-center gap-1">
-                  <Coins className="w-4 h-4 text-[#d97706] shrink-0" />
+              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-xl sm:rounded-lg p-2.5 sm:p-3">
+                <div className="text-[10px] sm:text-[11px] text-[#525c66] font-medium">{t.coinsEarned}</div>
+                <div className="mt-0.5 sm:mt-1 font-mono-num text-base sm:text-lg font-bold text-[#b45309] flex items-center gap-1">
+                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#d97706] shrink-0" />
                   +{outcome.coinsEarned}
                 </div>
                 <div className="mt-0.5 text-[10px] text-[#525c66]">{t.goldLabel}</div>
               </div>
 
-              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-lg p-3">
-                <div className="text-[11px] text-[#525c66] font-medium">{t.ratingChange}</div>
+              <div className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/60 rounded-xl sm:rounded-lg p-2.5 sm:p-3">
+                <div className="text-[10px] sm:text-[11px] text-[#525c66] font-medium">{t.ratingChange}</div>
                 <div
-                  className={`mt-1 font-mono-num text-lg font-bold ${
+                  className={`mt-0.5 sm:mt-1 font-mono-num text-base sm:text-lg font-bold ${
                     outcome.ratingDelta >= 0 ? 'text-[#047857]' : 'text-[#dc2626]'
                   }`}
                 >
