@@ -119,6 +119,17 @@ export interface Translations {
   syncOffline: string;
   showTacticalAdvice: string;
   hideTacticalAdvice: string;
+  deviceCompatBtn: string;
+  deviceCompatTitle: string;
+  deviceCompatHint: string;
+  orientationLabel: string;
+  orientationAuto: string;
+  orientationLandscape: string;
+  orientationPortrait: string;
+  optimizeNow: string;
+  optimizedDone: string;
+  detectedScreen: string;
+  landscapeSupportNote: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -266,6 +277,17 @@ export const I18N: Record<Language, Translations> = {
     syncOffline: 'Đang ngoại tuyến',
     showTacticalAdvice: 'Xem Gợi Ý Chiến Thuật',
     hideTacticalAdvice: 'Ẩn Gợi Ý Chiến Thuật',
+    deviceCompatBtn: 'Thiết bị',
+    deviceCompatTitle: 'Chọn dòng máy tương thích',
+    deviceCompatHint: 'Tự căn chỉnh vùng tai thỏ/Dynamic Island, kích thước nhà và góc xoay bản đồ.',
+    orientationLabel: 'Hướng màn hình chiến dịch',
+    orientationAuto: 'Tự xoay theo máy',
+    orientationLandscape: 'Xoay ngang (Rộng)',
+    orientationPortrait: 'Dọc (1 tay)',
+    optimizeNow: 'Tối ưu ngay',
+    optimizedDone: 'Đã tối ưu giao diện',
+    detectedScreen: 'Màn hình hiện tại',
+    landscapeSupportNote: 'Hỗ trợ xoay ngang điện thoại bất cứ lúc nào khi chơi chiến dịch.',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -411,6 +433,17 @@ export const I18N: Record<Language, Translations> = {
     syncOffline: 'Offline',
     showTacticalAdvice: 'Show Tactical Advice',
     hideTacticalAdvice: 'Hide Tactical Advice',
+    deviceCompatBtn: 'Device',
+    deviceCompatTitle: 'Device Compatibility Profile',
+    deviceCompatHint: 'Tunes Dynamic Island / notch margins, house size, and campaign orientation.',
+    orientationLabel: 'Campaign Orientation',
+    orientationAuto: 'Auto Rotate',
+    orientationLandscape: 'Landscape (Wide)',
+    orientationPortrait: 'Portrait (1-Hand)',
+    optimizeNow: 'Optimize Now',
+    optimizedDone: 'Layout Optimized',
+    detectedScreen: 'Detected Screen',
+    landscapeSupportNote: 'Rotate your phone horizontally anytime to play Campaign in wide view.',
   },
 };
 

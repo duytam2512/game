@@ -8,6 +8,11 @@ import { SkirmishModal } from './components/SkirmishModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { UpgradesModal } from './components/UpgradesModal';
 import { audio } from './game/audio';
+import {
+  DevicePresetId,
+  OrientationPreference,
+  applyDeviceProfileToDocument,
+} from './game/deviceProfile';
 import { PointWarEngine } from './game/engine';
 import { useAppUpdateSync } from './hooks/useAppUpdateSync';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
@@ -75,6 +80,9 @@ export default function App() {
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
+  const deviceProfile: DevicePresetId = save.profile.deviceProfile ?? 'auto';
+  const orientationPreference: OrientationPreference =
+    save.profile.orientationPreference ?? 'auto';
 
   const {
     updateAvailable,
@@ -111,11 +119,29 @@ export default function App() {
     });
 
     engineRef.current = engine;
+    engine.setDeviceCompatibility(
+      saveRef.current.profile.deviceProfile ?? 'auto',
+      saveRef.current.profile.orientationPreference ?? 'auto'
+    );
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const apply = () => {
+      applyDeviceProfileToDocument(deviceProfile, orientationPreference);
+    };
+    apply();
+    engineRef.current?.setDeviceCompatibility(deviceProfile, orientationPreference);
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+    };
+  }, [deviceProfile, orientationPreference]);
 
   const launchCampaignSector = useCallback(
     (sector: CampaignSector) => {
@@ -261,6 +287,37 @@ export default function App() {
     });
   }, []);
 
+  const handleApplyDeviceCompatibility = useCallback(
+    (presetId: DevicePresetId, orientationPref: OrientationPreference) => {
+      audio.playClick();
+      applyDeviceProfileToDocument(presetId, orientationPref);
+      engineRef.current?.setDeviceCompatibility(presetId, orientationPref);
+      setSave((prev) => {
+        const updated: OfflineSaveData = {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            deviceProfile: presetId,
+            orientationPreference: orientationPref,
+          },
+        };
+        saveOfflineData(updated);
+        return updated;
+      });
+    },
+    []
+  );
+
+  const handleCycleOrientation = useCallback(() => {
+    const order: OrientationPreference[] = ['auto', 'landscape', 'portrait'];
+    const current = saveRef.current.profile.orientationPreference ?? 'auto';
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    handleApplyDeviceCompatibility(
+      saveRef.current.profile.deviceProfile ?? 'auto',
+      next
+    );
+  }, [handleApplyDeviceCompatibility]);
+
   const handlePurchaseUpgrade = useCallback((key: UpgradeKey) => {
     setSave((prev) => {
       const updated = purchaseArmyUpgrade(prev, key);
@@ -287,6 +344,9 @@ export default function App() {
     const fresh = createDefaultSave();
     fresh.profile.language = saveRef.current.profile.language;
     fresh.profile.muted = saveRef.current.profile.muted;
+    fresh.profile.deviceProfile = saveRef.current.profile.deviceProfile ?? 'auto';
+    fresh.profile.orientationPreference =
+      saveRef.current.profile.orientationPreference ?? 'auto';
     saveOfflineData(fresh);
     setSave(fresh);
   }, []);
@@ -366,10 +426,13 @@ export default function App() {
           save={save}
           language={language}
           muted={muted}
+          deviceProfile={deviceProfile}
+          orientationPreference={orientationPreference}
           syncState={syncState}
           updateAvailable={updateAvailable}
           onSyncNow={syncNow}
           onApplyUpdate={applyPendingUpdate}
+          onApplyDeviceCompatibility={handleApplyDeviceCompatibility}
           onChangeLanguage={handleChangeLanguage}
           onToggleMute={handleToggleMute}
           onOpenCampaign={() => {
@@ -439,6 +502,8 @@ export default function App() {
         <CampaignModal
           save={save}
           language={language}
+          orientationPreference={orientationPreference}
+          onCycleOrientation={handleCycleOrientation}
           updateAvailable={updateAvailable}
           onApplyUpdate={applyPendingUpdate}
           onSelectSector={launchCampaignSector}

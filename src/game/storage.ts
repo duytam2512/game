@@ -60,6 +60,8 @@ export function createDefaultSave(): OfflineSaveData {
     avgWinTimeSec: 0,
     language: 'vi',
     muted: false,
+    deviceProfile: 'auto',
+    orientationPreference: 'auto',
   };
 
   return {
@@ -81,6 +83,8 @@ export function loadOfflineSave(): OfflineSaveData {
       ...defaults.profile,
       ...(parsed.profile ?? {}),
       gold: typeof parsed.profile?.gold === 'number' ? parsed.profile.gold : defaults.profile.gold,
+      deviceProfile: parsed.profile?.deviceProfile ?? 'auto',
+      orientationPreference: parsed.profile?.orientationPreference ?? 'auto',
       upgrades: {
         ...DEFAULT_UPGRADES,
         ...(parsed.profile?.upgrades ?? {}),

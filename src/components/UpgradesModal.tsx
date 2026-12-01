@@ -47,12 +47,12 @@ export function UpgradesModal({
   const maxTotalLevels = UPGRADE_DEFS.reduce((a, d) => a + d.maxLevel, 0);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.upgradesTitle}
-        className="surface-panel w-full max-w-4xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-4xl max-h-full sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2.5 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">

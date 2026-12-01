@@ -53,12 +53,12 @@ export function MatchModal({
     const advice = showAdvice ? getTacticalAdvice(meta, language, null) : null;
 
     return (
-      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2.5 sm:p-4">
+      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
         <div
           role="dialog"
           aria-modal="true"
           aria-label={t.pauseTitle}
-          className="surface-panel w-full max-w-sm max-h-[90dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl p-5 sm:p-6"
+          className="surface-panel w-full max-w-sm max-h-full sm:max-h-[90dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl p-5 sm:p-6"
         >
           <h2 className="font-display text-3xl font-bold text-[#1f2429] tracking-tight">
             {t.pauseTitle}
@@ -161,12 +161,12 @@ export function MatchModal({
     const advice = showAdvice ? getTacticalAdvice(outcome.meta, language, outcome) : null;
 
     return (
-      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2.5 sm:p-4">
+      <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
         <div
           role="dialog"
           aria-modal="true"
           aria-label={isWin ? t.victoryTitle : t.defeatTitle}
-          className="surface-panel w-full max-w-md max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
+          className="surface-panel w-full max-w-md max-h-full sm:max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
         >
           {/* Header Banner */}
           <div className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">

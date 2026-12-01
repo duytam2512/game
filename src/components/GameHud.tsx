@@ -50,7 +50,7 @@ export function GameHud({
   );
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-2.5 sm:px-4 pt-[max(0.55rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between hud-safe-inset">
       {/* Top Perimeter Bar (Non-overlapping on narrow phones) */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Sector & Force Ratio */}

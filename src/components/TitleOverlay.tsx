@@ -7,6 +7,7 @@ import {
   UPGRADE_DEFS,
   getDivisionForRating,
 } from '../game/types';
+import { DevicePresetId, OrientationPreference } from '../game/deviceProfile';
 import { getPlayerRank } from '../game/storage';
 import { SyncCheckState } from '../hooks/useAppUpdateSync';
 import { NodeKindIcon } from './CommanderEmblem';
@@ -18,6 +19,12 @@ interface TitleOverlayProps {
   muted: boolean;
   syncState: SyncCheckState;
   updateAvailable: boolean;
+  deviceProfile: DevicePresetId;
+  orientationPreference: OrientationPreference;
+  onApplyDeviceCompatibility: (
+    presetId: DevicePresetId,
+    orientationPref: OrientationPreference
+  ) => void;
   onSyncNow: () => void;
   onApplyUpdate: () => void;
   onChangeLanguage: (lang: Language) => void;
@@ -34,6 +41,9 @@ export function TitleOverlay({
   muted,
   syncState,
   updateAvailable,
+  deviceProfile,
+  orientationPreference,
+  onApplyDeviceCompatibility,
   onSyncNow,
   onApplyUpdate,
   onChangeLanguage,
@@ -92,9 +102,16 @@ export function TitleOverlay({
 
   return (
     <div className="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-y-auto war-scroll">
-      {/* Subtle architectural paper scrim on left/bottom so the live pen-and-ink battlefield stays visible */}
+      {/* Subtle architectural paper scrim: bottom-up on portrait phones so top live demo stays crisp, left-to-right on wider screens */}
       <div
-        className="fixed inset-0 pointer-events-none"
+        className="fixed inset-0 pointer-events-none md:hidden"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(229,230,223,0.0) 0%, rgba(229,230,223,0.12) 40%, rgba(229,230,223,0.78) 68%, rgba(229,230,223,0.92) 100%)',
+        }}
+      />
+      <div
+        className="fixed inset-0 pointer-events-none hidden md:block"
         style={{
           background:
             'linear-gradient(96deg, rgba(229,230,223,0.92) 0%, rgba(229,230,223,0.72) 38%, rgba(229,230,223,0.18) 64%, rgba(229,230,223,0.0) 100%)',
@@ -102,9 +119,15 @@ export function TitleOverlay({
       />
 
       {/* Dedicated Single-Row Mobile / Desktop Top Utility Bar */}
-      <header className="relative z-20 flex-none flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-6 pt-[max(0.6rem,env(safe-area-inset-top))] pb-1.5 sm:pb-2 pointer-events-none">
+      <header className="relative z-20 flex-none flex items-center justify-between gap-1.5 sm:gap-2 pt-[max(0.6rem,env(safe-area-inset-top),var(--app-min-safe-top,0px))] pb-1.5 sm:pb-2 pl-[max(0.625rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] pr-[max(0.625rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] pointer-events-none">
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto min-w-0">
-          <PWAInstallButton language={language} compact />
+          <PWAInstallButton
+            language={language}
+            compact
+            deviceProfile={deviceProfile}
+            orientationPreference={orientationPreference}
+            onApplyDeviceCompatibility={onApplyDeviceCompatibility}
+          />
           <button
             type="button"
             onClick={updateAvailable ? onApplyUpdate : onSyncNow}
@@ -169,8 +192,8 @@ export function TitleOverlay({
       </header>
 
       {/* Main Architectural Sketchbook Drafting Card */}
-      <div className="relative z-10 flex-1 flex items-end sm:items-center px-3 sm:px-10 lg:px-14 py-2 sm:py-3">
-        <div className="surface-panel max-w-[460px] w-full rounded-2xl sm:rounded-xl p-4 sm:p-6 pointer-events-auto">
+      <div className="relative z-10 flex-1 flex items-end sm:items-center pl-[max(0.75rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] pr-[max(0.75rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] sm:pl-[max(2.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] sm:pr-[max(2.5rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] lg:pl-[max(3.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] py-2 sm:py-3 [@media(max-height:500px)]:py-1">
+        <div className="surface-panel max-w-[460px] w-full rounded-2xl sm:rounded-xl p-4 sm:p-6 [@media(max-height:500px)]:p-3.5 pointer-events-auto">
           {/* Pen-and-Ink Emblem + Title Lockup */}
           <div className="flex items-center gap-3 sm:gap-3.5">
             <svg
@@ -311,8 +334,8 @@ export function TitleOverlay({
             </div>
           </div>
 
-          {/* Mobile Compact 5-Base Strip (keeps card crisp on phones) */}
-          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-5 gap-1.5 sm:hidden">
+          {/* Mobile & Compact Landscape 5-Base Strip */}
+          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-5 gap-1.5 sm:hidden [@media(max-height:500px)]:hidden">
             {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
               <div
                 key={kind}
@@ -330,7 +353,7 @@ export function TitleOverlay({
           </div>
 
           {/* Desktop/Tablet Full Architectural Legend */}
-          <div className="hidden sm:grid mt-5 pt-4 border-t border-[#1f2429]/15 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
+          <div className="hidden sm:grid [@media(max-height:500px)]:hidden mt-5 pt-4 border-t border-[#1f2429]/15 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
             {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
               <div key={kind} className="flex items-start gap-2">
                 <div className="mt-0.5 w-7 h-7 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
@@ -351,7 +374,7 @@ export function TitleOverlay({
       </div>
 
       {/* Quiet Ink Footer Hint (Touch hint on mobile, keyboard hint on desktop) */}
-      <footer className="relative z-10 flex-none px-3 sm:px-10 lg:px-14 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-1 pointer-events-none">
+      <footer className="relative z-10 flex-none pl-[max(0.75rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] pr-[max(0.75rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] sm:pl-[max(2.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] sm:pr-[max(2.5rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] lg:pl-[max(3.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] pb-[max(0.65rem,env(safe-area-inset-bottom),var(--app-min-safe-bottom,0px))] pt-1 [@media(max-height:500px)]:hidden pointer-events-none">
         <p className="inline-block bg-[#f4f3ed]/90 border border-[#1f2429]/25 rounded-lg sm:rounded-md px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs text-[#3b444d] font-medium">
           <span className="sm:hidden">{t.controlsHintMobile}</span>
           <span className="hidden sm:inline">{t.controlsHint}</span>

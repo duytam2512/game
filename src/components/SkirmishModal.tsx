@@ -20,12 +20,12 @@ export function SkirmishModal({
   const [config, setConfig] = useState<SkirmishConfig>(initialConfig);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-4">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.skirmishTitle}
-        className="surface-panel w-full max-w-lg max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-lg max-h-full sm:max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">

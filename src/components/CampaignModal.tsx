@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { X, Star, Play, Map, Waves, Globe, RefreshCw } from 'lucide-react';
+import { X, Star, Play, Map, Waves, Globe, RefreshCw, RotateCw } from 'lucide-react';
+import { OrientationPreference } from '../game/deviceProfile';
 import { I18N, formatTime } from '../game/i18n';
 import {
   ALL_SECTORS,
@@ -21,6 +22,8 @@ interface CampaignModalProps {
   save: OfflineSaveData;
   language: Language;
   updateAvailable?: boolean;
+  orientationPreference?: OrientationPreference;
+  onCycleOrientation?: () => void;
   onApplyUpdate?: () => void;
   onSelectSector: (sector: CampaignSector) => void;
   onClose: () => void;
@@ -30,6 +33,8 @@ export function CampaignModal({
   save,
   language,
   updateAvailable = false,
+  orientationPreference = 'auto',
+  onCycleOrientation,
   onApplyUpdate,
   onSelectSector,
   onClose,
@@ -48,23 +53,36 @@ export function CampaignModal({
   const maxStars = ALL_SECTORS.length * 3;
   const clearedCount = Object.keys(save.mapRecords).length;
 
+  const orientationBadgeLabel =
+    orientationPreference === 'landscape'
+      ? language === 'vi'
+        ? 'Ngang'
+        : 'Wide'
+      : orientationPreference === 'portrait'
+        ? language === 'vi'
+          ? 'Dọc'
+          : 'Tall'
+        : language === 'vi'
+          ? 'Tự xoay'
+          : 'Auto';
+
   return (
-    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.campaignTitle}
-        className="surface-panel w-full max-w-5xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-5xl max-h-full sm:max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 [@media(max-height:500px)]:py-2 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">
-            <h2 className="font-display text-xl sm:text-3xl font-bold text-[#1f2429] tracking-tight truncate">
+            <h2 className="font-display text-xl sm:text-3xl [@media(max-height:500px)]:text-xl font-bold text-[#1f2429] tracking-tight truncate">
               {t.campaignTitle}
             </h2>
             <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-[#4f5963]">
-              <span className="hidden sm:inline">{t.campaignSubtitle}</span>
-              <span className="hidden sm:inline" aria-hidden="true">·</span>
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">{t.campaignSubtitle}</span>
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden" aria-hidden="true">·</span>
               <span className="font-mono-num font-bold text-[#1f2429]">
                 {clearedCount}/{ALL_SECTORS.length} {t.sectorCleared}
               </span>
@@ -76,6 +94,18 @@ export function CampaignModal({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onCycleOrientation && (
+              <button
+                type="button"
+                onClick={onCycleOrientation}
+                title={t.orientationLabel}
+                className="btn-ink-paper min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
+              >
+                <RotateCw className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
+                <span>{orientationBadgeLabel}</span>
+              </button>
+            )}
+
             {updateAvailable && onApplyUpdate && (
               <button
                 type="button"
@@ -100,7 +130,7 @@ export function CampaignModal({
         </div>
 
         {/* Category Tabs: Classic Campaign / River & Bridges / World Countries */}
-        <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:500px)]:py-1.5 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full sm:w-auto">
             {(
               [
@@ -152,7 +182,7 @@ export function CampaignModal({
                   <div>
                     {/* Architectural Pen-and-Ink Mini Map Preview */}
                     <div
-                      className={`relative h-32 sm:h-28 w-full rounded-lg sm:rounded-md border border-[#1f2429]/60 mb-2.5 sm:mb-3 overflow-hidden ${
+                      className={`relative h-32 sm:h-28 [@media(max-height:500px)]:h-24 w-full rounded-lg sm:rounded-md border border-[#1f2429]/60 mb-2.5 sm:mb-3 overflow-hidden ${
                         isOcean ? 'bg-[#c9d4da]' : 'bg-[#e5e6df]'
                       }`}
                     >

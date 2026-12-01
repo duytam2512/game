@@ -56,12 +56,12 @@ export function LeaderboardModal({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 p-2 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.leaderboards}
-        className="surface-panel w-full max-w-5xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
+        className="surface-panel w-full max-w-5xl max-h-full sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
       >
         {/* Top Profile & Header Bar */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3] flex items-start md:items-center justify-between gap-3">

@@ -1,4 +1,9 @@
 import { audio } from './audio';
+import {
+  DevicePresetId,
+  OrientationPreference,
+  getDevicePreset,
+} from './deviceProfile';
 import { WORLD_HEIGHT, WORLD_WIDTH, generateTitleDemoMap } from './maps';
 import {
   ActiveMatchMeta,
@@ -69,7 +74,10 @@ export class PointWarEngine {
   private dpr = 1;
   private scale = 1;
   private mobileVisualBoost = 1;
-  private currentYStretch = 1;
+  private isPortraitRotated = false;
+  private devicePresetId: DevicePresetId = 'auto';
+  private orientationPreference: OrientationPreference = 'auto';
+  private resizeTimerId: number | null = null;
   private offsetX = 0;
   private offsetY = 0;
 
@@ -197,6 +205,8 @@ export class PointWarEngine {
 
   private bindEvents() {
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
     window.addEventListener('blur', this.handleWindowBlur);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
@@ -214,7 +224,13 @@ export class PointWarEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.resizeTimerId !== null) {
+      window.clearTimeout(this.resizeTimerId);
+      this.resizeTimerId = null;
+    }
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -228,6 +244,23 @@ export class PointWarEngine {
   private handleResize = () => {
     this.resize();
   };
+
+  private handleOrientationChange = () => {
+    this.resize();
+    if (this.resizeTimerId !== null) {
+      window.clearTimeout(this.resizeTimerId);
+    }
+    this.resizeTimerId = window.setTimeout(() => {
+      this.resizeTimerId = null;
+      if (!this.destroyed) this.resize();
+    }, 120);
+  };
+
+  setDeviceCompatibility(presetId: DevicePresetId, orientationPref: OrientationPreference) {
+    this.devicePresetId = presetId;
+    this.orientationPreference = orientationPref;
+    this.resize();
+  }
 
   private handleWindowBlur = () => {
     this.shiftHeld = false;
@@ -266,6 +299,10 @@ export class PointWarEngine {
     }
   };
 
+  private isCompactViewport(): boolean {
+    return this.viewWidth < 768 || this.viewHeight < 520;
+  }
+
   private getVisualRadius(node: GameNode): number {
     return node.radius * this.mobileVisualBoost;
   }
@@ -286,100 +323,176 @@ export class PointWarEngine {
     };
   }
 
-  private applyPortraitStretch(availW: number, availH: number) {
-    if (this.nodes.length === 0) return;
+  private getSafeAreaInsets(isLandscape: boolean): {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+  } {
+    const preset = getDevicePreset(this.devicePresetId);
+    const minTop = isLandscape ? 0 : preset.minSafeTop;
+    const minBottom = isLandscape ? Math.min(21, preset.minSafeBottom) : preset.minSafeBottom;
+    const minSide = isLandscape ? preset.minSafeSideLandscape : 0;
 
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) {
+      return { top: minTop, bottom: minBottom, left: minSide, right: minSide };
+    }
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+    document.body.appendChild(probe);
+    const cs = getComputedStyle(probe);
+    const insets = {
+      top: Math.max(minTop, parseFloat(cs.paddingTop) || 0),
+      bottom: Math.max(minBottom, parseFloat(cs.paddingBottom) || 0),
+      left: Math.max(minSide, parseFloat(cs.paddingLeft) || 0),
+      right: Math.max(minSide, parseFloat(cs.paddingRight) || 0),
+    };
+    probe.remove();
+    return insets;
+  }
+
+  private applyPortraitOrientation(availW: number, availH: number) {
     const hasLandmasses = Boolean(this.terrain?.landmasses && this.terrain.landmasses.length > 0);
-    let desiredStretch = 1;
-
-    if (!this.isDemo && !hasLandmasses && this.viewWidth < 640 && availH > availW * 1.12) {
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      const cy = WORLD_HEIGHT * 0.5;
-
-      for (const n of this.nodes) {
-        const rawY = cy + (n.y - cy) / this.currentYStretch;
-        minX = Math.min(minX, n.x - 45);
-        maxX = Math.max(maxX, n.x + 45);
-        minY = Math.min(minY, rawY - 45);
-        maxY = Math.max(maxY, rawY + 45);
+    let wantPortrait = false;
+    if (!hasLandmasses) {
+      if (this.orientationPreference === 'landscape') {
+        wantPortrait = false;
+      } else if (this.orientationPreference === 'portrait') {
+        wantPortrait = this.viewWidth < 1024 || availH > availW;
+      } else {
+        wantPortrait = availH > availW * 1.12;
       }
-      if (this.terrain?.bridges) {
-        for (const br of this.terrain.bridges) {
-          const rawY1 = cy + (br.y1 - cy) / this.currentYStretch;
-          const rawY2 = cy + (br.y2 - cy) / this.currentYStretch;
-          minX = Math.min(minX, br.x1 - 20, br.x2 - 20);
-          maxX = Math.max(maxX, br.x1 + 20, br.x2 + 20);
-          minY = Math.min(minY, rawY1 - 20, rawY2 - 20);
-          maxY = Math.max(maxY, rawY1 + 20, rawY2 + 20);
-        }
-      }
-
-      const rawW = Math.max(240, maxX - minX);
-      const rawH = Math.max(180, maxY - minY);
-      const fitWidthScale = availW / rawW;
-      const roomFactor = (availH * 0.86) / Math.max(120, rawH * fitWidthScale);
-      desiredStretch = Math.max(1, Math.min(1.56, roomFactor));
     }
 
-    if (Math.abs(desiredStretch - this.currentYStretch) <= 0.01) return;
+    if (wantPortrait === this.isPortraitRotated) return;
 
-    const factor = desiredStretch / this.currentYStretch;
-    const cy = WORLD_HEIGHT * 0.5;
-    const remapY = (y: number) => cy + (y - cy) * factor;
+    const toPortrait = wantPortrait;
+    const tx = (x: number, y: number) => (toPortrait ? y : WORLD_WIDTH - y);
+    const ty = (x: number, _y: number) => (toPortrait ? WORLD_WIDTH - x : x);
+    const rotAngle = (ang: number) => (toPortrait ? ang - Math.PI * 0.5 : ang + Math.PI * 0.5);
 
     for (const n of this.nodes) {
-      n.y = remapY(n.y);
+      const nx = tx(n.x, n.y);
+      const ny = ty(n.x, n.y);
+      n.x = nx;
+      n.y = ny;
+      if (typeof n.turretAngle === 'number') {
+        n.turretAngle = rotAngle(n.turretAngle);
+      }
     }
+
     if (this.terrain?.rivers) {
       for (const river of this.terrain.rivers) {
         for (const pt of river.points) {
-          pt.y = remapY(pt.y);
+          const nx = tx(pt.x, pt.y);
+          const ny = ty(pt.x, pt.y);
+          pt.x = nx;
+          pt.y = ny;
         }
       }
     }
+
     if (this.terrain?.bridges) {
       for (const br of this.terrain.bridges) {
-        br.y1 = remapY(br.y1);
-        br.y2 = remapY(br.y2);
+        const nx1 = tx(br.x1, br.y1);
+        const ny1 = ty(br.x1, br.y1);
+        const nx2 = tx(br.x2, br.y2);
+        const ny2 = ty(br.x2, br.y2);
+        br.x1 = nx1;
+        br.y1 = ny1;
+        br.x2 = nx2;
+        br.y2 = ny2;
       }
-    }
-    for (const u of this.units) {
-      u.y = remapY(u.y);
-      u.trailY = remapY(u.trailY);
-    }
-    for (const sh of this.shells) {
-      sh.startY = remapY(sh.startY);
-      sh.targetY = remapY(sh.targetY);
-      for (const pt of sh.trail) {
-        pt.y = remapY(pt.y);
-      }
-    }
-    for (const sc of this.scorches) {
-      sc.y = remapY(sc.y);
-    }
-    for (const p of this.particles) {
-      if (p.active) p.y = remapY(p.y);
-    }
-    for (const sw of this.shockwaves) {
-      if (sw.active) sw.y = remapY(sw.y);
-    }
-    for (const c of this.callouts) {
-      if (c.active) c.y = remapY(c.y);
     }
 
-    this.currentYStretch = desiredStretch;
+    for (const u of this.units) {
+      const nx = tx(u.x, u.y);
+      const ny = ty(u.x, u.y);
+      const ntx = tx(u.trailX, u.trailY);
+      const nty = ty(u.trailX, u.trailY);
+      u.x = nx;
+      u.y = ny;
+      u.trailX = ntx;
+      u.trailY = nty;
+      u.angle = rotAngle(u.angle);
+      const vx = toPortrait ? u.vy : -u.vy;
+      const vy = toPortrait ? -u.vx : u.vx;
+      u.vx = vx;
+      u.vy = vy;
+    }
+
+    for (const sh of this.shells) {
+      const sx = tx(sh.startX, sh.startY);
+      const sy = ty(sh.startX, sh.startY);
+      const ex = tx(sh.targetX, sh.targetY);
+      const ey = ty(sh.targetX, sh.targetY);
+      sh.startX = sx;
+      sh.startY = sy;
+      sh.targetX = ex;
+      sh.targetY = ey;
+      for (const pt of sh.trail) {
+        const px = tx(pt.x, pt.y);
+        const py = ty(pt.x, pt.y);
+        pt.x = px;
+        pt.y = py;
+      }
+    }
+
+    for (const sc of this.scorches) {
+      const nx = tx(sc.x, sc.y);
+      const ny = ty(sc.x, sc.y);
+      sc.x = nx;
+      sc.y = ny;
+    }
+
+    for (const p of this.particles) {
+      if (!p.active) continue;
+      const nx = tx(p.x, p.y);
+      const ny = ty(p.x, p.y);
+      p.x = nx;
+      p.y = ny;
+      const vx = toPortrait ? p.vy : -p.vy;
+      const vy = toPortrait ? -p.vx : p.vx;
+      p.vx = vx;
+      p.vy = vy;
+    }
+
+    for (const sw of this.shockwaves) {
+      if (!sw.active) continue;
+      const nx = tx(sw.x, sw.y);
+      const ny = ty(sw.x, sw.y);
+      sw.x = nx;
+      sw.y = ny;
+    }
+
+    for (const c of this.callouts) {
+      if (!c.active) continue;
+      const nx = tx(c.x, c.y);
+      const ny = ty(c.x, c.y);
+      c.x = nx;
+      c.y = ny;
+    }
+
+    this.isPortraitRotated = wantPortrait;
+    this.isDragging = false;
+    this.dragDidSweepOrLeave = false;
+    this.dragStartNodeId = null;
+    this.hoveredNodeId = null;
+    this.activePointerId = null;
   }
 
   private getPlayableBounds() {
     if (this.nodes.length === 0) {
-      return { minX: 0, maxX: WORLD_WIDTH, minY: 0, maxY: WORLD_HEIGHT };
+      return this.isPortraitRotated
+        ? { minX: 0, maxX: WORLD_HEIGHT, minY: 0, maxY: WORLD_WIDTH }
+        : { minX: 0, maxX: WORLD_WIDTH, minY: 0, maxY: WORLD_HEIGHT };
     }
 
+    const compact = this.isCompactViewport();
+
     if (this.isDemo) {
-      const pad = this.viewWidth < 640 ? 48 : 72;
+      const pad = compact ? 34 : 68;
       let minX = Infinity;
       let maxX = -Infinity;
       let minY = Infinity;
@@ -397,7 +510,7 @@ export class PointWarEngine {
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    const nodePad = this.viewWidth < 640 ? 52 : 64;
+    const nodePad = compact ? 32 : 56;
 
     for (const n of this.nodes) {
       minX = Math.min(minX, n.x - n.radius - nodePad);
@@ -409,20 +522,20 @@ export class PointWarEngine {
     if (this.terrain?.landmasses) {
       for (const land of this.terrain.landmasses) {
         for (const p of land.points) {
-          minX = Math.min(minX, p.x - 16);
-          maxX = Math.max(maxX, p.x + 16);
-          minY = Math.min(minY, p.y - 16);
-          maxY = Math.max(maxY, p.y + 22);
+          minX = Math.min(minX, p.x - 10);
+          maxX = Math.max(maxX, p.x + 10);
+          minY = Math.min(minY, p.y - 10);
+          maxY = Math.max(maxY, p.y + 16);
         }
       }
     }
 
     if (this.terrain?.bridges) {
       for (const br of this.terrain.bridges) {
-        minX = Math.min(minX, br.x1 - 18, br.x2 - 18);
-        maxX = Math.max(maxX, br.x1 + 18, br.x2 + 18);
-        minY = Math.min(minY, br.y1 - 18, br.y2 - 18);
-        maxY = Math.max(maxY, br.y1 + 18, br.y2 + 18);
+        minX = Math.min(minX, br.x1 - 16, br.x2 - 16);
+        maxX = Math.max(maxX, br.x1 + 16, br.x2 + 16);
+        minY = Math.min(minY, br.y1 - 16, br.y2 - 16);
+        maxY = Math.max(maxY, br.y1 + 16, br.y2 + 16);
       }
     }
 
@@ -442,45 +555,85 @@ export class PointWarEngine {
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
 
-    // Safe margins for perimeter HUD (optimized for mobile notches, toolbars & thumb dock)
-    const isPhone = w < 640;
-    const isNarrow = w < 768;
-    const padTop = this.isDemo ? (isPhone ? 56 : 16) : isPhone ? 68 : isNarrow ? 74 : 68;
-    const padBottom = this.isDemo ? 16 : isPhone ? 62 : isNarrow ? 62 : 58;
-    const padSide = this.isDemo ? (isPhone ? 8 : 14) : isPhone ? 6 : isNarrow ? 12 : 32;
+    // Safe margins accounting for iPhone 15 Pro Dynamic Island, Home Indicator, and selected device profile
+    const isLandscape = w > h;
+    const safe = this.getSafeAreaInsets(isLandscape);
+    const preset = getDevicePreset(this.devicePresetId);
+    const isPhonePortrait = w < 640;
+    const isCompactLandscape = h < 520 && w <= 960;
+    const isCompact = isPhonePortrait || isCompactLandscape || w < 768;
+    const padTop = this.isDemo
+      ? isPhonePortrait
+        ? safe.top + 52
+        : isCompactLandscape
+          ? safe.top + 46
+          : 16
+      : isPhonePortrait
+        ? safe.top + 62
+        : isCompactLandscape
+          ? safe.top + 56
+          : isCompact
+            ? safe.top + 68
+            : 68;
+    const padBottom = this.isDemo
+      ? isPhonePortrait
+        ? Math.max(260, h * 0.48)
+        : isCompactLandscape
+          ? safe.bottom + 24
+          : 16
+      : isPhonePortrait
+        ? safe.bottom + 56
+        : isCompactLandscape
+          ? safe.bottom + 52
+          : isCompact
+            ? safe.bottom + 56
+            : 58;
+    const padSide = this.isDemo
+      ? isPhonePortrait
+        ? Math.max(6, safe.left, safe.right)
+        : Math.max(14, safe.left, safe.right)
+      : isPhonePortrait
+        ? Math.max(6, safe.left, safe.right)
+        : isCompact
+          ? Math.max(12, safe.left, safe.right)
+          : Math.max(32, safe.left, safe.right);
 
     const availW = Math.max(200, w - padSide * 2);
-    const availH = Math.max(200, h - padTop - padBottom);
+    const availH = Math.max(180, h - padTop - padBottom);
 
-    this.applyPortraitStretch(availW, availH);
+    this.applyPortraitOrientation(availW, availH);
 
     const bounds = this.getPlayableBounds();
     const boundsW = Math.max(240, bounds.maxX - bounds.minX);
     const boundsH = Math.max(200, bounds.maxY - bounds.minY);
 
-    this.scale = Math.min(1.36, availW / boundsW, availH / boundsH);
+    this.scale = Math.min(1.42, availW / boundsW, availH / boundsH);
     this.offsetX = padSide + (availW - boundsW * this.scale) * 0.5 - bounds.minX * this.scale;
     this.offsetY = padTop + (availH - boundsH * this.scale) * 0.5 - bounds.minY * this.scale;
 
-    // Smart spacing-safe visual boost so houses on phones are large, legible, and never overlap
-    if (!this.isDemo && (w < 768 || this.scale < 0.72) && this.nodes.length > 0) {
-      let maxBoostBySpacing = 1.9;
+    // Smart spacing-safe visual boost tuned by selected device compatibility profile
+    if (!this.isDemo && (isCompact || this.scale < 0.78) && this.nodes.length > 0) {
+      let maxBoostBySpacing = 1.98;
       for (let i = 0; i < this.nodes.length; i++) {
         for (let j = i + 1; j < this.nodes.length; j++) {
           const a = this.nodes[i];
           const b = this.nodes[j];
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          const minGap = (a.radius + b.radius) * 1.12;
+          const minGap = (a.radius + b.radius) * 0.9;
           if (minGap > 0) {
             maxBoostBySpacing = Math.min(maxBoostBySpacing, dist / minGap);
           }
         }
       }
       maxBoostBySpacing = Math.max(1, maxBoostBySpacing);
-      const desiredBoost = Math.max(1, 0.72 / Math.max(0.24, this.scale));
-      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 1.85));
-    } else if (this.isDemo && this.scale < 0.65) {
-      this.mobileVisualBoost = Math.min(1.42, Math.max(1, 0.6 / Math.max(0.24, this.scale)));
+      const targetScale = 0.78 * preset.houseScaleBias;
+      const desiredBoost = Math.max(1, targetScale / Math.max(0.24, this.scale));
+      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 1.95));
+    } else if (this.isDemo && this.scale < 0.72) {
+      this.mobileVisualBoost = Math.min(
+        1.52,
+        Math.max(1, (0.64 * preset.houseScaleBias) / Math.max(0.24, this.scale))
+      );
     } else {
       this.mobileVisualBoost = 1;
     }
@@ -497,7 +650,7 @@ export class PointWarEngine {
   }
 
   private findNodeAt(wx: number, wy: number, extraRadius = 16): GameNode | null {
-    const touchBonus = this.viewWidth < 768 ? 16 : 0;
+    const touchBonus = this.isCompactViewport() ? 16 : 0;
     let best: GameNode | null = null;
     let bestDistSq = Infinity;
     for (const node of this.nodes) {
@@ -728,7 +881,7 @@ export class PointWarEngine {
   }
 
   private loadNodes(blueprints: NodeBlueprint[], demoMode: boolean) {
-    this.currentYStretch = 1;
+    this.isPortraitRotated = false;
     const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 3 : 0;
     this.nodes = blueprints.map((bp, idx) => {
       const stats = NODE_STATS[bp.kind];
@@ -2381,8 +2534,8 @@ export class PointWarEngine {
       }
 
       const badgeScale =
-        !this.isDemo && this.viewWidth < 768
-          ? Math.max(this.mobileVisualBoost, Math.min(1.8, 0.72 / Math.max(0.24, this.scale)))
+        !this.isDemo && this.isCompactViewport()
+          ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.76 / Math.max(0.24, this.scale)))
           : 1;
       const labelX = endX;
       const labelY = hoveredTarget ? hoveredTarget.y - tr - 18 * badgeScale : endY - 22 * badgeScale;
@@ -2409,8 +2562,8 @@ export class PointWarEngine {
 
   private drawUnits(ctx: CanvasRenderingContext2D) {
     const unitScale =
-      !this.isDemo && this.viewWidth < 768
-        ? Math.max(this.mobileVisualBoost, Math.min(1.65, 0.62 / Math.max(0.24, this.scale)))
+      !this.isDemo && this.isCompactViewport()
+        ? Math.max(this.mobileVisualBoost, Math.min(1.7, 0.65 / Math.max(0.24, this.scale)))
         : this.mobileVisualBoost;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
@@ -2482,8 +2635,8 @@ export class PointWarEngine {
   private drawNodes(ctx: CanvasRenderingContext2D) {
     const boost = this.mobileVisualBoost;
     const minReadableTextBoost =
-      !this.isDemo && this.viewWidth < 768
-        ? Math.min(2.15, 0.78 / Math.max(0.24, this.scale))
+      !this.isDemo && this.isCompactViewport()
+        ? Math.min(2.2, 0.82 / Math.max(0.24, this.scale))
         : 1;
     const textBoost = Math.max(boost, minReadableTextBoost);
     const starBoost = Math.min(1.45, textBoost);
@@ -3234,8 +3387,8 @@ export class PointWarEngine {
 
   private drawCallouts(ctx: CanvasRenderingContext2D) {
     const cScale =
-      !this.isDemo && this.viewWidth < 768
-        ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.72 / Math.max(0.24, this.scale)))
+      !this.isDemo && this.isCompactViewport()
+        ? Math.max(this.mobileVisualBoost, Math.min(1.88, 0.76 / Math.max(0.24, this.scale)))
         : 1;
     ctx.font = `700 ${Math.round(13 * cScale)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';

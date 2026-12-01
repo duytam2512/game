@@ -486,6 +486,8 @@ export interface PlayerProfile {
   avgWinTimeSec: number;
   language: Language;
   muted: boolean;
+  deviceProfile?: 'auto' | 'iphone_pro' | 'iphone_standard' | 'android_flagship' | 'tablet_desktop';
+  orientationPreference?: 'auto' | 'landscape' | 'portrait';
 }
 
 export interface OfflineSaveData {
