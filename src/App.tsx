@@ -1,0 +1,480 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CampaignModal } from './components/CampaignModal';
+import { GameHud } from './components/GameHud';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { MatchModal } from './components/MatchModal';
+import { OfflineStatusBanner } from './components/PWAInstallButton';
+import { SkirmishModal } from './components/SkirmishModal';
+import { TitleOverlay } from './components/TitleOverlay';
+import { UpgradesModal } from './components/UpgradesModal';
+import { audio } from './game/audio';
+import { PointWarEngine } from './game/engine';
+import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
+import {
+  createDefaultSave,
+  loadOfflineSave,
+  purchaseArmyUpgrade,
+  recordMatchResult,
+  saveOfflineData,
+} from './game/storage';
+import {
+  ActiveMatchMeta,
+  CampaignSector,
+  DispatchRatio,
+  GameScreenState,
+  GameSpeed,
+  HudSnapshot,
+  Language,
+  MatchOutcome,
+  OfflineSaveData,
+  SkirmishConfig,
+  UpgradeKey,
+} from './game/types';
+
+type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard';
+
+const DEFAULT_HUD: HudSnapshot = {
+  elapsedSec: 0,
+  factionUnits: { neutral: 0, player: 0, crimson: 0, amber: 0, emerald: 0 },
+  factionNodes: { neutral: 0, player: 0, crimson: 0, amber: 0, emerald: 0 },
+  activeFactions: ['player', 'crimson'],
+  selectedCount: 0,
+  upgradeableCount: 0,
+  playerUnitsSent: 0,
+  playerNodesCaptured: 0,
+  firstMoveMade: false,
+};
+
+const DEFAULT_SKIRMISH: SkirmishConfig = {
+  factionsCount: 3,
+  mapSize: 'medium',
+  difficulty: 'normal',
+  mapStyle: 'balanced',
+  hasRiver: false,
+};
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<PointWarEngine | null>(null);
+
+  const [save, setSave] = useState<OfflineSaveData>(() => {
+    const loaded = loadOfflineSave();
+    audio.setMuted(loaded.profile.muted);
+    return loaded;
+  });
+
+  const [screen, setScreen] = useState<GameScreenState>('TITLE_MENU');
+  const [overlay, setOverlay] = useState<ActiveOverlay>('none');
+  const [activeMeta, setActiveMeta] = useState<ActiveMatchMeta | null>(null);
+  const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
+  const [outcome, setOutcome] = useState<MatchOutcome | null>(null);
+  const [ratio, setRatio] = useState<DispatchRatio>(0.5);
+  const [speed, setSpeed] = useState<GameSpeed>(1);
+  const [skirmishConfig, setSkirmishConfig] = useState<SkirmishConfig>(DEFAULT_SKIRMISH);
+
+  const language: Language = save.profile.language;
+  const muted: boolean = save.profile.muted;
+
+  // Keep refs for engine callbacks so engine never remounts on React renders
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const activeMetaRef = useRef(activeMeta);
+  activeMetaRef.current = activeMeta;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const engine = new PointWarEngine(canvas, {
+      onHudUpdate: (snapshot) => {
+        setHud(snapshot);
+      },
+      onMatchEnd: (res) => {
+        const meta = activeMetaRef.current;
+        if (!meta) return;
+        const { updatedSave, outcome: matchOutcome } = recordMatchResult(saveRef.current, {
+          ...res,
+          meta,
+        });
+        setSave(updatedSave);
+        setOutcome(matchOutcome);
+        setScreen(res.won ? 'VICTORY' : 'DEFEAT');
+      },
+    });
+
+    engineRef.current = engine;
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const launchCampaignSector = useCallback(
+    (sector: CampaignSector) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      audio.playClick();
+
+      const meta: ActiveMatchMeta = {
+        mode: 'campaign',
+        sectorId: sector.id,
+        sectorIndex: sector.index,
+        category: sector.category,
+        titleEn: `${String(sector.index).padStart(2, '0')}. ${sector.nameEn}`,
+        titleVi: `${String(sector.index).padStart(2, '0')}. ${sector.nameVi}`,
+        difficulty: sector.difficulty,
+        parTimeSec: sector.parTimeSec,
+        factionsCount: sector.factionsCount,
+        terrain: sector.terrain,
+      };
+
+      setActiveMeta(meta);
+      setOutcome(null);
+      setOverlay('none');
+      setScreen('PLAYING');
+      engine.setDispatchRatio(ratio);
+      engine.setSpeed(speed);
+      engine.startMatch(sector.nodes, meta, saveRef.current.profile.upgrades);
+    },
+    [ratio, speed]
+  );
+
+  const launchSkirmish = useCallback(
+    (cfg: SkirmishConfig) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      audio.playClick();
+
+      setSkirmishConfig(cfg);
+      const { nodes, parTimeSec, terrain } = generateSkirmishMap(cfg);
+      const meta: ActiveMatchMeta = {
+        mode: 'skirmish',
+        sectorId: `skirmish-${cfg.factionsCount}p-${cfg.mapSize}-${cfg.mapStyle}${cfg.hasRiver ? '-river' : ''}`,
+        titleEn: `Skirmish ${cfg.factionsCount}P${cfg.hasRiver ? ' · River' : ''}`,
+        titleVi: `Đấu Nhanh ${cfg.factionsCount} Phe${cfg.hasRiver ? ' · Sông' : ''}`,
+        difficulty: cfg.difficulty,
+        parTimeSec,
+        factionsCount: cfg.factionsCount,
+        skirmishConfig: cfg,
+        terrain,
+      };
+
+      setActiveMeta(meta);
+      setOutcome(null);
+      setOverlay('none');
+      setScreen('PLAYING');
+      engine.setDispatchRatio(ratio);
+      engine.setSpeed(speed);
+      engine.startMatch(nodes, meta, saveRef.current.profile.upgrades);
+    },
+    [ratio, speed]
+  );
+
+  const handleRestartMatch = useCallback(() => {
+    const meta = activeMetaRef.current;
+    if (!meta) return;
+    if (meta.mode === 'campaign') {
+      const sector = ALL_SECTORS.find((s) => s.id === meta.sectorId);
+      if (sector) launchCampaignSector(sector);
+    } else if (meta.skirmishConfig) {
+      launchSkirmish(meta.skirmishConfig);
+    }
+  }, [launchCampaignSector, launchSkirmish]);
+
+  const handleNextSector = useCallback(() => {
+    const meta = activeMetaRef.current;
+    if (!meta || meta.mode !== 'campaign' || !meta.sectorIndex) return;
+    const cat = meta.category ?? 'campaign';
+    const next = ALL_SECTORS.find(
+      (s) => s.category === cat && s.index === meta.sectorIndex! + 1
+    );
+    if (next) launchCampaignSector(next);
+  }, [launchCampaignSector]);
+
+  const handleReturnMenu = useCallback(() => {
+    audio.playClick();
+    setOverlay('none');
+    setOutcome(null);
+    setActiveMeta(null);
+    setScreen('TITLE_MENU');
+    engineRef.current?.startDemo();
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    if (screen === 'PLAYING') {
+      audio.playClick();
+      engineRef.current?.setPaused(true);
+      setScreen('PAUSED');
+    } else if (screen === 'PAUSED') {
+      audio.playClick();
+      engineRef.current?.setPaused(false);
+      setScreen('PLAYING');
+    }
+  }, [screen]);
+
+  const handleChangeRatio = useCallback((next: DispatchRatio) => {
+    audio.playClick();
+    setRatio(next);
+    engineRef.current?.setDispatchRatio(next);
+  }, []);
+
+  const handleToggleSpeed = useCallback(() => {
+    audio.playClick();
+    setSpeed((prev) => {
+      const next: GameSpeed = prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1;
+      engineRef.current?.setSpeed(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    setSave((prev) => {
+      const nextMuted = !prev.profile.muted;
+      audio.setMuted(nextMuted);
+      if (!nextMuted) audio.playClick();
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, muted: nextMuted },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleChangeLanguage = useCallback((lang: Language) => {
+    audio.playClick();
+    setSave((prev) => {
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, language: lang },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handlePurchaseUpgrade = useCallback((key: UpgradeKey) => {
+    setSave((prev) => {
+      const updated = purchaseArmyUpgrade(prev, key);
+      if (!updated) return prev;
+      audio.playUpgrade();
+      return updated;
+    });
+  }, []);
+
+  const handleUpdateProfile = useCallback((callsign: string, emblemIndex: number) => {
+    audio.playClick();
+    setSave((prev) => {
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, callsign, emblemIndex },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleResetSave = useCallback(() => {
+    audio.playClick();
+    const fresh = createDefaultSave();
+    fresh.profile.language = saveRef.current.profile.language;
+    fresh.profile.muted = saveRef.current.profile.muted;
+    saveOfflineData(fresh);
+    setSave(fresh);
+  }, []);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      if (e.key === 'Escape') {
+        if (overlay !== 'none') {
+          setOverlay('none');
+          return;
+        }
+        if (screen === 'PLAYING' || screen === 'PAUSED') {
+          handleTogglePause();
+        }
+        return;
+      }
+
+      if (overlay !== 'none') return;
+
+      if (screen === 'TITLE_MENU' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        const nextUncleared =
+          CAMPAIGN_SECTORS.find((s) => !saveRef.current.mapRecords[s.id]) ??
+          CAMPAIGN_SECTORS[0];
+        launchCampaignSector(nextUncleared);
+        return;
+      }
+
+      if (screen === 'PLAYING' || screen === 'PAUSED') {
+        if (e.key === ' ') {
+          e.preventDefault();
+          handleTogglePause();
+        } else if (e.key === '1') {
+          handleChangeRatio(0.5);
+        } else if (e.key === '2') {
+          handleChangeRatio(0.75);
+        } else if (e.key === '3') {
+          handleChangeRatio(1);
+        } else if (e.key.toLowerCase() === 'm') {
+          handleToggleMute();
+        } else if (e.key.toLowerCase() === 'r' && screen === 'PAUSED') {
+          handleRestartMatch();
+        }
+      } else if (e.key.toLowerCase() === 'm') {
+        handleToggleMute();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    overlay,
+    screen,
+    handleTogglePause,
+    handleChangeRatio,
+    handleToggleMute,
+    handleRestartMatch,
+    launchCampaignSector,
+  ]);
+
+  return (
+    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b1118]">
+      {/* Isolated Full-Viewport 60fps Canvas Container */}
+      <div className="fixed inset-0 z-0">
+        <canvas
+          ref={canvasRef}
+          className="block w-full h-full cursor-crosshair touch-none"
+        />
+      </div>
+
+      {/* Title Menu Overlay */}
+      {screen === 'TITLE_MENU' && overlay === 'none' && (
+        <TitleOverlay
+          save={save}
+          language={language}
+          muted={muted}
+          onChangeLanguage={handleChangeLanguage}
+          onToggleMute={handleToggleMute}
+          onOpenCampaign={() => {
+            audio.playClick();
+            setOverlay('campaign');
+          }}
+          onOpenSkirmish={() => {
+            audio.playClick();
+            setOverlay('skirmish');
+          }}
+          onOpenUpgrades={() => {
+            audio.playClick();
+            setOverlay('upgrades');
+          }}
+          onOpenLeaderboard={() => {
+            audio.playClick();
+            setOverlay('leaderboard');
+          }}
+        />
+      )}
+
+      {/* Active Gameplay HUD */}
+      {(screen === 'PLAYING' || screen === 'PAUSED') && activeMeta && (
+        <GameHud
+          meta={activeMeta}
+          hud={hud}
+          language={language}
+          ratio={ratio}
+          speed={speed}
+          muted={muted}
+          onChangeRatio={handleChangeRatio}
+          onToggleSpeed={handleToggleSpeed}
+          onToggleMute={handleToggleMute}
+          onPause={handleTogglePause}
+          onSelectAll={() => engineRef.current?.selectAllPlayerNodes()}
+          onUpgradeSelected={() => engineRef.current?.upgradeSelectedNodes()}
+        />
+      )}
+
+      {/* Pause / Victory / Defeat Modal */}
+      {(screen === 'PAUSED' || screen === 'VICTORY' || screen === 'DEFEAT') &&
+        overlay === 'none' && (
+          <MatchModal
+            screen={screen}
+            meta={activeMeta}
+            outcome={outcome}
+            language={language}
+            onResume={handleTogglePause}
+            onRestart={handleRestartMatch}
+            onNextSector={handleNextSector}
+            onOpenUpgrades={() => {
+              audio.playClick();
+              setOverlay('upgrades');
+            }}
+            onOpenLeaderboard={() => {
+              audio.playClick();
+              setOverlay('leaderboard');
+            }}
+            onReturnMenu={handleReturnMenu}
+          />
+        )}
+
+      {/* Campaign / River / World Map Selector Modal */}
+      {overlay === 'campaign' && (
+        <CampaignModal
+          save={save}
+          language={language}
+          onSelectSector={launchCampaignSector}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Custom Offline Skirmish Modal */}
+      {overlay === 'skirmish' && (
+        <SkirmishModal
+          language={language}
+          initialConfig={skirmishConfig}
+          onStartSkirmish={launchSkirmish}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Permanent Army Upgrades Modal */}
+      {overlay === 'upgrades' && (
+        <UpgradesModal
+          save={save}
+          language={language}
+          onPurchaseUpgrade={handlePurchaseUpgrade}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Offline Leaderboards & Profile Modal */}
+      {overlay === 'leaderboard' && (
+        <LeaderboardModal
+          save={save}
+          language={language}
+          onUpdateProfile={handleUpdateProfile}
+          onResetSave={handleResetSave}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Offline Mode Indicator when device is disconnected */}
+      <OfflineStatusBanner language={language} />
+    </main>
+  );
+}

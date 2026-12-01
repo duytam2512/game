@@ -1,0 +1,6 @@
+{
+  "name": "Point War",
+  "description": "Offline tactical node-conquest strategy game with 12 campaign sectors, custom AI skirmishes, and persistent offline ranked leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

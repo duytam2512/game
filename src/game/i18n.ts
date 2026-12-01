@@ -1,0 +1,392 @@
+import { Difficulty, Language, MapSize, MapStyle, NodeKind } from './types';
+
+export interface Translations {
+  subtitle: string;
+  playCampaign: string;
+  quickSkirmish: string;
+  leaderboards: string;
+  controlsHint: string;
+  offlineRank: string;
+  winRate: string;
+  streak: string;
+  campaignTitle: string;
+  campaignSubtitle: string;
+  skirmishTitle: string;
+  skirmishSubtitle: string;
+  factions: string;
+  mapSize: string;
+  difficulty: string;
+  mapStyle: string;
+  startMatch: string;
+  close: string;
+  back: string;
+  pauseTitle: string;
+  resume: string;
+  restart: string;
+  mainMenu: string;
+  victoryTitle: string;
+  defeatTitle: string;
+  nextSector: string;
+  playAgain: string;
+  score: string;
+  clearTime: string;
+  parTime: string;
+  ratingChange: string;
+  nodesCaptured: string;
+  unitsSent: string;
+  newRecord: string;
+  promoted: string;
+  selectAll: string;
+  upgradeTip: string;
+  dragTip: string;
+  sendRatio: string;
+  speed: string;
+  soundOn: string;
+  soundOff: string;
+  pause: string;
+  tabLadder: string;
+  tabRecords: string;
+  tabHistory: string;
+  filterAll: string;
+  filterDivision: string;
+  filterTop10: string;
+  colRank: string;
+  colCommander: string;
+  colDivision: string;
+  colRating: string;
+  colRecord: string;
+  colWinRate: string;
+  colAvgTime: string;
+  colSector: string;
+  colPar: string;
+  colBestTime: string;
+  colBestScore: string;
+  colStars: string;
+  colResult: string;
+  colMode: string;
+  colDelta: string;
+  editCallsign: string;
+  save: string;
+  cancel: string;
+  resetProgress: string;
+  resetConfirm: string;
+  winLabel: string;
+  lossLabel: string;
+  noHistory: string;
+  notCleared: string;
+  modeCampaign: string;
+  modeSkirmish: string;
+  youTag: string;
+  legendTitle: string;
+  nodeNames: Record<NodeKind, string>;
+  nodeDescs: Record<NodeKind, string>;
+  difficulties: Record<Difficulty, string>;
+  mapSizes: Record<MapSize, string>;
+  mapStyles: Record<MapStyle, string>;
+  totalStars: string;
+  peakRating: string;
+  sectorUnlocked: string;
+  sectorCleared: string;
+  upgrades: string;
+  upgradesTitle: string;
+  upgradesSubtitle: string;
+  goldLabel: string;
+  coinsEarned: string;
+  upgradeBtn: string;
+  maxLevel: string;
+  levelLabel: string;
+  tabClassic: string;
+  tabRiver: string;
+  tabWorld: string;
+  riverToggle: string;
+  riverOn: string;
+  riverOff: string;
+  riverHint: string;
+  installApp: string;
+  installMobileGuideTitle: string;
+  installIOSLine1: string;
+  installIOSLine2: string;
+  installAndroidLine1: string;
+  installAndroidLine2: string;
+  offlineReady: string;
+}
+
+export const I18N: Record<Language, Translations> = {
+  vi: {
+    subtitle: 'Chiến thuật chiếm điểm thời gian thực ngoại tuyến · Bảng xếp hạng mùa giải',
+    playCampaign: 'Chơi Chiến Dịch',
+    quickSkirmish: 'Đấu Nhanh AI',
+    leaderboards: 'Bảng Xếp Hạng',
+    controlsHint: 'Kéo điểm để điều quân · Kéo nối nhiều điểm để tổng công · Nhấp đúp nâng cấp · A Chọn tất cả · Space Tạm dừng',
+    offlineRank: 'Hạng',
+    winRate: 'Tỉ lệ thắng',
+    streak: 'Chuỗi thắng',
+    campaignTitle: 'Chiến Dịch 12 Khu Vực',
+    campaignSubtitle: 'Chinh phục từng bản đồ, phá mốc thời gian chuẩn để đạt 3 sao và leo bảng xếp hạng.',
+    skirmishTitle: 'Tùy Chỉnh Trận Đấu Nhanh',
+    skirmishSubtitle: 'Tạo bản đồ ngẫu nhiên ngoại tuyến với tối đa 4 phe AI và nhận điểm xếp hạng RP.',
+    factions: 'Số phe tham chiến',
+    mapSize: 'Kích thước bản đồ',
+    difficulty: 'Độ khó AI',
+    mapStyle: 'Địa hình chiến thuật',
+    startMatch: 'Bắt Đầu Trận',
+    close: 'Đóng',
+    back: 'Quay lại',
+    pauseTitle: 'Trận Đấu Tạm Dừng',
+    resume: 'Tiếp Tục',
+    restart: 'Đánh Lại',
+    mainMenu: 'Màn Hình Chính',
+    victoryTitle: 'Chiến Thắng',
+    defeatTitle: 'Thất Bại',
+    nextSector: 'Khu Vực Tiếp Theo',
+    playAgain: 'Chơi Lại',
+    score: 'Điểm trận',
+    clearTime: 'Thời gian',
+    parTime: 'Mốc chuẩn',
+    ratingChange: 'Điểm hạng',
+    nodesCaptured: 'Điểm đã chiếm',
+    unitsSent: 'Quân đã điều',
+    newRecord: 'Kỷ lục mới',
+    promoted: 'Thăng hạng',
+    selectAll: 'Chọn tất cả (A)',
+    upgradeTip: 'Nhấp đúp điểm có mũi tên vàng để nâng cấp',
+    dragTip: 'Kéo từ điểm xanh sang mục tiêu để xuất quân',
+    sendRatio: 'Tỉ lệ gửi',
+    speed: 'Tốc độ',
+    soundOn: 'Âm thanh: Bật',
+    soundOff: 'Âm thanh: Tắt',
+    pause: 'Tạm dừng',
+    tabLadder: 'Xếp Hạng Mùa',
+    tabRecords: 'Kỷ Lục Bản Đồ',
+    tabHistory: 'Lịch Sử Đấu',
+    filterAll: 'Tất cả (25)',
+    filterDivision: 'Cùng hạng',
+    filterTop10: 'Top 10',
+    colRank: 'Hạng',
+    colCommander: 'Chỉ huy',
+    colDivision: 'Bậc',
+    colRating: 'Điểm RP',
+    colRecord: 'Thắng / Trận',
+    colWinRate: 'Tỉ lệ',
+    colAvgTime: 'TB thắng',
+    colSector: 'Khu vực',
+    colPar: 'Mốc vàng',
+    colBestTime: 'Nhanh nhất',
+    colBestScore: 'Điểm cao nhất',
+    colStars: 'Sao',
+    colResult: 'Kết quả',
+    colMode: 'Chế độ',
+    colDelta: 'Biến động RP',
+    editCallsign: 'Đổi tên',
+    save: 'Lưu',
+    cancel: 'Hủy',
+    resetProgress: 'Xóa dữ liệu cục bộ',
+    resetConfirm: 'Xác nhận xóa?',
+    winLabel: 'Thắng',
+    lossLabel: 'Thua',
+    noHistory: 'Chưa có trận đấu nào được ghi nhận. Hoàn thành một trận để lên bảng xếp hạng.',
+    notCleared: 'Chưa hoàn thành',
+    modeCampaign: 'Chiến dịch',
+    modeSkirmish: 'Đấu nhanh',
+    youTag: 'Bạn',
+    legendTitle: 'Loại điểm chiến thuật',
+    nodeNames: {
+      outpost: 'Tiền Đồn',
+      citadel: 'Pháo Đài',
+      forge: 'Xưởng Quân',
+      spire: 'Trạm Tốc Độ',
+      artillery: 'Pháo Tầm Xa',
+    },
+    nodeDescs: {
+      outpost: 'Cân bằng sinh quân và phòng thủ',
+      citadel: 'Giáp dày (+38% thủ), chứa quân lớn',
+      forge: 'Sinh quân nhanh gấp 1.6 lần',
+      spire: 'Tốc độ hành quân nhanh +42%',
+      artillery: 'Tự động bắn đạn pháo tầm xa gây nổ lan',
+    },
+    difficulties: {
+      easy: 'Dễ',
+      normal: 'Thường',
+      hard: 'Khó',
+      grandmaster: 'Cao Thủ',
+    },
+    mapSizes: {
+      small: 'Nhỏ (9 điểm)',
+      medium: 'Vừa (14 điểm)',
+      large: 'Lớn (19 điểm)',
+    },
+    mapStyles: {
+      balanced: 'Cân bằng',
+      fortress: 'Pháo đài',
+      blitz: 'Tốc chiến',
+    },
+    totalStars: 'Tổng sao',
+    peakRating: 'Đỉnh cao',
+    sectorUnlocked: 'Mở khóa',
+    sectorCleared: 'Đã vượt',
+    upgrades: 'Nâng Cấp',
+    upgradesTitle: 'Xưởng Nâng Cấp Quân Đội',
+    upgradesSubtitle: 'Dùng Vàng kiếm được sau mỗi trận để nâng cấp vĩnh viễn sức mạnh cho quân Xanh.',
+    goldLabel: 'Vàng',
+    coinsEarned: 'Thưởng vàng',
+    upgradeBtn: 'Nâng cấp',
+    maxLevel: 'Tối đa',
+    levelLabel: 'Cấp',
+    tabClassic: 'Chiến Dịch (12)',
+    tabRiver: 'Map Sông & Cầu (4)',
+    tabWorld: 'Bản Đồ Thế Giới (6)',
+    riverToggle: 'Địa hình sông & cầu',
+    riverOn: 'Có sông & cầu',
+    riverOff: 'Đồng bằng',
+    riverHint: 'Đi qua cầu giữ nguyên tốc độ · Lội sông/biển sẽ chậm hơn',
+    installApp: 'Tải về điện thoại',
+    installMobileGuideTitle: 'Cài đặt Point War về điện thoại',
+    installIOSLine1: 'Trên iPhone / iPad (Safari): Nhấn nút Chia sẻ (biểu tượng mũi tên lên) ở thanh dưới.',
+    installIOSLine2: 'Chọn "Thêm vào MH chính" (Add to Home Screen) để chơi toàn màn hình ngoại tuyến.',
+    installAndroidLine1: 'Trên Android (Chrome): Nhấn dấu 3 chấm góc trên phải trình duyệt.',
+    installAndroidLine2: 'Chọn "Cài đặt ứng dụng" (Install App) để tải icon về màn hình chính.',
+    offlineReady: 'Chế độ ngoại tuyến — Dữ liệu đang lưu cục bộ',
+  },
+  en: {
+    subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
+    playCampaign: 'Play Campaign',
+    quickSkirmish: 'Quick Skirmish',
+    leaderboards: 'Leaderboards',
+    controlsHint: 'Drag to dispatch · Sweep nodes to chain-attack · Double-click to upgrade · A Select All · Space Pause',
+    offlineRank: 'Rank',
+    winRate: 'Win Rate',
+    streak: 'Streak',
+    campaignTitle: '12-Sector Campaign',
+    campaignSubtitle: 'Conquer handcrafted tactical arenas, beat par times for 3 stars, and climb the offline ladder.',
+    skirmishTitle: 'Custom Offline Skirmish',
+    skirmishSubtitle: 'Generate balanced offline battlefields with up to 4 AI factions and earn Ranked Points.',
+    factions: 'Factions',
+    mapSize: 'Map Size',
+    difficulty: 'AI Difficulty',
+    mapStyle: 'Arena Style',
+    startMatch: 'Start Match',
+    close: 'Close',
+    back: 'Back',
+    pauseTitle: 'Match Paused',
+    resume: 'Resume',
+    restart: 'Restart',
+    mainMenu: 'Main Menu',
+    victoryTitle: 'Victory',
+    defeatTitle: 'Defeat',
+    nextSector: 'Next Sector',
+    playAgain: 'Play Again',
+    score: 'Match Score',
+    clearTime: 'Clear Time',
+    parTime: 'Par Time',
+    ratingChange: 'Rating',
+    nodesCaptured: 'Captured',
+    unitsSent: 'Units Sent',
+    newRecord: 'New Record',
+    promoted: 'Promoted',
+    selectAll: 'Select All (A)',
+    upgradeTip: 'Double-click any marked node to upgrade',
+    dragTip: 'Drag from a blue node to any target to attack or reinforce',
+    sendRatio: 'Send',
+    speed: 'Speed',
+    soundOn: 'Sound: On',
+    soundOff: 'Sound: Off',
+    pause: 'Pause',
+    tabLadder: 'Season Ladder',
+    tabRecords: 'Map Records',
+    tabHistory: 'Match History',
+    filterAll: 'All (25)',
+    filterDivision: 'My Division',
+    filterTop10: 'Top 10',
+    colRank: 'Rank',
+    colCommander: 'Commander',
+    colDivision: 'Division',
+    colRating: 'Rating RP',
+    colRecord: 'W / M',
+    colWinRate: 'Win %',
+    colAvgTime: 'Avg Clear',
+    colSector: 'Sector',
+    colPar: 'Gold Par',
+    colBestTime: 'Best Time',
+    colBestScore: 'Best Score',
+    colStars: 'Stars',
+    colResult: 'Result',
+    colMode: 'Mode',
+    colDelta: 'RP Delta',
+    editCallsign: 'Rename',
+    save: 'Save',
+    cancel: 'Cancel',
+    resetProgress: 'Reset Local Save',
+    resetConfirm: 'Confirm Reset?',
+    winLabel: 'Win',
+    lossLabel: 'Loss',
+    noHistory: 'No matches logged yet. Complete any campaign sector or skirmish to record your rank.',
+    notCleared: 'Not cleared',
+    modeCampaign: 'Campaign',
+    modeSkirmish: 'Skirmish',
+    youTag: 'You',
+    legendTitle: 'Node Types',
+    nodeNames: {
+      outpost: 'Outpost',
+      citadel: 'Citadel',
+      forge: 'Forge',
+      spire: 'Spire',
+      artillery: 'Artillery',
+    },
+    nodeDescs: {
+      outpost: 'Balanced unit growth and garrison',
+      citadel: 'Heavy armor (+38% defense), high cap',
+      forge: 'Rapid unit production (1.6x rate)',
+      spire: 'High-speed strike squads (+42% speed)',
+      artillery: 'Auto-fires long-range arcing shells with splash',
+    },
+    difficulties: {
+      easy: 'Easy',
+      normal: 'Normal',
+      hard: 'Hard',
+      grandmaster: 'Grandmaster',
+    },
+    mapSizes: {
+      small: 'Small (9 nodes)',
+      medium: 'Medium (14 nodes)',
+      large: 'Large (19 nodes)',
+    },
+    mapStyles: {
+      balanced: 'Balanced',
+      fortress: 'Fortress',
+      blitz: 'Blitz',
+    },
+    totalStars: 'Stars',
+    peakRating: 'Peak RP',
+    sectorUnlocked: 'Ready',
+    sectorCleared: 'Cleared',
+    upgrades: 'Upgrades',
+    upgradesTitle: 'Army Armory & Upgrades',
+    upgradesSubtitle: 'Spend Gold earned from matches to permanently boost your Blue Command houses and dots.',
+    goldLabel: 'Gold',
+    coinsEarned: 'Gold Earned',
+    upgradeBtn: 'Upgrade',
+    maxLevel: 'Maxed',
+    levelLabel: 'Lv',
+    tabClassic: 'Campaign (12)',
+    tabRiver: 'River Maps (4)',
+    tabWorld: 'World Countries (6)',
+    riverToggle: 'River & Bridges',
+    riverOn: 'River & Bridges',
+    riverOff: 'Open Plains',
+    riverHint: 'Cross bridges at full speed · Wading across rivers or sea slows squads',
+    installApp: 'Install on Phone',
+    installMobileGuideTitle: 'Install Point War on Your Phone',
+    installIOSLine1: 'On iPhone / iPad (Safari): Tap the Share button on the bottom toolbar.',
+    installIOSLine2: 'Scroll down and tap "Add to Home Screen" to play full-screen offline.',
+    installAndroidLine1: 'On Android (Chrome): Tap the three-dot menu in the top-right corner.',
+    installAndroidLine2: 'Tap "Install App" or "Add to Home screen" for offline standalone play.',
+    offlineReady: 'Offline Mode — Saved locally on device',
+  },
+};
+
+export function formatTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

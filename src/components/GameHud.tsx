@@ -1,0 +1,199 @@
+import { Pause, Volume2, VolumeX, ArrowUpCircle, Layers } from 'lucide-react';
+import { I18N, formatTime } from '../game/i18n';
+import {
+  ActiveMatchMeta,
+  DispatchRatio,
+  FACTION_VISUALS,
+  GameSpeed,
+  HudSnapshot,
+  Language,
+} from '../game/types';
+
+interface GameHudProps {
+  meta: ActiveMatchMeta;
+  hud: HudSnapshot;
+  language: Language;
+  ratio: DispatchRatio;
+  speed: GameSpeed;
+  muted: boolean;
+  onChangeRatio: (r: DispatchRatio) => void;
+  onToggleSpeed: () => void;
+  onToggleMute: () => void;
+  onPause: () => void;
+  onSelectAll: () => void;
+  onUpgradeSelected: () => void;
+}
+
+export function GameHud({
+  meta,
+  hud,
+  language,
+  ratio,
+  speed,
+  muted,
+  onChangeRatio,
+  onToggleSpeed,
+  onToggleMute,
+  onPause,
+  onSelectAll,
+  onUpgradeSelected,
+}: GameHudProps) {
+  const t = I18N[language];
+  const title = language === 'vi' ? meta.titleVi : meta.titleEn;
+  const hasWaterTerrain =
+    meta.terrain?.theme === 'ocean' ||
+    (meta.terrain?.rivers && meta.terrain.rivers.length > 0);
+
+  const totalForce = hud.activeFactions.reduce(
+    (sum, f) => sum + (hud.factionUnits[f] ?? 0),
+    0
+  );
+
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {/* Top Perimeter Bar (Solid luminous HUD surfaces, zero backdrop-filter) */}
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        {/* Top-Left: Sector & Force Ratio */}
+        <div className="surface-hud rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 pointer-events-auto min-w-[168px] sm:min-w-[244px] max-w-[52vw] sm:max-w-[360px]">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 text-xs">
+            <span className="font-semibold text-[#f1f6fc] truncate">{title}</span>
+            <span className="font-mono-num font-bold text-[#93c5fd] shrink-0">
+              {formatTime(hud.elapsedSec)}
+            </span>
+          </div>
+
+          {/* Segmented Force Tug-of-War Bar */}
+          <div className="mt-1.5 sm:mt-2 h-2 w-full bg-[#0e1724] rounded-full overflow-hidden flex border border-[#24374f]">
+            {hud.activeFactions.map((f) => {
+              const count = hud.factionUnits[f] ?? 0;
+              const pct = totalForce > 0 ? (count / totalForce) * 100 : 0;
+              if (pct <= 0) return null;
+              return (
+                <div
+                  key={f}
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: FACTION_VISUALS[f].color,
+                  }}
+                  className="h-full transition-[width] duration-150"
+                />
+              );
+            })}
+          </div>
+
+          {/* Compact Tabular Faction Counts */}
+          <div className="mt-1.5 sm:mt-2 flex items-center flex-wrap gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[11px] font-mono-num text-[#a4b8cd]">
+            {hud.activeFactions.map((f) => {
+              const vis = FACTION_VISUALS[f];
+              const count = hud.factionUnits[f] ?? 0;
+              const nodes = hud.factionNodes[f] ?? 0;
+              return (
+                <span key={f} className="flex items-center gap-1 whitespace-nowrap">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-[#0b111a]"
+                    style={{ backgroundColor: vis.color }}
+                  />
+                  <span className={count === 0 ? 'opacity-40' : 'text-white font-semibold'}>
+                    {count}
+                  </span>
+                  <span className="text-[#778ea6] hidden sm:inline">({nodes})</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Top-Right: Tactical Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+          {/* Send Ratio Segmented Control */}
+          <div
+            className="surface-hud flex items-center rounded-xl p-1"
+            aria-label={t.sendRatio}
+          >
+            {([0.5, 0.75, 1] as DispatchRatio[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => onChangeRatio(r)}
+                className={`px-2 sm:px-2.5 min-h-[36px] text-xs font-mono-num font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  ratio === r
+                    ? 'bg-[#2563eb] text-white shadow-sm'
+                    : 'text-[#9ab0c6] hover:text-white'
+                }`}
+              >
+                {Math.round(r * 100)}%
+              </button>
+            ))}
+          </div>
+
+          {/* Speed Toggle */}
+          <button
+            type="button"
+            onClick={onToggleSpeed}
+            title={t.speed}
+            className="surface-hud min-h-[44px] px-2.5 sm:px-3.5 rounded-xl hover:border-[#60a5fa]/60 text-xs font-mono-num font-bold text-[#e6f0fa] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {speed}x
+          </button>
+
+          {/* Mute Toggle */}
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={muted ? t.soundOff : t.soundOn}
+            className="surface-hud min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center rounded-xl hover:border-[#60a5fa]/60 text-[#b4c8dc] hover:text-white transition-colors shrink-0 cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          {/* Pause */}
+          <button
+            type="button"
+            onClick={onPause}
+            aria-label={t.pause}
+            className="surface-hud min-h-[44px] min-w-[44px] px-3 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl hover:border-[#60a5fa]/60 text-xs font-semibold text-[#eef5fc] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Pause className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <span className="hidden sm:inline">{t.pause}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Perimeter Action Strip */}
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={onSelectAll}
+            className="surface-hud min-h-[44px] px-3.5 rounded-xl hover:border-[#60a5fa]/70 text-xs font-semibold text-[#e5eff9] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Layers className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#60a5fa]" />
+            {t.selectAll}
+          </button>
+
+          {hud.selectedCount > 0 && hud.upgradeableCount > 0 && (
+            <button
+              type="button"
+              onClick={onUpgradeSelected}
+              className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-b from-[#423210] to-[#2e220a] border border-[#fbbf24]/60 hover:border-[#fde047] text-xs font-semibold text-[#fef08a] flex items-center gap-2 shadow-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowUpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#fde047]" />
+              {language === 'vi' ? 'Nâng cấp nhà (U)' : 'Upgrade House (U)'}
+            </button>
+          )}
+        </div>
+
+        {/* Quiet Context Tip */}
+        <div className="hidden md:block surface-hud text-xs text-[#a3b8ce] rounded-lg px-3.5 py-2">
+          {!hud.firstMoveMade
+            ? hasWaterTerrain
+              ? t.riverHint
+              : t.dragTip
+            : hud.upgradeableCount > 0
+              ? t.upgradeTip
+              : `${t.nodesCaptured}: ${hud.playerNodesCaptured} · ${t.unitsSent}: ${hud.playerUnitsSent}`}
+        </div>
+      </div>
+    </div>
+  );
+}

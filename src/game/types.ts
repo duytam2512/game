@@ -1,0 +1,639 @@
+export type FactionId = 'neutral' | 'player' | 'crimson' | 'amber' | 'emerald';
+
+export type NodeKind = 'outpost' | 'citadel' | 'forge' | 'spire' | 'artillery';
+
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'grandmaster';
+
+export type MapStyle = 'balanced' | 'fortress' | 'blitz';
+
+export type MapSize = 'small' | 'medium' | 'large';
+
+export type Language = 'vi' | 'en';
+
+export type GameScreenState =
+  | 'TITLE_MENU'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'VICTORY'
+  | 'DEFEAT';
+
+export type DispatchRatio = 0.5 | 0.75 | 1;
+
+export type GameSpeed = 1 | 1.5 | 2;
+
+export type DivisionId =
+  | 'bronze'
+  | 'silver'
+  | 'gold'
+  | 'platinum'
+  | 'diamond'
+  | 'grandmaster';
+
+export interface FactionVisual {
+  id: FactionId;
+  color: string;
+  bright: string;
+  dark: string;
+  glow: string;
+  shape: 'ring' | 'chevron' | 'diamond' | 'hex' | 'square';
+  nameEn: string;
+  nameVi: string;
+}
+
+export const FACTION_VISUALS: Record<FactionId, FactionVisual> = {
+  neutral: {
+    id: 'neutral',
+    color: '#94a3b8',
+    bright: '#cbd5e1',
+    dark: '#334155',
+    glow: 'rgba(148, 163, 184, 0.16)',
+    shape: 'ring',
+    nameEn: 'Neutral',
+    nameVi: 'Trung lập',
+  },
+  player: {
+    id: 'player',
+    color: '#3b82f6',
+    bright: '#93c5fd',
+    dark: '#1d4ed8',
+    glow: 'rgba(59, 130, 246, 0.34)',
+    shape: 'chevron',
+    nameEn: 'Blue Command',
+    nameVi: 'Quân Xanh',
+  },
+  crimson: {
+    id: 'crimson',
+    color: '#f43f5e',
+    bright: '#fda4af',
+    dark: '#be123c',
+    glow: 'rgba(244, 63, 94, 0.32)',
+    shape: 'diamond',
+    nameEn: 'Iron Vanguard',
+    nameVi: 'Đoàn Đỏ',
+  },
+  amber: {
+    id: 'amber',
+    color: '#f59e0b',
+    bright: '#fde047',
+    dark: '#b45309',
+    glow: 'rgba(245, 158, 11, 0.32)',
+    shape: 'hex',
+    nameEn: 'Gold Syndicate',
+    nameVi: 'Hội Vàng',
+  },
+  emerald: {
+    id: 'emerald',
+    color: '#10b981',
+    bright: '#6ee7b7',
+    dark: '#047857',
+    glow: 'rgba(16, 185, 129, 0.32)',
+    shape: 'square',
+    nameEn: 'Jade Legion',
+    nameVi: 'Quân Lục',
+  },
+};
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface LandmassPolygon {
+  points: Point2D[];
+  fill?: string;
+}
+
+export interface RiverPath {
+  points: Point2D[];
+  width: number;
+}
+
+export interface BridgeSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width?: number;
+}
+
+export interface MapTerrain {
+  theme: 'tactical' | 'river' | 'ocean';
+  landmasses?: LandmassPolygon[];
+  rivers?: RiverPath[];
+  bridges?: BridgeSegment[];
+  countryCode?: string;
+}
+
+export type MapCategory = 'campaign' | 'river' | 'world';
+
+export type UpgradeKey =
+  | 'speed'
+  | 'production'
+  | 'garrison'
+  | 'armor'
+  | 'capacity'
+  | 'discount'
+  | 'artillery';
+
+export type PlayerUpgrades = Record<UpgradeKey, number>;
+
+export const DEFAULT_UPGRADES: PlayerUpgrades = {
+  speed: 0,
+  production: 0,
+  garrison: 0,
+  armor: 0,
+  capacity: 0,
+  discount: 0,
+  artillery: 0,
+};
+
+export interface UpgradeDefinition {
+  key: UpgradeKey;
+  maxLevel: number;
+  costs: number[];
+  bonusPerLevel: number;
+  unitSuffix: string;
+  nameEn: string;
+  nameVi: string;
+  descEn: string;
+  descVi: string;
+}
+
+export const UPGRADE_DEFS: UpgradeDefinition[] = [
+  {
+    key: 'speed',
+    maxLevel: 5,
+    costs: [100, 180, 290, 440, 650],
+    bonusPerLevel: 7,
+    unitSuffix: '%',
+    nameEn: 'March Velocity',
+    nameVi: 'Tốc Độ Hành Quân',
+    descEn: 'Increases movement speed of all your marching dots.',
+    descVi: 'Tăng tốc độ di chuyển của toàn bộ chấm quân khi xuất kích.',
+  },
+  {
+    key: 'production',
+    maxLevel: 5,
+    costs: [120, 220, 340, 500, 720],
+    bonusPerLevel: 8,
+    unitSuffix: '%',
+    nameEn: 'Rapid Mobilization',
+    nameVi: 'Tốc Độ Sinh Quân',
+    descEn: 'Your houses generate new soldiers faster every second.',
+    descVi: 'Các ngôi nhà căn cứ của bạn sản sinh quân nhanh hơn.',
+  },
+  {
+    key: 'garrison',
+    maxLevel: 5,
+    costs: [110, 200, 320, 460, 660],
+    bonusPerLevel: 3,
+    unitSuffix: '',
+    nameEn: 'Starting Garrison',
+    nameVi: 'Quân Khởi Đầu',
+    descEn: 'Adds extra starting soldiers to every blue base at match start.',
+    descVi: 'Cộng thêm quân sẵn có cho mọi căn cứ xanh khi bắt đầu trận.',
+  },
+  {
+    key: 'armor',
+    maxLevel: 5,
+    costs: [110, 200, 310, 450, 640],
+    bonusPerLevel: 7,
+    unitSuffix: '%',
+    nameEn: 'Reinforced Walls',
+    nameVi: 'Giáp Căn Cứ',
+    descEn: 'Your houses resist incoming attacks with stronger defense.',
+    descVi: 'Tăng sức phòng thủ cho toàn bộ ngôi nhà căn cứ của bạn.',
+  },
+  {
+    key: 'capacity',
+    maxLevel: 5,
+    costs: [95, 170, 270, 400, 580],
+    bonusPerLevel: 10,
+    unitSuffix: '%',
+    nameEn: 'Expanded Barracks',
+    nameVi: 'Sức Chứa Căn Cứ',
+    descEn: 'Raises maximum troop capacity across all your houses.',
+    descVi: 'Tăng giới hạn chứa quân tối đa của mỗi căn cứ.',
+  },
+  {
+    key: 'discount',
+    maxLevel: 5,
+    costs: [105, 190, 300, 440, 620],
+    bonusPerLevel: 2,
+    unitSuffix: '',
+    nameEn: 'Master Builders',
+    nameVi: 'Giảm Phí Nâng Nhà',
+    descEn: 'Reduces unit cost needed to upgrade houses to Lv 2 & Lv 3.',
+    descVi: 'Giảm số quân cần dùng để nâng cấp nhà lên cấp 2 và cấp 3.',
+  },
+  {
+    key: 'artillery',
+    maxLevel: 5,
+    costs: [130, 230, 360, 520, 750],
+    bonusPerLevel: 12,
+    unitSuffix: '%',
+    nameEn: 'Heavy Artillery',
+    nameVi: 'Pháo Binh Tầm Xa',
+    descEn: 'Boosts artillery fire rate, range, and explosive shell damage.',
+    descVi: 'Tăng tốc độ bắn, tầm bắn và sát thương nổ lan của pháo tầm xa.',
+  },
+];
+
+export interface NodeBlueprint {
+  x: number; // virtual 1200 x 680 space
+  y: number;
+  owner: FactionId;
+  units: number;
+  kind: NodeKind;
+  level?: 1 | 2 | 3;
+}
+
+export interface CampaignSector {
+  id: string;
+  index: number;
+  category: MapCategory;
+  nameEn: string;
+  nameVi: string;
+  subtitleEn: string;
+  subtitleVi: string;
+  difficulty: Difficulty;
+  parTimeSec: number;
+  factionsCount: 2 | 3 | 4;
+  nodes: NodeBlueprint[];
+  terrain?: MapTerrain;
+}
+
+export interface SkirmishConfig {
+  factionsCount: 2 | 3 | 4;
+  mapSize: MapSize;
+  difficulty: Difficulty;
+  mapStyle: MapStyle;
+  hasRiver: boolean;
+}
+
+export interface ActiveMatchMeta {
+  mode: 'campaign' | 'skirmish';
+  sectorId: string;
+  sectorIndex?: number;
+  category?: MapCategory;
+  titleEn: string;
+  titleVi: string;
+  difficulty: Difficulty;
+  parTimeSec: number;
+  factionsCount: 2 | 3 | 4;
+  skirmishConfig?: SkirmishConfig;
+  terrain?: MapTerrain;
+}
+
+export interface GameNode {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  owner: FactionId;
+  units: number;
+  kind: NodeKind;
+  level: 1 | 2 | 3;
+  prodProgress: number; // 0..1 visual arc
+  pulseScale: number; // spring scale bounce
+  hitFlash: number; // 0..1 white impact flash
+  captureRing: number; // 0..1 ring expand
+  turretAngle?: number; // rotating barrel angle for artillery
+  fireCooldown?: number; // seconds until next artillery shell
+  recoil?: number; // 0..1 barrel kickback after firing
+  muzzleFlash?: number; // 0..1 glowing muzzle blast
+  telegraph?: {
+    targetId: number;
+    remaining: number;
+    duration: number;
+  };
+}
+
+export interface ArtilleryShell {
+  id: number;
+  owner: FactionId;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  targetNodeId: number | null;
+  progress: number; // 0..1
+  duration: number; // flight time in seconds
+  arcHeight: number; // visual altitude peak
+  damage: number;
+  splashRadius: number;
+  alive: boolean;
+  trail: { x: number; y: number }[];
+}
+
+export interface ScorchMark {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface SquadUnit {
+  id: number;
+  owner: FactionId;
+  fromId: number;
+  targetId: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  angle: number;
+  alive: boolean;
+  trailX: number;
+  trailY: number;
+  power: number; // usually 1
+}
+
+export interface PendingDispatch {
+  owner: FactionId;
+  fromId: number;
+  targetId: number;
+  remainingUnits: number;
+  speed: number;
+  interval: number;
+  timer: number;
+  laneOffset: number;
+}
+
+export interface Particle {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+}
+
+export interface Shockwave {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  lineWidth: number;
+}
+
+export interface FloatingCallout {
+  active: boolean;
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface HudSnapshot {
+  elapsedSec: number;
+  factionUnits: Record<FactionId, number>;
+  factionNodes: Record<FactionId, number>;
+  activeFactions: FactionId[];
+  selectedCount: number;
+  upgradeableCount: number;
+  playerUnitsSent: number;
+  playerNodesCaptured: number;
+  firstMoveMade: boolean;
+}
+
+export interface MatchOutcome {
+  won: boolean;
+  meta: ActiveMatchMeta;
+  elapsedSec: number;
+  playerUnitsRemaining: number;
+  playerNodesRemaining: number;
+  totalNodes: number;
+  unitsSent: number;
+  nodesCaptured: number;
+  upgradesDone: number;
+  score: number;
+  stars: 0 | 1 | 2 | 3;
+  coinsEarned: number;
+  ratingDelta: number;
+  newRating: number;
+  previousDivision: DivisionId;
+  newDivision: DivisionId;
+  newRank: number;
+  previousRank: number;
+  isNewBestTime: boolean;
+  isNewBestScore: boolean;
+}
+
+export interface MapRecord {
+  sectorId: string;
+  bestTimeSec: number;
+  bestScore: number;
+  stars: 1 | 2 | 3;
+  clears: number;
+  updatedAt: number;
+}
+
+export interface MatchHistoryItem {
+  id: string;
+  timestamp: number;
+  mode: 'campaign' | 'skirmish';
+  sectorId: string;
+  titleEn: string;
+  titleVi: string;
+  difficulty: Difficulty;
+  won: boolean;
+  elapsedSec: number;
+  score: number;
+  ratingDelta: number;
+  nodesCaptured: number;
+  unitsSent: number;
+}
+
+export interface RivalCommander {
+  id: string;
+  callsign: string;
+  tag: string;
+  rating: number;
+  wins: number;
+  matches: number;
+  avgTimeSec: number;
+  totalCaptures: number;
+  emblemIndex: number;
+}
+
+export interface PlayerProfile {
+  callsign: string;
+  emblemIndex: number;
+  rating: number;
+  peakRating: number;
+  gold: number;
+  upgrades: PlayerUpgrades;
+  wins: number;
+  losses: number;
+  streak: number;
+  bestStreak: number;
+  totalCaptures: number;
+  totalUnitsSent: number;
+  totalScore: number;
+  avgWinTimeSec: number;
+  language: Language;
+  muted: boolean;
+}
+
+export interface OfflineSaveData {
+  version: number;
+  profile: PlayerProfile;
+  rivals: RivalCommander[];
+  mapRecords: Record<string, MapRecord>;
+  history: MatchHistoryItem[];
+}
+
+export interface LeaderboardRow {
+  id: string;
+  rank: number;
+  callsign: string;
+  tag: string;
+  isPlayer: boolean;
+  rating: number;
+  division: DivisionId;
+  wins: number;
+  matches: number;
+  winRate: number;
+  avgTimeSec: number;
+  totalCaptures: number;
+  emblemIndex: number;
+}
+
+export const NODE_STATS: Record<
+  NodeKind,
+  {
+    baseRadius: number;
+    baseCap: number;
+    baseRate: number; // units per second
+    defenseMult: number; // >1 means harder to capture
+    speedMult: number; // flight speed multiplier
+  }
+> = {
+  outpost: {
+    baseRadius: 31,
+    baseCap: 60,
+    baseRate: 1.45,
+    defenseMult: 1.0,
+    speedMult: 1.0,
+  },
+  citadel: {
+    baseRadius: 36,
+    baseCap: 90,
+    baseRate: 1.35,
+    defenseMult: 1.38,
+    speedMult: 0.92,
+  },
+  forge: {
+    baseRadius: 32,
+    baseCap: 70,
+    baseRate: 2.35,
+    defenseMult: 0.92,
+    speedMult: 1.0,
+  },
+  spire: {
+    baseRadius: 30,
+    baseCap: 55,
+    baseRate: 1.4,
+    defenseMult: 0.95,
+    speedMult: 1.42,
+  },
+  artillery: {
+    baseRadius: 34,
+    baseCap: 65,
+    baseRate: 1.15,
+    defenseMult: 1.18,
+    speedMult: 0.95,
+  },
+};
+
+export const UPGRADE_COST: Record<1 | 2, number> = {
+  1: 22,
+  2: 44,
+};
+
+export const LEVEL_MULTIPLIER: Record<1 | 2 | 3, { cap: number; rate: number }> = {
+  1: { cap: 1.0, rate: 1.0 },
+  2: { cap: 1.38, rate: 1.38 },
+  3: { cap: 1.8, rate: 1.82 },
+};
+
+export const DIFFICULTY_PARAMS: Record<
+  Difficulty,
+  {
+    aiDecisionInterval: number;
+    aiAggression: number;
+    aiUpgradeChance: number;
+    aiProdMult: number;
+    scoreMult: number;
+    rpBonus: number;
+  }
+> = {
+  easy: {
+    aiDecisionInterval: 2.35,
+    aiAggression: 0.48,
+    aiUpgradeChance: 0.16,
+    aiProdMult: 0.86,
+    scoreMult: 1.0,
+    rpBonus: 18,
+  },
+  normal: {
+    aiDecisionInterval: 1.6,
+    aiAggression: 0.68,
+    aiUpgradeChance: 0.34,
+    aiProdMult: 1.0,
+    scoreMult: 1.35,
+    rpBonus: 28,
+  },
+  hard: {
+    aiDecisionInterval: 1.12,
+    aiAggression: 0.84,
+    aiUpgradeChance: 0.52,
+    aiProdMult: 1.12,
+    scoreMult: 1.75,
+    rpBonus: 42,
+  },
+  grandmaster: {
+    aiDecisionInterval: 0.78,
+    aiAggression: 0.96,
+    aiUpgradeChance: 0.72,
+    aiProdMult: 1.22,
+    scoreMult: 2.25,
+    rpBonus: 58,
+  },
+};
+
+export const DIVISIONS: {
+  id: DivisionId;
+  minRating: number;
+  color: string;
+  accent: string;
+  nameEn: string;
+  nameVi: string;
+}[] = [
+  { id: 'bronze', minRating: 0, color: '#c27849', accent: '#7c4a2a', nameEn: 'Bronze', nameVi: 'Đồng' },
+  { id: 'silver', minRating: 1000, color: '#94a3b8', accent: '#475569', nameEn: 'Silver', nameVi: 'Bạc' },
+  { id: 'gold', minRating: 1400, color: '#eab308', accent: '#854d0e', nameEn: 'Gold', nameVi: 'Vàng' },
+  { id: 'platinum', minRating: 1800, color: '#38bdf8', accent: '#0369a1', nameEn: 'Platinum', nameVi: 'Bạch Kim' },
+  { id: 'diamond', minRating: 2200, color: '#818cf8', accent: '#4338ca', nameEn: 'Diamond', nameVi: 'Kim Cương' },
+  { id: 'grandmaster', minRating: 2600, color: '#f43f5e', accent: '#9f1239', nameEn: 'Grandmaster', nameVi: 'Đại Cao Thủ' },
+];
+
+export function getDivisionForRating(rating: number) {
+  for (let i = DIVISIONS.length - 1; i >= 0; i--) {
+    if (rating >= DIVISIONS[i].minRating) return DIVISIONS[i];
+  }
+  return DIVISIONS[0];
+}

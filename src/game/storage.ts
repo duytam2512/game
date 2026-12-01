@@ -1,0 +1,375 @@
+import {
+  ActiveMatchMeta,
+  DEFAULT_UPGRADES,
+  DIFFICULTY_PARAMS,
+  LeaderboardRow,
+  MatchHistoryItem,
+  MatchOutcome,
+  OfflineSaveData,
+  PlayerProfile,
+  RivalCommander,
+  UPGRADE_DEFS,
+  UpgradeKey,
+  getDivisionForRating,
+} from './types';
+
+const STORAGE_KEY = 'point_war_offline_save_v1';
+
+const INITIAL_RIVALS: RivalCommander[] = [
+  { id: 'ai-01', callsign: 'Kestrel_VN', tag: 'VN', rating: 2790, wins: 142, matches: 168, avgTimeSec: 54, totalCaptures: 1840, emblemIndex: 0 },
+  { id: 'ai-02', callsign: 'Valkyrie', tag: 'JP', rating: 2685, wins: 128, matches: 156, avgTimeSec: 58, totalCaptures: 1690, emblemIndex: 1 },
+  { id: 'ai-03', callsign: 'IronClad', tag: 'KR', rating: 2540, wins: 115, matches: 146, avgTimeSec: 61, totalCaptures: 1510, emblemIndex: 2 },
+  { id: 'ai-04', callsign: 'SableFang', tag: 'US', rating: 2420, wins: 104, matches: 138, avgTimeSec: 64, totalCaptures: 1405, emblemIndex: 3 },
+  { id: 'ai-05', callsign: 'MekongFox', tag: 'VN', rating: 2310, wins: 96, matches: 131, avgTimeSec: 66, totalCaptures: 1285, emblemIndex: 4 },
+  { id: 'ai-06', callsign: 'BastionZero', tag: 'DE', rating: 2215, wins: 91, matches: 129, avgTimeSec: 69, totalCaptures: 1190, emblemIndex: 5 },
+  { id: 'ai-07', callsign: 'NordicLance', tag: 'SE', rating: 2110, wins: 84, matches: 122, avgTimeSec: 71, totalCaptures: 1120, emblemIndex: 0 },
+  { id: 'ai-08', callsign: 'RedVector', tag: 'SG', rating: 2015, wins: 78, matches: 118, avgTimeSec: 73, totalCaptures: 1030, emblemIndex: 1 },
+  { id: 'ai-09', callsign: 'CobaltNine', tag: 'VN', rating: 1920, wins: 73, matches: 113, avgTimeSec: 75, totalCaptures: 970, emblemIndex: 2 },
+  { id: 'ai-10', callsign: 'TacticianX', tag: 'FR', rating: 1835, wins: 67, matches: 108, avgTimeSec: 77, totalCaptures: 910, emblemIndex: 3 },
+  { id: 'ai-11', callsign: 'StoneWall', tag: 'UK', rating: 1745, wins: 62, matches: 104, avgTimeSec: 81, totalCaptures: 845, emblemIndex: 4 },
+  { id: 'ai-12', callsign: 'HaiPhongOps', tag: 'VN', rating: 1660, wins: 58, matches: 98, avgTimeSec: 82, totalCaptures: 790, emblemIndex: 5 },
+  { id: 'ai-13', callsign: 'ApexForge', tag: 'AU', rating: 1585, wins: 53, matches: 93, avgTimeSec: 84, totalCaptures: 735, emblemIndex: 0 },
+  { id: 'ai-14', callsign: 'RookGambit', tag: 'CA', rating: 1505, wins: 49, matches: 89, avgTimeSec: 87, totalCaptures: 680, emblemIndex: 1 },
+  { id: 'ai-15', callsign: 'Vanguard_07', tag: 'TH', rating: 1425, wins: 45, matches: 84, avgTimeSec: 89, totalCaptures: 620, emblemIndex: 2 },
+  { id: 'ai-16', callsign: 'DeltaStrike', tag: 'VN', rating: 1350, wins: 41, matches: 79, avgTimeSec: 91, totalCaptures: 575, emblemIndex: 3 },
+  { id: 'ai-17', callsign: 'CitadelOps', tag: 'PL', rating: 1280, wins: 37, matches: 74, avgTimeSec: 95, totalCaptures: 520, emblemIndex: 4 },
+  { id: 'ai-18', callsign: 'NightSpire', tag: 'JP', rating: 1215, wins: 34, matches: 70, avgTimeSec: 97, totalCaptures: 475, emblemIndex: 5 },
+  { id: 'ai-19', callsign: 'FlankPilot', tag: 'BR', rating: 1155, wins: 30, matches: 65, avgTimeSec: 101, totalCaptures: 430, emblemIndex: 0 },
+  { id: 'ai-20', callsign: 'SaigonScout', tag: 'VN', rating: 1095, wins: 27, matches: 60, avgTimeSec: 104, totalCaptures: 385, emblemIndex: 1 },
+  { id: 'ai-21', callsign: 'GridRunner', tag: 'US', rating: 1025, wins: 24, matches: 56, avgTimeSec: 108, totalCaptures: 340, emblemIndex: 2 },
+  { id: 'ai-22', callsign: 'AmberGuard', tag: 'ID', rating: 960, wins: 20, matches: 51, avgTimeSec: 112, totalCaptures: 295, emblemIndex: 3 },
+  { id: 'ai-23', callsign: 'Frontline7', tag: 'PH', rating: 895, wins: 16, matches: 45, avgTimeSec: 118, totalCaptures: 240, emblemIndex: 4 },
+  { id: 'ai-24', callsign: 'Recruit_Alpha', tag: 'MY', rating: 820, wins: 12, matches: 39, avgTimeSec: 125, totalCaptures: 190, emblemIndex: 5 },
+];
+
+export function createDefaultSave(): OfflineSaveData {
+  const defaultProfile: PlayerProfile = {
+    callsign: 'Commander',
+    emblemIndex: 0,
+    rating: 1050,
+    peakRating: 1050,
+    gold: 150,
+    upgrades: { ...DEFAULT_UPGRADES },
+    wins: 0,
+    losses: 0,
+    streak: 0,
+    bestStreak: 0,
+    totalCaptures: 0,
+    totalUnitsSent: 0,
+    totalScore: 0,
+    avgWinTimeSec: 0,
+    language: 'vi',
+    muted: false,
+  };
+
+  return {
+    version: 2,
+    profile: defaultProfile,
+    rivals: INITIAL_RIVALS.map((r) => ({ ...r })),
+    mapRecords: {},
+    history: [],
+  };
+}
+
+export function loadOfflineSave(): OfflineSaveData {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultSave();
+    const parsed = JSON.parse(raw) as Partial<OfflineSaveData>;
+    const defaults = createDefaultSave();
+    const mergedProfile: PlayerProfile = {
+      ...defaults.profile,
+      ...(parsed.profile ?? {}),
+      gold: typeof parsed.profile?.gold === 'number' ? parsed.profile.gold : defaults.profile.gold,
+      upgrades: {
+        ...DEFAULT_UPGRADES,
+        ...(parsed.profile?.upgrades ?? {}),
+      },
+    };
+    return {
+      version: 2,
+      profile: mergedProfile,
+      rivals:
+        Array.isArray(parsed.rivals) && parsed.rivals.length >= 20
+          ? parsed.rivals
+          : defaults.rivals,
+      mapRecords: parsed.mapRecords ?? {},
+      history: Array.isArray(parsed.history) ? parsed.history.slice(0, 60) : [],
+    };
+  } catch {
+    return createDefaultSave();
+  }
+}
+
+export function purchaseArmyUpgrade(
+  currentSave: OfflineSaveData,
+  key: UpgradeKey
+): OfflineSaveData | null {
+  const def = UPGRADE_DEFS.find((d) => d.key === key);
+  if (!def) return null;
+  const currentLvl = currentSave.profile.upgrades[key] ?? 0;
+  if (currentLvl >= def.maxLevel) return null;
+  const cost = def.costs[currentLvl];
+  if (currentSave.profile.gold < cost) return null;
+
+  const updated: OfflineSaveData = {
+    ...currentSave,
+    profile: {
+      ...currentSave.profile,
+      gold: currentSave.profile.gold - cost,
+      upgrades: {
+        ...currentSave.profile.upgrades,
+        [key]: currentLvl + 1,
+      },
+    },
+  };
+  saveOfflineData(updated);
+  return updated;
+}
+
+export function saveOfflineData(data: OfflineSaveData) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore quota errors in restricted sandboxes
+  }
+}
+
+export function buildLeaderboard(save: OfflineSaveData): LeaderboardRow[] {
+  const p = save.profile;
+  const playerMatches = p.wins + p.losses;
+
+  const combined: Omit<LeaderboardRow, 'rank'>[] = [
+    {
+      id: 'player-self',
+      callsign: p.callsign,
+      tag: 'YOU',
+      isPlayer: true,
+      rating: p.rating,
+      division: getDivisionForRating(p.rating).id,
+      wins: p.wins,
+      matches: playerMatches,
+      winRate: playerMatches > 0 ? Math.round((p.wins / playerMatches) * 100) : 0,
+      avgTimeSec: p.avgWinTimeSec,
+      totalCaptures: p.totalCaptures,
+      emblemIndex: p.emblemIndex,
+    },
+    ...save.rivals.map((r) => ({
+      id: r.id,
+      callsign: r.callsign,
+      tag: r.tag,
+      isPlayer: false,
+      rating: r.rating,
+      division: getDivisionForRating(r.rating).id,
+      wins: r.wins,
+      matches: r.matches,
+      winRate: r.matches > 0 ? Math.round((r.wins / r.matches) * 100) : 0,
+      avgTimeSec: r.avgTimeSec,
+      totalCaptures: r.totalCaptures,
+      emblemIndex: r.emblemIndex,
+    })),
+  ];
+
+  combined.sort((a, b) => {
+    if (b.rating !== a.rating) return b.rating - a.rating;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    return a.isPlayer ? -1 : 1;
+  });
+
+  return combined.map((row, i) => ({
+    ...row,
+    rank: i + 1,
+  }));
+}
+
+export function getPlayerRank(save: OfflineSaveData): number {
+  const rows = buildLeaderboard(save);
+  const found = rows.find((r) => r.isPlayer);
+  return found ? found.rank : rows.length;
+}
+
+export function recordMatchResult(
+  currentSave: OfflineSaveData,
+  params: {
+    won: boolean;
+    meta: ActiveMatchMeta;
+    elapsedSec: number;
+    playerUnitsRemaining: number;
+    playerNodesRemaining: number;
+    totalNodes: number;
+    unitsSent: number;
+    nodesCaptured: number;
+    upgradesDone: number;
+  }
+): { updatedSave: OfflineSaveData; outcome: MatchOutcome } {
+  const prevRank = getPlayerRank(currentSave);
+  const prevDivision = getDivisionForRating(currentSave.profile.rating).id;
+  const diffParams = DIFFICULTY_PARAMS[params.meta.difficulty];
+
+  // Calculate stars, score, gold coins & RP
+  let stars: 0 | 1 | 2 | 3 = 0;
+  let score = 0;
+  let ratingDelta = 0;
+  let coinsEarned = 0;
+
+  if (params.won) {
+    if (params.elapsedSec <= params.meta.parTimeSec) {
+      stars = 3;
+    } else if (params.elapsedSec <= params.meta.parTimeSec * 1.4) {
+      stars = 2;
+    } else {
+      stars = 1;
+    }
+
+    const baseWin = 1000;
+    const speedRatio = Math.max(0, 1.5 - params.elapsedSec / Math.max(15, params.meta.parTimeSec));
+    const speedBonus = Math.round(speedRatio * 680);
+    const dominanceBonus = Math.round(params.playerUnitsRemaining * 5 + params.nodesCaptured * 45 + params.upgradesDone * 60);
+    const factionBonus = (params.meta.factionsCount - 2) * 240;
+    const streakBonus = Math.min(currentSave.profile.streak, 6) * 85;
+    score = Math.round((baseWin + speedBonus + dominanceBonus + factionBonus + streakBonus) * diffParams.scoreMult);
+
+    const firstClearBonus =
+      params.meta.mode === 'campaign' && !currentSave.mapRecords[params.meta.sectorId] ? 60 : 0;
+    coinsEarned = Math.round(
+      (75 + stars * 25 + (params.meta.factionsCount - 2) * 25 + params.nodesCaptured * 4) *
+        diffParams.scoreMult +
+        firstClearBonus
+    );
+
+    const speedRp = params.elapsedSec <= params.meta.parTimeSec ? 10 : params.elapsedSec <= params.meta.parTimeSec * 1.3 ? 4 : 0;
+    const factionRp = (params.meta.factionsCount - 2) * 8;
+    const streakRp = Math.min(currentSave.profile.streak, 5) * 3;
+    const highRatingFactor = currentSave.profile.rating > 2300 ? 0.78 : currentSave.profile.rating > 1800 ? 0.9 : 1.0;
+    ratingDelta = Math.max(12, Math.round((diffParams.rpBonus + speedRp + factionRp + streakRp) * highRatingFactor));
+  } else {
+    score = Math.round((params.nodesCaptured * 35 + Math.min(params.elapsedSec, 120) * 2) * diffParams.scoreMult);
+    coinsEarned = Math.max(20, Math.round(20 + params.nodesCaptured * 5));
+    const lossBase = params.meta.difficulty === 'easy' ? -18 : params.meta.difficulty === 'normal' ? -14 : params.meta.difficulty === 'hard' ? -11 : -8;
+    ratingDelta = currentSave.profile.rating <= 750 ? -4 : lossBase;
+  }
+
+  const nextProfile: PlayerProfile = {
+    ...currentSave.profile,
+    upgrades: { ...currentSave.profile.upgrades },
+  };
+  nextProfile.rating = Math.max(500, nextProfile.rating + ratingDelta);
+  nextProfile.peakRating = Math.max(nextProfile.peakRating, nextProfile.rating);
+  nextProfile.gold = (nextProfile.gold ?? 0) + coinsEarned;
+  nextProfile.totalCaptures += params.nodesCaptured;
+  nextProfile.totalUnitsSent += params.unitsSent;
+  nextProfile.totalScore += score;
+
+  if (params.won) {
+    const prevWinTotalTime = nextProfile.avgWinTimeSec * nextProfile.wins;
+    nextProfile.wins += 1;
+    nextProfile.avgWinTimeSec = Math.round((prevWinTotalTime + params.elapsedSec) / nextProfile.wins);
+    nextProfile.streak += 1;
+    nextProfile.bestStreak = Math.max(nextProfile.bestStreak, nextProfile.streak);
+  } else {
+    nextProfile.losses += 1;
+    nextProfile.streak = 0;
+  }
+
+  // Update map records for campaign sectors
+  const nextMapRecords = { ...currentSave.mapRecords };
+  let isNewBestTime = false;
+  let isNewBestScore = false;
+
+  if (params.won && params.meta.mode === 'campaign') {
+    const existing = nextMapRecords[params.meta.sectorId];
+    if (!existing) {
+      isNewBestTime = true;
+      isNewBestScore = true;
+      nextMapRecords[params.meta.sectorId] = {
+        sectorId: params.meta.sectorId,
+        bestTimeSec: Math.round(params.elapsedSec),
+        bestScore: score,
+        stars: stars as 1 | 2 | 3,
+        clears: 1,
+        updatedAt: Date.now(),
+      };
+    } else {
+      isNewBestTime = Math.round(params.elapsedSec) < existing.bestTimeSec;
+      isNewBestScore = score > existing.bestScore;
+      nextMapRecords[params.meta.sectorId] = {
+        sectorId: params.meta.sectorId,
+        bestTimeSec: Math.min(existing.bestTimeSec, Math.round(params.elapsedSec)),
+        bestScore: Math.max(existing.bestScore, score),
+        stars: Math.max(existing.stars, stars) as 1 | 2 | 3,
+        clears: existing.clears + 1,
+        updatedAt: Date.now(),
+      };
+    }
+  }
+
+  // Subtle offline ladder simulation: 3 random rival commanders finish offline matches too
+  const nextRivals = currentSave.rivals.map((r) => ({ ...r }));
+  for (let i = 0; i < 3; i++) {
+    const idx = Math.floor(Math.random() * nextRivals.length);
+    const rival = nextRivals[idx];
+    const rivalWon = Math.random() < 0.56;
+    rival.matches += 1;
+    if (rivalWon) {
+      rival.wins += 1;
+      rival.rating = Math.min(2950, rival.rating + Math.floor(6 + Math.random() * 14));
+      rival.totalCaptures += Math.floor(8 + Math.random() * 12);
+    } else {
+      rival.rating = Math.max(760, rival.rating - Math.floor(5 + Math.random() * 12));
+    }
+  }
+
+  const historyEntry: MatchHistoryItem = {
+    id: `m-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    timestamp: Date.now(),
+    mode: params.meta.mode,
+    sectorId: params.meta.sectorId,
+    titleEn: params.meta.titleEn,
+    titleVi: params.meta.titleVi,
+    difficulty: params.meta.difficulty,
+    won: params.won,
+    elapsedSec: Math.round(params.elapsedSec),
+    score,
+    ratingDelta,
+    nodesCaptured: params.nodesCaptured,
+    unitsSent: params.unitsSent,
+  };
+
+  const updatedSave: OfflineSaveData = {
+    version: 2,
+    profile: nextProfile,
+    rivals: nextRivals,
+    mapRecords: nextMapRecords,
+    history: [historyEntry, ...currentSave.history].slice(0, 50),
+  };
+
+  saveOfflineData(updatedSave);
+
+  const newRank = getPlayerRank(updatedSave);
+  const newDivision = getDivisionForRating(nextProfile.rating).id;
+
+  const outcome: MatchOutcome = {
+    won: params.won,
+    meta: params.meta,
+    elapsedSec: Math.round(params.elapsedSec),
+    playerUnitsRemaining: params.playerUnitsRemaining,
+    playerNodesRemaining: params.playerNodesRemaining,
+    totalNodes: params.totalNodes,
+    unitsSent: params.unitsSent,
+    nodesCaptured: params.nodesCaptured,
+    upgradesDone: params.upgradesDone,
+    score,
+    stars,
+    coinsEarned,
+    ratingDelta,
+    newRating: nextProfile.rating,
+    previousDivision: prevDivision,
+    newDivision,
+    newRank,
+    previousRank: prevRank,
+    isNewBestTime,
+    isNewBestScore,
+  };
+
+  return { updatedSave, outcome };
+}
