@@ -50,11 +50,11 @@ export function GameHud({
   );
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-2.5 sm:px-4 pt-[max(0.6rem,env(safe-area-inset-top))] pb-[max(0.65rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-2.5 sm:px-4 pt-[max(0.55rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))]">
       {/* Top Perimeter Bar (Non-overlapping on narrow phones) */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Sector & Force Ratio */}
-        <div className="surface-hud rounded-xl sm:rounded-lg px-2.5 sm:px-3.5 py-1.5 sm:py-2 pointer-events-auto flex-1 min-w-0 sm:flex-initial sm:min-w-[244px] max-w-[62vw] sm:max-w-[360px]">
+        <div className="surface-hud rounded-xl sm:rounded-lg px-2.5 sm:px-3.5 py-1.5 sm:py-2 pointer-events-auto flex-1 min-w-0 sm:flex-initial sm:min-w-[244px] sm:max-w-[360px]">
           <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs">
             <span className="font-bold text-[#1f2429] truncate">{title}</span>
             <span className="font-mono-num font-bold text-[#1d4ed8] shrink-0">
@@ -131,7 +131,7 @@ export function GameHud({
             type="button"
             onClick={onToggleSpeed}
             title={t.speed}
-            className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             {speed}x
           </button>
@@ -141,7 +141,7 @@ export function GameHud({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? t.soundOff : t.soundOn}
-            className="btn-ink-paper min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -151,7 +151,7 @@ export function GameHud({
             type="button"
             onClick={onPause}
             aria-label={t.pause}
-            className="btn-ink-paper min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Pause className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">{t.pause}</span>
@@ -161,10 +161,10 @@ export function GameHud({
 
       {/* Bottom Perimeter Thumb Dock */}
       <div className="flex items-end justify-between gap-2 sm:gap-3">
-        <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-2 pointer-events-auto">
+        <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-1.5 sm:gap-2 pointer-events-auto">
           {/* Mobile Thumb-First Send Ratio Control */}
           <div
-            className="surface-hud flex sm:hidden items-center rounded-xl p-1 shrink-0"
+            className="surface-hud flex sm:hidden items-center rounded-xl p-0.5 shrink-0"
             aria-label={t.sendRatio}
           >
             {([0.5, 0.75, 1] as DispatchRatio[]).map((r) => (
@@ -183,14 +183,15 @@ export function GameHud({
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onSelectAll}
-              className="btn-ink-paper min-h-[44px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Layers className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#2563eb]" />
-              <span>{language === 'vi' ? 'Chọn tất cả' : 'Select All'}</span>
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2563eb] shrink-0" />
+              <span className="min-[380px]:hidden">{language === 'vi' ? 'Tất cả' : 'All'}</span>
+              <span className="hidden min-[380px]:inline">{language === 'vi' ? 'Chọn tất cả' : 'Select All'}</span>
               <span className="hidden sm:inline text-[#68737e]">(A)</span>
             </button>
 
@@ -198,9 +199,9 @@ export function GameHud({
               <button
                 type="button"
                 onClick={onUpgradeSelected}
-                className="min-h-[44px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#f59e0b] hover:bg-[#d97706] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] sm:shadow-[3px_3px_0_#1f2429] text-[11px] sm:text-xs font-bold text-[#1f2429] flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#f59e0b] hover:bg-[#d97706] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] sm:shadow-[3px_3px_0_#1f2429] text-[11px] sm:text-xs font-bold text-[#1f2429] flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <ArrowUpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <ArrowUpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>{language === 'vi' ? 'Nâng cấp' : 'Upgrade'}</span>
                 <span className="hidden sm:inline">(U)</span>
               </button>

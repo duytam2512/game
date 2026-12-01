@@ -69,15 +69,23 @@ export function TitleOverlay({
             : t.syncCheck;
 
   const syncLabelShort = updateAvailable
-    ? t.syncApplyNow
+    ? language === 'vi'
+      ? 'Cập nhật'
+      : 'Update'
     : syncState === 'checking'
-      ? t.syncChecking
+      ? language === 'vi'
+        ? 'Đang kiểm'
+        : 'Checking'
       : syncState === 'updating'
-        ? t.syncUpdating
+        ? language === 'vi'
+          ? 'Đang tải'
+          : 'Updating'
         : syncState === 'up-to-date'
-          ? t.syncUpToDate
+          ? language === 'vi'
+            ? 'Mới nhất'
+            : 'Synced'
           : syncState === 'offline'
-            ? t.syncOffline
+            ? 'Offline'
             : language === 'vi'
               ? 'Đồng bộ'
               : 'Sync';
@@ -94,7 +102,7 @@ export function TitleOverlay({
       />
 
       {/* Dedicated Single-Row Mobile / Desktop Top Utility Bar */}
-      <header className="relative z-20 flex-none flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1.5 sm:pb-2 pointer-events-none">
+      <header className="relative z-20 flex-none flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-6 pt-[max(0.6rem,env(safe-area-inset-top))] pb-1.5 sm:pb-2 pointer-events-none">
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto min-w-0">
           <PWAInstallButton language={language} compact />
           <button

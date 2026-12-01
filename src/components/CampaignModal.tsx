@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Star, Play, Map, Waves, Globe } from 'lucide-react';
+import { X, Star, Play, Map, Waves, Globe, RefreshCw } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import {
   ALL_SECTORS,
@@ -20,6 +20,8 @@ import {
 interface CampaignModalProps {
   save: OfflineSaveData;
   language: Language;
+  updateAvailable?: boolean;
+  onApplyUpdate?: () => void;
   onSelectSector: (sector: CampaignSector) => void;
   onClose: () => void;
 }
@@ -27,6 +29,8 @@ interface CampaignModalProps {
 export function CampaignModal({
   save,
   language,
+  updateAvailable = false,
+  onApplyUpdate,
   onSelectSector,
   onClose,
 }: CampaignModalProps) {
@@ -71,14 +75,28 @@ export function CampaignModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.close}
-            className="btn-ink-paper min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {updateAvailable && onApplyUpdate && (
+              <button
+                type="button"
+                onClick={onApplyUpdate}
+                className="btn-ink-primary min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">{language === 'vi' ? 'Cập nhật' : 'Update'}</span>
+                <span className="hidden sm:inline">{t.syncApplyNow}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.close}
+              className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Category Tabs: Classic Campaign / River & Bridges / World Countries */}

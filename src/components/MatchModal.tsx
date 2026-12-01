@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb } from 'lucide-react';
+import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { getTacticalAdvice } from '../game/tacticalAdvice';
 import {
@@ -16,6 +16,8 @@ interface MatchModalProps {
   meta: ActiveMatchMeta | null;
   outcome: MatchOutcome | null;
   language: Language;
+  updateAvailable?: boolean;
+  onApplyUpdate?: () => void;
   onResume: () => void;
   onRestart: () => void;
   onNextSector: () => void;
@@ -29,6 +31,8 @@ export function MatchModal({
   meta,
   outcome,
   language,
+  updateAvailable = false,
+  onApplyUpdate,
   onResume,
   onRestart,
   onNextSector,
@@ -120,6 +124,17 @@ export function MatchModal({
               <Home className="w-4 h-4" />
               {t.mainMenu}
             </button>
+
+            {updateAvailable && onApplyUpdate && (
+              <button
+                type="button"
+                onClick={onApplyUpdate}
+                className="btn-ink-primary min-h-[44px] px-4 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.syncNewAvailable} · {t.syncApplyNow}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -356,6 +371,17 @@ export function MatchModal({
                   {t.mainMenu}
                 </button>
               </div>
+
+              {updateAvailable && onApplyUpdate && (
+                <button
+                  type="button"
+                  onClick={onApplyUpdate}
+                  className="btn-ink-primary min-h-[44px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.syncNewAvailable} · {t.syncApplyNow}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

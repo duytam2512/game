@@ -69,6 +69,7 @@ export class PointWarEngine {
   private dpr = 1;
   private scale = 1;
   private mobileVisualBoost = 1;
+  private currentYStretch = 1;
   private offsetX = 0;
   private offsetY = 0;
 
@@ -265,6 +266,169 @@ export class PointWarEngine {
     }
   };
 
+  private getVisualRadius(node: GameNode): number {
+    return node.radius * this.mobileVisualBoost;
+  }
+
+  private cloneTerrain(terrain?: MapTerrain): MapTerrain | undefined {
+    if (!terrain) return undefined;
+    return {
+      ...terrain,
+      landmasses: terrain.landmasses?.map((l) => ({
+        ...l,
+        points: l.points.map((p) => ({ x: p.x, y: p.y })),
+      })),
+      rivers: terrain.rivers?.map((r) => ({
+        ...r,
+        points: r.points.map((p) => ({ x: p.x, y: p.y })),
+      })),
+      bridges: terrain.bridges?.map((b) => ({ ...b })),
+    };
+  }
+
+  private applyPortraitStretch(availW: number, availH: number) {
+    if (this.nodes.length === 0) return;
+
+    const hasLandmasses = Boolean(this.terrain?.landmasses && this.terrain.landmasses.length > 0);
+    let desiredStretch = 1;
+
+    if (!this.isDemo && !hasLandmasses && this.viewWidth < 640 && availH > availW * 1.12) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      const cy = WORLD_HEIGHT * 0.5;
+
+      for (const n of this.nodes) {
+        const rawY = cy + (n.y - cy) / this.currentYStretch;
+        minX = Math.min(minX, n.x - 45);
+        maxX = Math.max(maxX, n.x + 45);
+        minY = Math.min(minY, rawY - 45);
+        maxY = Math.max(maxY, rawY + 45);
+      }
+      if (this.terrain?.bridges) {
+        for (const br of this.terrain.bridges) {
+          const rawY1 = cy + (br.y1 - cy) / this.currentYStretch;
+          const rawY2 = cy + (br.y2 - cy) / this.currentYStretch;
+          minX = Math.min(minX, br.x1 - 20, br.x2 - 20);
+          maxX = Math.max(maxX, br.x1 + 20, br.x2 + 20);
+          minY = Math.min(minY, rawY1 - 20, rawY2 - 20);
+          maxY = Math.max(maxY, rawY1 + 20, rawY2 + 20);
+        }
+      }
+
+      const rawW = Math.max(240, maxX - minX);
+      const rawH = Math.max(180, maxY - minY);
+      const fitWidthScale = availW / rawW;
+      const roomFactor = (availH * 0.86) / Math.max(120, rawH * fitWidthScale);
+      desiredStretch = Math.max(1, Math.min(1.56, roomFactor));
+    }
+
+    if (Math.abs(desiredStretch - this.currentYStretch) <= 0.01) return;
+
+    const factor = desiredStretch / this.currentYStretch;
+    const cy = WORLD_HEIGHT * 0.5;
+    const remapY = (y: number) => cy + (y - cy) * factor;
+
+    for (const n of this.nodes) {
+      n.y = remapY(n.y);
+    }
+    if (this.terrain?.rivers) {
+      for (const river of this.terrain.rivers) {
+        for (const pt of river.points) {
+          pt.y = remapY(pt.y);
+        }
+      }
+    }
+    if (this.terrain?.bridges) {
+      for (const br of this.terrain.bridges) {
+        br.y1 = remapY(br.y1);
+        br.y2 = remapY(br.y2);
+      }
+    }
+    for (const u of this.units) {
+      u.y = remapY(u.y);
+      u.trailY = remapY(u.trailY);
+    }
+    for (const sh of this.shells) {
+      sh.startY = remapY(sh.startY);
+      sh.targetY = remapY(sh.targetY);
+      for (const pt of sh.trail) {
+        pt.y = remapY(pt.y);
+      }
+    }
+    for (const sc of this.scorches) {
+      sc.y = remapY(sc.y);
+    }
+    for (const p of this.particles) {
+      if (p.active) p.y = remapY(p.y);
+    }
+    for (const sw of this.shockwaves) {
+      if (sw.active) sw.y = remapY(sw.y);
+    }
+    for (const c of this.callouts) {
+      if (c.active) c.y = remapY(c.y);
+    }
+
+    this.currentYStretch = desiredStretch;
+  }
+
+  private getPlayableBounds() {
+    if (this.nodes.length === 0) {
+      return { minX: 0, maxX: WORLD_WIDTH, minY: 0, maxY: WORLD_HEIGHT };
+    }
+
+    if (this.isDemo) {
+      const pad = this.viewWidth < 640 ? 48 : 72;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const n of this.nodes) {
+        minX = Math.min(minX, n.x - n.radius - pad);
+        maxX = Math.max(maxX, n.x + n.radius + pad);
+        minY = Math.min(minY, n.y - n.radius - pad);
+        maxY = Math.max(maxY, n.y + n.radius + pad);
+      }
+      return { minX, maxX, minY, maxY };
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const nodePad = this.viewWidth < 640 ? 52 : 64;
+
+    for (const n of this.nodes) {
+      minX = Math.min(minX, n.x - n.radius - nodePad);
+      maxX = Math.max(maxX, n.x + n.radius + nodePad);
+      minY = Math.min(minY, n.y - n.radius - nodePad);
+      maxY = Math.max(maxY, n.y + n.radius + nodePad);
+    }
+
+    if (this.terrain?.landmasses) {
+      for (const land of this.terrain.landmasses) {
+        for (const p of land.points) {
+          minX = Math.min(minX, p.x - 16);
+          maxX = Math.max(maxX, p.x + 16);
+          minY = Math.min(minY, p.y - 16);
+          maxY = Math.max(maxY, p.y + 22);
+        }
+      }
+    }
+
+    if (this.terrain?.bridges) {
+      for (const br of this.terrain.bridges) {
+        minX = Math.min(minX, br.x1 - 18, br.x2 - 18);
+        maxX = Math.max(maxX, br.x1 + 18, br.x2 + 18);
+        minY = Math.min(minY, br.y1 - 18, br.y2 - 18);
+        maxY = Math.max(maxY, br.y1 + 18, br.y2 + 18);
+      }
+    }
+
+    return { minX, maxX, minY, maxY };
+  }
+
   resize() {
     const rect = this.canvas.parentElement?.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect?.width ?? window.innerWidth));
@@ -278,19 +442,48 @@ export class PointWarEngine {
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
 
-    // Safe margins for perimeter HUD (keep 85%+ clear, optimized for mobile notches/toolbars)
+    // Safe margins for perimeter HUD (optimized for mobile notches, toolbars & thumb dock)
     const isPhone = w < 640;
     const isNarrow = w < 768;
-    const padTop = this.isDemo ? 16 : isPhone ? 74 : isNarrow ? 76 : 68;
-    const padBottom = this.isDemo ? 16 : isPhone ? 68 : isNarrow ? 64 : 58;
-    const padSide = this.isDemo ? 14 : isPhone ? 6 : isNarrow ? 12 : 32;
+    const padTop = this.isDemo ? (isPhone ? 56 : 16) : isPhone ? 68 : isNarrow ? 74 : 68;
+    const padBottom = this.isDemo ? 16 : isPhone ? 62 : isNarrow ? 62 : 58;
+    const padSide = this.isDemo ? (isPhone ? 8 : 14) : isPhone ? 6 : isNarrow ? 12 : 32;
 
     const availW = Math.max(200, w - padSide * 2);
     const availH = Math.max(200, h - padTop - padBottom);
-    this.scale = Math.min(availW / WORLD_WIDTH, availH / WORLD_HEIGHT);
-    this.mobileVisualBoost = !this.isDemo && this.scale < 0.54 ? 1.22 : this.scale < 0.58 ? 1.1 : 1;
-    this.offsetX = (w - WORLD_WIDTH * this.scale) * 0.5;
-    this.offsetY = padTop + (availH - WORLD_HEIGHT * this.scale) * 0.5;
+
+    this.applyPortraitStretch(availW, availH);
+
+    const bounds = this.getPlayableBounds();
+    const boundsW = Math.max(240, bounds.maxX - bounds.minX);
+    const boundsH = Math.max(200, bounds.maxY - bounds.minY);
+
+    this.scale = Math.min(1.36, availW / boundsW, availH / boundsH);
+    this.offsetX = padSide + (availW - boundsW * this.scale) * 0.5 - bounds.minX * this.scale;
+    this.offsetY = padTop + (availH - boundsH * this.scale) * 0.5 - bounds.minY * this.scale;
+
+    // Smart spacing-safe visual boost so houses on phones are large, legible, and never overlap
+    if (!this.isDemo && (w < 768 || this.scale < 0.72) && this.nodes.length > 0) {
+      let maxBoostBySpacing = 1.9;
+      for (let i = 0; i < this.nodes.length; i++) {
+        for (let j = i + 1; j < this.nodes.length; j++) {
+          const a = this.nodes[i];
+          const b = this.nodes[j];
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          const minGap = (a.radius + b.radius) * 1.12;
+          if (minGap > 0) {
+            maxBoostBySpacing = Math.min(maxBoostBySpacing, dist / minGap);
+          }
+        }
+      }
+      maxBoostBySpacing = Math.max(1, maxBoostBySpacing);
+      const desiredBoost = Math.max(1, 0.72 / Math.max(0.24, this.scale));
+      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 1.85));
+    } else if (this.isDemo && this.scale < 0.65) {
+      this.mobileVisualBoost = Math.min(1.42, Math.max(1, 0.6 / Math.max(0.24, this.scale)));
+    } else {
+      this.mobileVisualBoost = 1;
+    }
   }
 
   private screenToWorld(clientX: number, clientY: number) {
@@ -308,7 +501,7 @@ export class PointWarEngine {
     let best: GameNode | null = null;
     let bestDistSq = Infinity;
     for (const node of this.nodes) {
-      const r = node.radius * this.mobileVisualBoost + extraRadius + touchBonus;
+      const r = this.getVisualRadius(node) + extraRadius + touchBonus;
       const dx = wx - node.x;
       const dy = wy - node.y;
       const dSq = dx * dx + dy * dy;
@@ -398,7 +591,8 @@ export class PointWarEngine {
       if (startNode) {
         const dx = pt.x - startNode.x;
         const dy = pt.y - startNode.y;
-        if (dx * dx + dy * dy > (startNode.radius + 8) * (startNode.radius + 8)) {
+        const sweepThreshold = this.getVisualRadius(startNode) + 8;
+        if (dx * dx + dy * dy > sweepThreshold * sweepThreshold) {
           if (!this.dragDidSweepOrLeave) {
             this.dragDidSweepOrLeave = true;
             if (!this.selectedIds.has(startNode.id)) {
@@ -516,7 +710,7 @@ export class PointWarEngine {
     this.paused = false;
     this.matchEnded = false;
     this.difficulty = meta.difficulty;
-    this.terrain = meta.terrain;
+    this.terrain = this.cloneTerrain(meta.terrain);
     this.playerUpgrades = upgrades ? { ...upgrades } : { ...DEFAULT_UPGRADES };
     this.elapsedSec = 0;
     this.playerUnitsSent = 0;
@@ -534,6 +728,7 @@ export class PointWarEngine {
   }
 
   private loadNodes(blueprints: NodeBlueprint[], demoMode: boolean) {
+    this.currentYStretch = 1;
     const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 3 : 0;
     this.nodes = blueprints.map((bp, idx) => {
       const stats = NODE_STATS[bp.kind];
@@ -2018,10 +2213,11 @@ export class PointWarEngine {
     for (const node of this.nodes) {
       if (node.owner === 'neutral') continue;
       const vis = FACTION_VISUALS[node.owner];
-      const haloR = node.radius * (2.8 + node.level * 0.3);
+      const nr = this.getVisualRadius(node);
+      const haloR = nr * (2.6 + node.level * 0.28);
       ctx.save();
       ctx.globalAlpha = 0.55;
-      const grad = ctx.createRadialGradient(node.x, node.y, node.radius * 0.4, node.x, node.y, haloR);
+      const grad = ctx.createRadialGradient(node.x, node.y, nr * 0.4, node.x, node.y, haloR);
       grad.addColorStop(0, vis.glow);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
@@ -2070,13 +2266,14 @@ export class PointWarEngine {
       const progress = 1 - node.telegraph.remaining / node.telegraph.duration;
       const angle = Math.atan2(tgt.y - node.y, tgt.x - node.x);
       const vis = FACTION_VISUALS[node.owner];
+      const nr = this.getVisualRadius(node);
 
       ctx.save();
       ctx.strokeStyle = vis.color;
       ctx.lineWidth = 2.8;
       ctx.globalAlpha = 0.55 + progress * 0.45;
       ctx.beginPath();
-      ctx.arc(node.x, node.y, node.radius + 9 + progress * 4, angle - 0.55, angle + 0.55);
+      ctx.arc(node.x, node.y, nr + 9 + progress * 4, angle - 0.55, angle + 0.55);
       ctx.stroke();
 
       // Inked dotted sightline
@@ -2084,8 +2281,8 @@ export class PointWarEngine {
       ctx.lineWidth = 1.6;
       ctx.globalAlpha = 0.42;
       ctx.beginPath();
-      ctx.moveTo(node.x + Math.cos(angle) * (node.radius + 10), node.y + Math.sin(angle) * (node.radius + 10));
-      ctx.lineTo(node.x + Math.cos(angle) * (node.radius + 54), node.y + Math.sin(angle) * (node.radius + 54));
+      ctx.moveTo(node.x + Math.cos(angle) * (nr + 10), node.y + Math.sin(angle) * (nr + 10));
+      ctx.lineTo(node.x + Math.cos(angle) * (nr + 54), node.y + Math.sin(angle) * (nr + 54));
       ctx.stroke();
       ctx.restore();
     }
@@ -2105,14 +2302,15 @@ export class PointWarEngine {
     for (const id of this.selectedIds) {
       const src = this.nodes.find((n) => n.id === id);
       if (!src || src.owner !== 'player') continue;
+      const sr = this.getVisualRadius(src);
 
       // Active crisp blue-ink selection ring
       ctx.save();
       ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.4 * Math.min(1.4, this.mobileVisualBoost);
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.arc(src.x, src.y, src.radius + 8, this.ambientTime * 1.4, this.ambientTime * 1.4 + Math.PI * 2);
+      ctx.arc(src.x, src.y, sr + 8, this.ambientTime * 1.4, this.ambientTime * 1.4 + Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
@@ -2129,19 +2327,20 @@ export class PointWarEngine {
         const dx = endX - src.x;
         const dy = endY - src.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > src.radius + 6) {
+        if (dist > sr + 6) {
           const ang = Math.atan2(dy, dx);
-          const sx = src.x + Math.cos(ang) * (src.radius + 6);
-          const sy = src.y + Math.sin(ang) * (src.radius + 6);
-          const tx = hoveredTarget ? endX - Math.cos(ang) * (hoveredTarget.radius + 8) : endX;
-          const ty = hoveredTarget ? endY - Math.sin(ang) * (hoveredTarget.radius + 8) : endY;
+          const tr = hoveredTarget ? this.getVisualRadius(hoveredTarget) : 0;
+          const sx = src.x + Math.cos(ang) * (sr + 6);
+          const sy = src.y + Math.sin(ang) * (sr + 6);
+          const tx = hoveredTarget ? endX - Math.cos(ang) * (tr + 8) : endX;
+          const ty = hoveredTarget ? endY - Math.sin(ang) * (tr + 8) : endY;
 
           const isReinforce = hoveredTarget && hoveredTarget.owner === 'player';
           const lineColor = isReinforce ? '#1d4ed8' : hoveredTarget ? '#dc2626' : '#1f2429';
 
           ctx.save();
           ctx.strokeStyle = lineColor;
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.6 * Math.min(1.45, this.mobileVisualBoost);
           ctx.setLineDash([7, 5]);
           ctx.lineDashOffset = -this.ambientTime * 42;
           ctx.beginPath();
@@ -2154,11 +2353,12 @@ export class PointWarEngine {
           ctx.fillStyle = lineColor;
           ctx.translate(tx, ty);
           ctx.rotate(ang);
+          const ah = Math.min(1.35, this.mobileVisualBoost);
           ctx.beginPath();
-          ctx.moveTo(5, 0);
-          ctx.lineTo(-8, -6);
-          ctx.lineTo(-6, 0);
-          ctx.lineTo(-8, 6);
+          ctx.moveTo(5 * ah, 0);
+          ctx.lineTo(-8 * ah, -6 * ah);
+          ctx.lineTo(-6 * ah, 0);
+          ctx.lineTo(-8 * ah, 6 * ah);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -2168,31 +2368,37 @@ export class PointWarEngine {
 
     // Target snap highlight + unit dispatch count preview
     if (this.isDragging && this.dragDidSweepOrLeave && totalPreviewSend > 0) {
+      const tr = hoveredTarget ? this.getVisualRadius(hoveredTarget) : 0;
       if (hoveredTarget) {
         const ringColor = hoveredTarget.owner === 'player' ? '#1d4ed8' : '#dc2626';
         ctx.save();
         ctx.strokeStyle = ringColor;
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 2.8 * Math.min(1.4, this.mobileVisualBoost);
         ctx.beginPath();
-        ctx.arc(hoveredTarget.x, hoveredTarget.y, hoveredTarget.radius + 9, 0, Math.PI * 2);
+        ctx.arc(hoveredTarget.x, hoveredTarget.y, tr + 9, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
+      const badgeScale =
+        !this.isDemo && this.viewWidth < 768
+          ? Math.max(this.mobileVisualBoost, Math.min(1.8, 0.72 / Math.max(0.24, this.scale)))
+          : 1;
       const labelX = endX;
-      const labelY = hoveredTarget ? hoveredTarget.y - hoveredTarget.radius - 18 : endY - 16;
+      const labelY = hoveredTarget ? hoveredTarget.y - tr - 18 * badgeScale : endY - 22 * badgeScale;
       ctx.save();
-      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.font = `700 ${Math.round(13 * badgeScale)}px "JetBrains Mono", monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const txt = `${totalPreviewSend}`;
       const metrics = ctx.measureText(txt);
-      const bw = metrics.width + 14;
+      const bw = metrics.width + 14 * badgeScale;
+      const bh = 20 * badgeScale;
       ctx.fillStyle = '#1f2429';
       ctx.strokeStyle = '#f6f5ef';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(labelX - bw * 0.5, labelY - 10, bw, 20, 4);
+      ctx.roundRect(labelX - bw * 0.5, labelY - bh * 0.5, bw, bh, 4 * badgeScale);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#f6f5ef';
@@ -2202,7 +2408,10 @@ export class PointWarEngine {
   }
 
   private drawUnits(ctx: CanvasRenderingContext2D) {
-    const unitScale = this.mobileVisualBoost;
+    const unitScale =
+      !this.isDemo && this.viewWidth < 768
+        ? Math.max(this.mobileVisualBoost, Math.min(1.65, 0.62 / Math.max(0.24, this.scale)))
+        : this.mobileVisualBoost;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
@@ -2272,7 +2481,12 @@ export class PointWarEngine {
 
   private drawNodes(ctx: CanvasRenderingContext2D) {
     const boost = this.mobileVisualBoost;
-    const textBoost = boost > 1 ? 1.15 : 1;
+    const minReadableTextBoost =
+      !this.isDemo && this.viewWidth < 768
+        ? Math.min(2.15, 0.78 / Math.max(0.24, this.scale))
+        : 1;
+    const textBoost = Math.max(boost, minReadableTextBoost);
+    const starBoost = Math.min(1.45, textBoost);
     for (const node of this.nodes) {
       const vis = FACTION_VISUALS[node.owner];
       const r = node.radius * node.pulseScale * boost;
@@ -2284,26 +2498,26 @@ export class PointWarEngine {
       // 1. Offset architectural ink shadow beneath circular base pad
       ctx.fillStyle = 'rgba(31, 36, 41, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(2, 6, r + 2.5, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.ellipse(2 * boost, 6 * boost, r + 2.5 * boost, r * 0.92, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // 2. Crisp ivory-paper circular foundation pad with dark charcoal ink rim
       ctx.fillStyle = isNeutral ? '#ecebe3' : '#f7f6f0';
       ctx.beginPath();
-      ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 1.5 * boost, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = '#1f2429';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.2 * Math.min(1.35, boost);
       ctx.beginPath();
-      ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 1.5 * boost, 0, Math.PI * 2);
       ctx.stroke();
 
       // Inner colored faction perimeter band
       ctx.strokeStyle = node.hitFlash > 0.15 ? '#ffffff' : vis.color;
-      ctx.lineWidth = node.kind === 'citadel' ? 3.4 : 2.6;
+      ctx.lineWidth = (node.kind === 'citadel' ? 3.4 : 2.6) * Math.min(1.35, boost);
       ctx.beginPath();
-      ctx.arc(0, 0, r - 1.6, 0, Math.PI * 2);
+      ctx.arc(0, 0, r - 1.6 * boost, 0, Math.PI * 2);
       ctx.stroke();
 
       // Production capacity progress arc around inner pad
@@ -2311,10 +2525,10 @@ export class PointWarEngine {
         const cap = this.getNodeCap(node);
         const fillFrac = Math.min(1, node.units / cap);
         ctx.strokeStyle = vis.dark;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.4 * Math.min(1.3, boost);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, r - 5.2, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
+        ctx.arc(0, 0, r - 5.2 * boost, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
         ctx.stroke();
       }
 
@@ -2340,7 +2554,7 @@ export class PointWarEngine {
 
       ctx.fillStyle = isNeutral ? '#2f373f' : '#1f2429';
       ctx.strokeStyle = isNeutral ? '#f7f6f0' : vis.color;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.8 * Math.min(1.35, textBoost);
       ctx.beginPath();
       ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 5 * textBoost);
       ctx.fill();
@@ -2353,11 +2567,11 @@ export class PointWarEngine {
 
       // 5. Level gold stars under plaque (Lv 2 / Lv 3)
       if (node.level > 1) {
-        const starGap = 9.5;
+        const starGap = 9.5 * starBoost;
         const startX = -((node.level - 1) * starGap) * 0.5;
-        const starY = plaqueY + plaqueH * 0.5 + 6.5;
+        const starY = plaqueY + plaqueH * 0.5 + 6.5 * starBoost;
         for (let l = 0; l < node.level; l++) {
-          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.8, '#d97706');
+          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.8 * starBoost, '#d97706');
         }
       }
 
@@ -2368,24 +2582,26 @@ export class PointWarEngine {
         node.level < 3 &&
         node.units >= this.getNodeUpgradeCost(node) + 1
       ) {
-        const bob = Math.sin(this.ambientTime * 5.2) * 2;
-        const tipY = -r - 12 + bob;
+        const bob = Math.sin(this.ambientTime * 5.2) * 2 * boost;
+        const tipY = -r - 12 * boost + bob;
+        const cw = 5.5 * starBoost;
+        const ch = 5 * starBoost;
         ctx.strokeStyle = '#1f2429';
-        ctx.lineWidth = 4.4;
+        ctx.lineWidth = 4.4 * Math.min(1.4, starBoost);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(-5.5, tipY + 5);
+        ctx.moveTo(-cw, tipY + ch);
         ctx.lineTo(0, tipY);
-        ctx.lineTo(5.5, tipY + 5);
+        ctx.lineTo(cw, tipY + ch);
         ctx.stroke();
 
         ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.2 * Math.min(1.4, starBoost);
         ctx.beginPath();
-        ctx.moveTo(-5.5, tipY + 5);
+        ctx.moveTo(-cw, tipY + ch);
         ctx.lineTo(0, tipY);
-        ctx.lineTo(5.5, tipY + 5);
+        ctx.lineTo(cw, tipY + ch);
         ctx.stroke();
       }
 
@@ -2407,10 +2623,11 @@ export class PointWarEngine {
     const windowGlow = isNeutral ? '#475569' : '#f59e0b';
     const doorFill = isNeutral ? '#475569' : '#1f2429';
     const goldTrim = node.level >= 2;
+    const d = Math.max(0.95, r / 27);
 
     ctx.save();
     // Slight vertical shift so the house sits proudly above the unit plaque
-    ctx.translate(0, -4);
+    ctx.translate(0, -4 * d);
 
     if (node.kind === 'outpost') {
       const w = r * 0.92;
@@ -2420,7 +2637,7 @@ export class PointWarEngine {
 
       // Chimney on right slope
       ctx.fillStyle = wallShade;
-      ctx.fillRect(w * 0.16, roofPeak + 4, w * 0.16, r * 0.34);
+      ctx.fillRect(w * 0.16, roofPeak + 4 * d, w * 0.16, r * 0.34);
 
       // House front walls (split light/shade for crisp 2.5D feel)
       ctx.fillStyle = wallLight;
@@ -2430,36 +2647,36 @@ export class PointWarEngine {
 
       // Crisp wall outline
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * Math.min(1.35, d);
       ctx.strokeRect(-w * 0.46, wallTop, w * 0.92, wallBottom - wallTop);
 
       // Door + warm windows
       ctx.fillStyle = doorFill;
       ctx.beginPath();
-      ctx.roundRect(-3.6, wallBottom - 10, 7.2, 10, [3, 3, 0, 0]);
+      ctx.roundRect(-3.6 * d, wallBottom - 10 * d, 7.2 * d, 10 * d, [3 * d, 3 * d, 0, 0]);
       ctx.fill();
 
       ctx.fillStyle = windowGlow;
-      ctx.fillRect(-w * 0.34, wallTop + 4, 5, 5);
-      ctx.fillRect(w * 0.34 - 5, wallTop + 4, 5, 5);
+      ctx.fillRect(-w * 0.34, wallTop + 4 * d, 5 * d, 5 * d);
+      ctx.fillRect(w * 0.34 - 5 * d, wallTop + 4 * d, 5 * d, 5 * d);
 
       // Pitched gabled roof
       ctx.fillStyle = roofMain;
       ctx.beginPath();
       ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.62, wallTop + 2);
-      ctx.lineTo(-w * 0.62, wallTop + 2);
+      ctx.lineTo(w * 0.62, wallTop + 2 * d);
+      ctx.lineTo(-w * 0.62, wallTop + 2 * d);
       ctx.closePath();
       ctx.fill();
 
       // Roof light ridge edge
       ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = goldTrim ? 2.2 : 1.6;
+      ctx.lineWidth = (goldTrim ? 2.2 : 1.6) * Math.min(1.35, d);
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-w * 0.58, wallTop + 1);
+      ctx.moveTo(-w * 0.58, wallTop + 1 * d);
       ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.58, wallTop + 1);
+      ctx.lineTo(w * 0.58, wallTop + 1 * d);
       ctx.stroke();
     } else if (node.kind === 'citadel') {
       // Fortified Manor / Castle-House with twin side battlements & peaked roof
@@ -2467,20 +2684,21 @@ export class PointWarEngine {
       const wallTop = -r * 0.16;
       const wallBottom = r * 0.42;
       const roofPeak = -r * 0.78;
+      const lw = Math.min(1.35, d);
 
       // Left & right stone corner turrets with crenellations
       const turretW = w * 0.25;
-      const turretTop = wallTop - 7;
+      const turretTop = wallTop - 7 * d;
       for (const side of [-1, 1]) {
         const tx = side === -1 ? -w * 0.52 : w * 0.52 - turretW;
         ctx.fillStyle = side === -1 ? wallLight : wallShade;
         ctx.fillRect(tx, turretTop, turretW, wallBottom - turretTop);
         ctx.strokeStyle = '#0e1726';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.3 * lw;
         ctx.strokeRect(tx, turretTop, turretW, wallBottom - turretTop);
         // Battlement merlons
         ctx.fillStyle = roofMain;
-        ctx.fillRect(tx - 1, turretTop - 3, turretW + 2, 4);
+        ctx.fillRect(tx - 1 * d, turretTop - 3 * d, turretW + 2 * d, 4 * d);
       }
 
       // Main central manor wall
@@ -2489,58 +2707,59 @@ export class PointWarEngine {
       ctx.fillStyle = wallShade;
       ctx.fillRect(0, wallTop, w * 0.32, wallBottom - wallTop);
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.strokeRect(-w * 0.32, wallTop, w * 0.64, wallBottom - wallTop);
 
       // Arched keep gate
       ctx.fillStyle = doorFill;
       ctx.beginPath();
-      ctx.roundRect(-5, wallBottom - 12, 10, 12, [5, 5, 0, 0]);
+      ctx.roundRect(-5 * d, wallBottom - 12 * d, 10 * d, 12 * d, [5 * d, 5 * d, 0, 0]);
       ctx.fill();
 
       // Lit tower windows
       ctx.fillStyle = windowGlow;
-      ctx.fillRect(-w * 0.43, turretTop + 7, 3.8, 5.5);
-      ctx.fillRect(w * 0.43 - 3.8, turretTop + 7, 3.8, 5.5);
+      ctx.fillRect(-w * 0.43, turretTop + 7 * d, 3.8 * d, 5.5 * d);
+      ctx.fillRect(w * 0.43 - 3.8 * d, turretTop + 7 * d, 3.8 * d, 5.5 * d);
 
       // Grand peaked roof
       ctx.fillStyle = roofMain;
       ctx.beginPath();
       ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.44, wallTop + 1);
-      ctx.lineTo(-w * 0.44, wallTop + 1);
+      ctx.lineTo(w * 0.44, wallTop + 1 * d);
+      ctx.lineTo(-w * 0.44, wallTop + 1 * d);
       ctx.closePath();
       ctx.fill();
 
       ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = goldTrim ? 2.4 : 1.7;
+      ctx.lineWidth = (goldTrim ? 2.4 : 1.7) * lw;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-w * 0.42, wallTop + 1);
+      ctx.moveTo(-w * 0.42, wallTop + 1 * d);
       ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.42, wallTop + 1);
+      ctx.lineTo(w * 0.42, wallTop + 1 * d);
       ctx.stroke();
     } else if (node.kind === 'forge') {
       // Workshop / Factory House with chimney & sawtooth roof
       const w = r * 1.0;
       const wallTop = -r * 0.08;
       const wallBottom = r * 0.42;
+      const lw = Math.min(1.35, d);
 
       // Industrial chimney on right
       ctx.fillStyle = '#475569';
       ctx.fillRect(w * 0.24, -r * 0.72, w * 0.16, r * 0.68);
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.2 * lw;
       ctx.strokeRect(w * 0.24, -r * 0.72, w * 0.16, r * 0.68);
       ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(w * 0.23, -r * 0.74, w * 0.18, 3);
+      ctx.fillRect(w * 0.23, -r * 0.74, w * 0.18, 3 * d);
 
       // Subtle rising smoke puff when owned
       if (!isNeutral) {
         const puffPhase = (this.ambientTime * 1.4 + node.id) % 1;
         ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puffPhase) * 0.42})`;
         ctx.beginPath();
-        ctx.arc(w * 0.32 + puffPhase * 5, -r * 0.78 - puffPhase * 10, 2.5 + puffPhase * 2.8, 0, Math.PI * 2);
+        ctx.arc(w * 0.32 + puffPhase * 5 * d, -r * 0.78 - puffPhase * 10 * d, (2.5 + puffPhase * 2.8) * d, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -2550,40 +2769,41 @@ export class PointWarEngine {
       ctx.fillStyle = wallShade;
       ctx.fillRect(0, wallTop, w * 0.48, wallBottom - wallTop);
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.strokeRect(-w * 0.48, wallTop, w * 0.96, wallBottom - wallTop);
 
       // Warm glowing forge windows
       ctx.fillStyle = isNeutral ? '#334155' : '#fbbf24';
-      ctx.fillRect(-w * 0.35, wallTop + 4, 7, 6);
-      ctx.fillRect(w * 0.05, wallTop + 4, 7, 6);
+      ctx.fillRect(-w * 0.35, wallTop + 4 * d, 7 * d, 6 * d);
+      ctx.fillRect(w * 0.05, wallTop + 4 * d, 7 * d, 6 * d);
 
       // Twin sawtooth workshop roofs
       ctx.fillStyle = roofMain;
       ctx.beginPath();
-      ctx.moveTo(-w * 0.54, wallTop + 2);
+      ctx.moveTo(-w * 0.54, wallTop + 2 * d);
       ctx.lineTo(-w * 0.14, -r * 0.56);
-      ctx.lineTo(w * 0.0, wallTop + 2);
+      ctx.lineTo(w * 0.0, wallTop + 2 * d);
       ctx.lineTo(w * 0.34, -r * 0.5);
-      ctx.lineTo(w * 0.54, wallTop + 2);
+      ctx.lineTo(w * 0.54, wallTop + 2 * d);
       ctx.closePath();
       ctx.fill();
 
       ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = goldTrim ? 2.2 : 1.5;
+      ctx.lineWidth = (goldTrim ? 2.2 : 1.5) * lw;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-w * 0.52, wallTop + 1);
+      ctx.moveTo(-w * 0.52, wallTop + 1 * d);
       ctx.lineTo(-w * 0.14, -r * 0.56);
-      ctx.lineTo(w * 0.0, wallTop - 1);
+      ctx.lineTo(w * 0.0, wallTop - 1 * d);
       ctx.lineTo(w * 0.34, -r * 0.5);
-      ctx.lineTo(w * 0.52, wallTop + 1);
+      ctx.lineTo(w * 0.52, wallTop + 1 * d);
       ctx.stroke();
     } else if (node.kind === 'artillery') {
       // Heavy War-Game Artillery Bunker-House with Rotating Cannon Turret, Recoil & Muzzle Blast
       const w = r * 1.02;
       const wallTop = -r * 0.06;
       const wallBottom = r * 0.42;
+      const lw = Math.min(1.35, d);
 
       // Reinforced sloped armored bunker base walls
       ctx.fillStyle = wallLight;
@@ -2605,7 +2825,7 @@ export class PointWarEngine {
       ctx.fill();
 
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * lw;
       ctx.beginPath();
       ctx.moveTo(-w * 0.52, wallBottom);
       ctx.lineTo(-w * 0.44, wallTop);
@@ -2616,19 +2836,19 @@ export class PointWarEngine {
 
       // Armored firing slit window
       ctx.fillStyle = isNeutral ? '#1e293b' : '#f97316';
-      ctx.fillRect(-w * 0.24, wallTop + 5, w * 0.48, 3.6);
+      ctx.fillRect(-w * 0.24, wallTop + 5 * d, w * 0.48, 3.6 * d);
 
       // Rotating roof cannon turret assembly
-      const turretY = wallTop - 4;
+      const turretY = wallTop - 4 * d;
       const angle = node.turretAngle ?? -0.5;
-      const recoilPx = (node.recoil ?? 0) * 6.5;
+      const recoilPx = (node.recoil ?? 0) * 6.5 * d;
 
       // Turret ring platform
       ctx.fillStyle = '#334155';
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.beginPath();
-      ctx.ellipse(0, turretY + 2, r * 0.44, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, turretY + 2 * d, r * 0.44, r * 0.28, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -2640,41 +2860,41 @@ export class PointWarEngine {
       const barrelLen = r * 0.88 - recoilPx;
       // Barrel shadow
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(2 - recoilPx, -3.5 + 3, barrelLen, 7);
+      ctx.fillRect(2 * d - recoilPx, -3.5 * d + 3 * d, barrelLen, 7 * d);
 
       // Steel artillery cannon tube
       ctx.fillStyle = '#475569';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.beginPath();
-      ctx.roundRect(0 - recoilPx, -4, barrelLen, 8, 2);
+      ctx.roundRect(0 - recoilPx, -4 * d, barrelLen, 8 * d, 2 * d);
       ctx.fill();
       ctx.stroke();
 
       // Metallic highlight stripe along barrel top
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(3 - recoilPx, -2.6, Math.max(4, barrelLen - 8), 2.1);
+      ctx.fillRect(3 * d - recoilPx, -2.6 * d, Math.max(4, barrelLen - 8 * d), 2.1 * d);
 
       // Flared heavy muzzle brake at barrel tip
       ctx.fillStyle = goldTrim ? '#fbbf24' : '#f97316';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2;
-      ctx.fillRect(barrelLen - 5, -5.5, 6.5, 11);
-      ctx.strokeRect(barrelLen - 5, -5.5, 6.5, 11);
+      ctx.lineWidth = 1.2 * lw;
+      ctx.fillRect(barrelLen - 5 * d, -5.5 * d, 6.5 * d, 11 * d);
+      ctx.strokeRect(barrelLen - 5 * d, -5.5 * d, 6.5 * d, 11 * d);
 
       // Fiery muzzle flash star when firing!
       if (node.muzzleFlash && node.muzzleFlash > 0.05) {
         const mf = node.muzzleFlash;
         ctx.save();
-        ctx.translate(barrelLen + 4, 0);
-        const flashGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 18 * mf);
+        ctx.translate(barrelLen + 4 * d, 0);
+        const flashGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 18 * mf * d);
         flashGrad.addColorStop(0, `rgba(255, 255, 255, ${mf})`);
         flashGrad.addColorStop(0.35, `rgba(253, 224, 71, ${mf * 0.95})`);
         flashGrad.addColorStop(0.7, `rgba(249, 115, 22, ${mf * 0.75})`);
         flashGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
         ctx.fillStyle = flashGrad;
         ctx.beginPath();
-        ctx.arc(0, 0, 18 * mf, 0, Math.PI * 2);
+        ctx.arc(0, 0, 18 * mf * d, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -2683,7 +2903,7 @@ export class PointWarEngine {
       // Armored faction cupola dome on top of turret
       ctx.fillStyle = roofMain;
       ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = goldTrim ? 2.2 : 1.7;
+      ctx.lineWidth = (goldTrim ? 2.2 : 1.7) * lw;
       ctx.beginPath();
       ctx.arc(0, turretY, r * 0.34, 0, Math.PI * 2);
       ctx.fill();
@@ -2692,7 +2912,7 @@ export class PointWarEngine {
       // Center rangefinder optic bolt
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(0, turretY, 3, 0, Math.PI * 2);
+      ctx.arc(0, turretY, 3 * d, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Spire: Tall Sleek Watchtower House with steep pointed roof & waving flag
@@ -2700,6 +2920,7 @@ export class PointWarEngine {
       const wallTop = -r * 0.12;
       const wallBottom = r * 0.42;
       const roofPeak = -r * 0.86;
+      const lw = Math.min(1.35, d);
 
       // Tower house walls
       ctx.fillStyle = wallLight;
@@ -2707,47 +2928,47 @@ export class PointWarEngine {
       ctx.fillStyle = wallShade;
       ctx.fillRect(0, wallTop, w * 0.46, wallBottom - wallTop);
       ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.strokeRect(-w * 0.46, wallTop, w * 0.92, wallBottom - wallTop);
 
       // Round lookout window + door
       ctx.fillStyle = windowGlow;
       ctx.beginPath();
-      ctx.arc(0, wallTop + 7, 3.2, 0, Math.PI * 2);
+      ctx.arc(0, wallTop + 7 * d, 3.2 * d, 0, Math.PI * 2);
       ctx.fill();
 
       // Steep spire roof
       ctx.fillStyle = roofMain;
       ctx.beginPath();
       ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.68, wallTop + 2);
-      ctx.lineTo(-w * 0.68, wallTop + 2);
+      ctx.lineTo(w * 0.68, wallTop + 2 * d);
+      ctx.lineTo(-w * 0.68, wallTop + 2 * d);
       ctx.closePath();
       ctx.fill();
 
       ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = goldTrim ? 2.2 : 1.6;
+      ctx.lineWidth = (goldTrim ? 2.2 : 1.6) * lw;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-w * 0.64, wallTop + 1);
+      ctx.moveTo(-w * 0.64, wallTop + 1 * d);
       ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.64, wallTop + 1);
+      ctx.lineTo(w * 0.64, wallTop + 1 * d);
       ctx.stroke();
 
       // Animated waving pennant flag on peak
-      const wave = Math.sin(this.ambientTime * 6 + node.id) * 2.2;
+      const wave = Math.sin(this.ambientTime * 6 + node.id) * 2.2 * d;
       ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.4 * lw;
       ctx.beginPath();
       ctx.moveTo(0, roofPeak);
-      ctx.lineTo(0, roofPeak - 9);
+      ctx.lineTo(0, roofPeak - 9 * d);
       ctx.stroke();
 
       ctx.fillStyle = roofHighlight;
       ctx.beginPath();
-      ctx.moveTo(0, roofPeak - 9);
-      ctx.lineTo(10, roofPeak - 6.5 + wave * 0.6);
-      ctx.lineTo(0, roofPeak - 3.5);
+      ctx.moveTo(0, roofPeak - 9 * d);
+      ctx.lineTo(10 * d, roofPeak - 6.5 * d + wave * 0.6);
+      ctx.lineTo(0, roofPeak - 3.5 * d);
       ctx.closePath();
       ctx.fill();
     }
@@ -3012,7 +3233,11 @@ export class PointWarEngine {
   }
 
   private drawCallouts(ctx: CanvasRenderingContext2D) {
-    ctx.font = '700 13px "JetBrains Mono", monospace';
+    const cScale =
+      !this.isDemo && this.viewWidth < 768
+        ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.72 / Math.max(0.24, this.scale)))
+        : 1;
+    ctx.font = `700 ${Math.round(13 * cScale)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -3021,7 +3246,7 @@ export class PointWarEngine {
       const alpha = Math.max(0, 1 - c.life / c.maxLife);
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = '#1f2429';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.2 * Math.min(1.4, cScale);
       ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);

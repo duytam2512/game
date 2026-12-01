@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { CampaignModal } from './components/CampaignModal';
 import { GameHud } from './components/GameHud';
 import { LeaderboardModal } from './components/LeaderboardModal';
@@ -10,7 +9,6 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { UpgradesModal } from './components/UpgradesModal';
 import { audio } from './game/audio';
 import { PointWarEngine } from './game/engine';
-import { I18N } from './game/i18n';
 import { useAppUpdateSync } from './hooks/useAppUpdateSync';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
 import {
@@ -77,7 +75,6 @@ export default function App() {
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
-  const t = I18N[language];
 
   const {
     updateAvailable,
@@ -420,6 +417,8 @@ export default function App() {
             meta={activeMeta}
             outcome={outcome}
             language={language}
+            updateAvailable={updateAvailable}
+            onApplyUpdate={applyPendingUpdate}
             onResume={handleTogglePause}
             onRestart={handleRestartMatch}
             onNextSector={handleNextSector}
@@ -440,6 +439,8 @@ export default function App() {
         <CampaignModal
           save={save}
           language={language}
+          updateAvailable={updateAvailable}
+          onApplyUpdate={applyPendingUpdate}
           onSelectSector={launchCampaignSector}
           onClose={() => {
             audio.playClick();
@@ -488,22 +489,10 @@ export default function App() {
         />
       )}
 
-      {/* Update Ready Banner when an update is detected mid-match or inside modal */}
-      {updateAvailable && (screen !== 'TITLE_MENU' || overlay !== 'none') && (
-        <div className="fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] right-4 z-50">
-          <button
-            type="button"
-            onClick={applyPendingUpdate}
-            className="btn-ink-primary min-h-[42px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-lg"
-          >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-            <span>{t.syncNewAvailable} · {t.syncApplyNow}</span>
-          </button>
-        </div>
+      {/* Offline Mode Indicator only on idle Title Menu so it never overlaps gameplay HUD */}
+      {screen === 'TITLE_MENU' && overlay === 'none' && (
+        <OfflineStatusBanner language={language} />
       )}
-
-      {/* Offline Mode Indicator when device is disconnected */}
-      <OfflineStatusBanner language={language} />
     </main>
   );
 }
