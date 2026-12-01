@@ -27,7 +27,7 @@ import {
   UPGRADE_COST,
 } from './types';
 
-const MAP_TEXTURE_URL = '/src/assets/images/tactical_war_table_map_1796086876753.jpg';
+const MAP_TEXTURE_URL = '/src/assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 const BASE_UNIT_SPEED = 152;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
@@ -1720,58 +1720,54 @@ export class PointWarEngine {
 
   private drawBackground(ctx: CanvasRenderingContext2D) {
     if (this.terrain?.theme === 'ocean') {
-      // Vibrant sunlit Point War nautical ocean for World Country Maps
+      // Pale archival ink-wash sea matching architectural sketchbook cartography
       const oceanGrad = ctx.createRadialGradient(
         this.viewWidth * 0.5,
         this.viewHeight * 0.45,
         40,
         this.viewWidth * 0.5,
         this.viewHeight * 0.5,
-        Math.max(this.viewWidth, this.viewHeight) * 0.78
+        Math.max(this.viewWidth, this.viewHeight) * 0.8
       );
-      oceanGrad.addColorStop(0, '#18638f');
-      oceanGrad.addColorStop(0.55, '#0f4469');
-      oceanGrad.addColorStop(1, '#08253d');
+      oceanGrad.addColorStop(0, '#d2dce0');
+      oceanGrad.addColorStop(0.6, '#c4d1d8');
+      oceanGrad.addColorStop(1, '#b3c2cb');
       ctx.fillStyle = oceanGrad;
       ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-      // Subtle latitude / longitude nautical graticule
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.1)';
-      ctx.lineWidth = 1;
-      const step = 64;
-      ctx.beginPath();
-      for (let x = (this.offsetX % step); x < this.viewWidth; x += step) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, this.viewHeight);
+      // Subtle architectural notebook dot-grid across sea chart
+      ctx.fillStyle = 'rgba(31, 36, 41, 0.14)';
+      const dotStep = 28;
+      for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
+        for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
+          ctx.fillRect(x, y, 1.4, 1.4);
+        }
       }
-      for (let y = (this.offsetY % step); y < this.viewHeight; y += step) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.viewWidth, y);
-      }
-      ctx.stroke();
 
-      // Animated crisp ocean wave shimmer crests
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.14)';
-      ctx.lineWidth = 1.5;
-      const drift = (this.ambientTime * 16) % 110;
+      // Hand-sketched ink wave ripples (~ ~ ~) matching the Pinterest drawing
+      ctx.strokeStyle = 'rgba(31, 36, 41, 0.24)';
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = 'round';
+      const drift = (this.ambientTime * 10) % 96;
       ctx.beginPath();
-      for (let y = 34; y < this.viewHeight; y += 68) {
-        for (let x = -110 + drift; x < this.viewWidth + 110; x += 135) {
-          const wy = y + ((Math.floor(x / 135) % 2) * 18);
+      for (let y = 26; y < this.viewHeight; y += 52) {
+        for (let x = -96 + drift; x < this.viewWidth + 96; x += 96) {
+          const wy = y + ((Math.floor(x / 96) % 2) * 14);
           ctx.moveTo(x, wy);
-          ctx.quadraticCurveTo(x + 20, wy - 4.5, x + 40, wy);
+          ctx.quadraticCurveTo(x + 7, wy - 2.6, x + 14, wy);
+          ctx.quadraticCurveTo(x + 21, wy + 2.6, x + 28, wy);
         }
       }
       ctx.stroke();
       return;
     }
 
-    // Crisp sunlit olive-slate tactical terrain base (Point War style)
-    ctx.fillStyle = '#182b33';
+    // Warm ivory-sage architectural sketchbook dot-grid paper (#E5E6DF)
+    ctx.fillStyle = '#e5e6df';
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
     if (this.bgLoaded && this.bgImage) {
-      // Cover-fit cartographic texture cleanly across full viewport
+      // Cover-fit generated pen-and-ink sketchbook map cleanly across full viewport
       const imgRatio = this.bgImage.width / this.bgImage.height;
       const viewRatio = this.viewWidth / this.viewHeight;
       let drawW = this.viewWidth;
@@ -1788,39 +1784,33 @@ export class PointWarEngine {
       ctx.globalAlpha = 0.78;
       ctx.drawImage(this.bgImage, dx, dy, drawW, drawH);
       ctx.globalAlpha = 1;
-    } else {
-      ctx.strokeStyle = 'rgba(167, 243, 208, 0.08)';
-      ctx.lineWidth = 1;
-      const step = 48;
-      ctx.beginPath();
-      for (let x = 0; x < this.viewWidth; x += step) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, this.viewHeight);
-      }
-      for (let y = 0; y < this.viewHeight; y += step) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.viewWidth, y);
-      }
-      ctx.stroke();
     }
 
-    // Warm sunlit cartographic table wash so green terrain, rivers, houses, dots & shells pop
+    // Subtle sketchbook dot-grid overlay + soft warm paper center clarity wash
     const cx = this.viewWidth * 0.5;
     const cy = this.viewHeight * 0.48;
-    const r = Math.max(this.viewWidth, this.viewHeight) * 0.72;
-    const wash = ctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
-    wash.addColorStop(0, 'rgba(64, 138, 128, 0.22)');
-    wash.addColorStop(0.55, 'rgba(24, 52, 66, 0.14)');
-    wash.addColorStop(1, 'rgba(8, 15, 24, 0.42)');
+    const r = Math.max(this.viewWidth, this.viewHeight) * 0.75;
+    const wash = ctx.createRadialGradient(cx, cy, r * 0.06, cx, cy, r);
+    wash.addColorStop(0, 'rgba(236, 236, 229, 0.34)');
+    wash.addColorStop(0.65, 'rgba(229, 230, 223, 0.14)');
+    wash.addColorStop(1, 'rgba(182, 186, 178, 0.34)');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+    ctx.fillStyle = 'rgba(31, 36, 41, 0.12)';
+    const dotStep = 26;
+    for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
+      for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
+        ctx.fillRect(x, y, 1.3, 1.3);
+      }
+    }
   }
 
   private drawTerrain(ctx: CanvasRenderingContext2D) {
     const terrain = this.terrain;
     if (!terrain) return;
 
-    // 1. Country Landmasses (Point War vibrant emerald land + sandy beach + coastal shallows)
+    // 1. Country Landmasses (Architectural Sketchbook Raised Plateaus with Vertical Cliff Striations)
     if (terrain.landmasses && terrain.landmasses.length > 0) {
       for (const land of terrain.landmasses) {
         if (land.points.length < 3) continue;
@@ -1838,41 +1828,71 @@ export class PointWarEngine {
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
 
-        // Outer turquoise coastal shallow reef glow
-        traceLand();
-        ctx.strokeStyle = 'rgba(56, 214, 240, 0.34)';
-        ctx.lineWidth = 28;
-        ctx.stroke();
-
-        // Crisp island drop shadow into the deep sea for 2.5D tabletop depth
+        // Outer shoreline ink-hatch shadow into the sea
         ctx.save();
-        ctx.translate(0, 8);
+        ctx.translate(0, 15);
         traceLand();
-        ctx.fillStyle = 'rgba(4, 18, 32, 0.5)';
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.22)';
         ctx.fill();
         ctx.restore();
 
-        // Warm sandy beach shoreline rim
+        // Raised architectural vertical cliff-face extrusion (inspired by the Pinterest sketch plateaus)
+        ctx.save();
+        ctx.translate(0, 10);
         traceLand();
-        ctx.strokeStyle = '#c9bc8c';
-        ctx.lineWidth = 9;
+        ctx.fillStyle = '#c8cbc2';
+        ctx.fill();
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
+        ctx.restore();
 
-        // Main lush stylized Point War land fill
+        // Fine vertical pen-and-ink cliff striation lines connecting top plateau to cliff base
+        ctx.save();
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.48)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < land.points.length; i++) {
+          const p1 = land.points[i];
+          const p2 = land.points[(i + 1) % land.points.length];
+          const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          const steps = Math.max(2, Math.floor(segLen / 11));
+          for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            const px = p1.x + (p2.x - p1.x) * t;
+            const py = p1.y + (p2.y - p1.y) * t;
+            ctx.moveTo(px, py);
+            ctx.lineTo(px, py + 9.5);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Elevated sketchbook paper plateau top
         traceLand();
-        ctx.fillStyle = land.fill ?? '#2f6647';
+        ctx.fillStyle = land.fill ?? '#eaeae2';
         ctx.fill();
 
-        // Crisp sunlit topographic inner border
+        // Crisp dark charcoal fountain-pen coastline border
         traceLand();
-        ctx.strokeStyle = 'rgba(209, 250, 229, 0.35)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
+
+        // Subtle inner inset ink contour line
+        ctx.save();
+        traceLand();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.16)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.restore();
+
         ctx.restore();
       }
     }
 
-    // 2. Flowing Rivers (sparkling Point War turquoise/cobalt water + sandy banks + animated foam)
+    // 2. Hand-Inked Rivers (charcoal banks + pale slate-blue ink-wash water + sketched ripples)
     if (terrain.rivers && terrain.rivers.length > 0) {
       for (const river of terrain.rivers) {
         if (river.points.length < 2) continue;
@@ -1893,43 +1913,43 @@ export class PointWarEngine {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Outer bank shadow
+        // Outer bank cross-hatch shading halo
         traceRiver();
-        ctx.strokeStyle = 'rgba(9, 22, 30, 0.6)';
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.18)';
         ctx.lineWidth = river.width + 14;
         ctx.stroke();
 
-        // Warm sandy riverbank edge
+        // Crisp architectural ink riverbanks
         traceRiver();
-        ctx.strokeStyle = '#a39972';
-        ctx.lineWidth = river.width + 6;
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = river.width + 5;
         ctx.stroke();
 
-        // Deep river water channel
+        // Recessed stone/cliff riverbank rim
         traceRiver();
-        ctx.strokeStyle = '#126496';
+        ctx.strokeStyle = '#b4c6d0';
         ctx.lineWidth = river.width;
         ctx.stroke();
 
-        // Sparkling turquoise inner current
+        // Pale ink-wash water center
         traceRiver();
-        ctx.strokeStyle = '#2da0db';
-        ctx.lineWidth = river.width * 0.58;
+        ctx.strokeStyle = '#cfe0e8';
+        ctx.lineWidth = river.width * 0.62;
         ctx.stroke();
 
-        // Animated flowing white-cyan current streaks
+        // Animated hand-sketched flowing ink ripple dashes
         traceRiver();
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-        ctx.lineWidth = Math.max(2, river.width * 0.12);
-        ctx.setLineDash([14, 24]);
-        ctx.lineDashOffset = -this.ambientTime * 34;
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.34)';
+        ctx.lineWidth = Math.max(1.5, river.width * 0.08);
+        ctx.setLineDash([10, 18]);
+        ctx.lineDashOffset = -this.ambientTime * 26;
         ctx.stroke();
 
         ctx.restore();
       }
     }
 
-    // 3. Sturdy Bridges (full-speed crossings over rivers & sea straits)
+    // 3. Architectural Pen-and-Ink Bridges (timber planks & stone abutments)
     if (terrain.bridges && terrain.bridges.length > 0) {
       for (const br of terrain.bridges) {
         const dx = br.x2 - br.x1;
@@ -1943,40 +1963,44 @@ export class PointWarEngine {
         ctx.translate(br.x1, br.y1);
         ctx.rotate(ang);
 
-        // Bridge shadow on water
-        ctx.fillStyle = 'rgba(4, 12, 22, 0.55)';
+        // Ink shadow on water
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.28)';
         ctx.beginPath();
-        ctx.roundRect(-2, -w * 0.5 + 4, len + 4, w, 4);
+        ctx.roundRect(-2, -w * 0.5 + 4, len + 4, w, 3);
         ctx.fill();
 
-        // Timber / stone road deck
-        ctx.fillStyle = '#78593c';
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.6;
+        // Warm parchment-timber bridge deck with crisp ink outline
+        ctx.fillStyle = '#e0d6be';
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(0, -w * 0.5, len, w, 3);
+        ctx.roundRect(0, -w * 0.5, len, w, 2);
         ctx.fill();
         ctx.stroke();
 
-        // Wooden plank cross-slats
-        ctx.strokeStyle = 'rgba(254, 243, 199, 0.28)';
-        ctx.lineWidth = 1.4;
+        // Hand-inked wooden plank cross-slats
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         for (let px = 8; px < len - 6; px += 9) {
-          ctx.moveTo(px, -w * 0.42);
-          ctx.lineTo(px, w * 0.42);
+          ctx.moveTo(px, -w * 0.44);
+          ctx.lineTo(px, w * 0.44);
         }
         ctx.stroke();
 
-        // Side guardrails
-        ctx.fillStyle = '#d6b485';
+        // Inked bridge guardrails
+        ctx.fillStyle = '#c8bc9f';
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.1;
         ctx.fillRect(0, -w * 0.5 - 1.5, len, 3.2);
+        ctx.strokeRect(0, -w * 0.5 - 1.5, len, 3.2);
         ctx.fillRect(0, w * 0.5 - 1.7, len, 3.2);
+        ctx.strokeRect(0, w * 0.5 - 1.7, len, 3.2);
 
-        // Stone bridgehead abutments on both ends
-        ctx.fillStyle = '#94a3b8';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
+        // Stone bridgehead posts on both ends
+        ctx.fillStyle = '#d4d5cd';
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.4;
         ctx.fillRect(-5, -w * 0.56, 8, w * 1.12);
         ctx.strokeRect(-5, -w * 0.56, 8, w * 1.12);
         ctx.fillRect(len - 3, -w * 0.56, 8, w * 1.12);
@@ -1991,14 +2015,17 @@ export class PointWarEngine {
     for (const node of this.nodes) {
       if (node.owner === 'neutral') continue;
       const vis = FACTION_VISUALS[node.owner];
-      const haloR = node.radius * (3.3 + node.level * 0.35);
-      const grad = ctx.createRadialGradient(node.x, node.y, node.radius * 0.35, node.x, node.y, haloR);
+      const haloR = node.radius * (2.8 + node.level * 0.3);
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      const grad = ctx.createRadialGradient(node.x, node.y, node.radius * 0.4, node.x, node.y, haloR);
       grad.addColorStop(0, vis.glow);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(node.x, node.y, haloR, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -2014,13 +2041,14 @@ export class PointWarEngine {
         const vis = FACTION_VISUALS[a.owner];
         ctx.strokeStyle = vis.color;
         ctx.lineWidth = 2.2;
-        ctx.globalAlpha = 0.24;
-        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.38;
+        ctx.setLineDash([7, 6]);
       } else {
-        ctx.strokeStyle = '#8aa3be';
-        ctx.lineWidth = 1.5;
-        ctx.globalAlpha = 0.14;
-        ctx.setLineDash([5, 7]);
+        // Architectural hand-sketched dashed footpaths (- - -)
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = 0.22;
+        ctx.setLineDash([6, 8]);
       }
 
       ctx.beginPath();
@@ -2041,17 +2069,17 @@ export class PointWarEngine {
       const vis = FACTION_VISUALS[node.owner];
 
       ctx.save();
-      ctx.strokeStyle = vis.bright;
-      ctx.lineWidth = 2.5;
-      ctx.globalAlpha = 0.45 + progress * 0.5;
+      ctx.strokeStyle = vis.color;
+      ctx.lineWidth = 2.8;
+      ctx.globalAlpha = 0.55 + progress * 0.45;
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius + 9 + progress * 4, angle - 0.55, angle + 0.55);
       ctx.stroke();
 
-      // Subtle dotted sightline
-      ctx.setLineDash([4, 7]);
-      ctx.lineWidth = 1.4;
-      ctx.globalAlpha = 0.3;
+      // Inked dotted sightline
+      ctx.setLineDash([4, 6]);
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.42;
       ctx.beginPath();
       ctx.moveTo(node.x + Math.cos(angle) * (node.radius + 10), node.y + Math.sin(angle) * (node.radius + 10));
       ctx.lineTo(node.x + Math.cos(angle) * (node.radius + 54), node.y + Math.sin(angle) * (node.radius + 54));
@@ -2075,10 +2103,10 @@ export class PointWarEngine {
       const src = this.nodes.find((n) => n.id === id);
       if (!src || src.owner !== 'player') continue;
 
-      // Active selection ring
+      // Active crisp blue-ink selection ring
       ctx.save();
-      ctx.strokeStyle = '#93c5fd';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
       ctx.arc(src.x, src.y, src.radius + 8, this.ambientTime * 1.4, this.ambientTime * 1.4 + Math.PI * 2);
@@ -2106,11 +2134,11 @@ export class PointWarEngine {
           const ty = hoveredTarget ? endY - Math.sin(ang) * (hoveredTarget.radius + 8) : endY;
 
           const isReinforce = hoveredTarget && hoveredTarget.owner === 'player';
-          const lineColor = isReinforce ? '#60a5fa' : hoveredTarget ? '#f87171' : '#93c5fd';
+          const lineColor = isReinforce ? '#1d4ed8' : hoveredTarget ? '#dc2626' : '#1f2429';
 
           ctx.save();
           ctx.strokeStyle = lineColor;
-          ctx.lineWidth = 2.4;
+          ctx.lineWidth = 2.6;
           ctx.setLineDash([7, 5]);
           ctx.lineDashOffset = -this.ambientTime * 42;
           ctx.beginPath();
@@ -2124,10 +2152,10 @@ export class PointWarEngine {
           ctx.translate(tx, ty);
           ctx.rotate(ang);
           ctx.beginPath();
-          ctx.moveTo(4, 0);
-          ctx.lineTo(-8, -5.5);
+          ctx.moveTo(5, 0);
+          ctx.lineTo(-8, -6);
           ctx.lineTo(-6, 0);
-          ctx.lineTo(-8, 5.5);
+          ctx.lineTo(-8, 6);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -2138,10 +2166,10 @@ export class PointWarEngine {
     // Target snap highlight + unit dispatch count preview
     if (this.isDragging && this.dragDidSweepOrLeave && totalPreviewSend > 0) {
       if (hoveredTarget) {
-        const ringColor = hoveredTarget.owner === 'player' ? '#60a5fa' : '#f87171';
+        const ringColor = hoveredTarget.owner === 'player' ? '#1d4ed8' : '#dc2626';
         ctx.save();
         ctx.strokeStyle = ringColor;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.arc(hoveredTarget.x, hoveredTarget.y, hoveredTarget.radius + 9, 0, Math.PI * 2);
         ctx.stroke();
@@ -2157,14 +2185,14 @@ export class PointWarEngine {
       const txt = `${totalPreviewSend}`;
       const metrics = ctx.measureText(txt);
       const bw = metrics.width + 14;
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#60a5fa';
-      ctx.lineWidth = 1.2;
+      ctx.fillStyle = '#1f2429';
+      ctx.strokeStyle = '#f6f5ef';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(labelX - bw * 0.5, labelY - 10, bw, 20, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#f6f5ef';
       ctx.fillText(txt, labelX, labelY + 0.5);
       ctx.restore();
     }
@@ -2175,14 +2203,14 @@ export class PointWarEngine {
       const u = this.units[i];
       if (!u.alive) continue;
       const vis = FACTION_VISUALS[u.owner];
-      const dotR = u.speed > BASE_UNIT_SPEED * 1.2 ? 8.2 : 7.4;
+      const dotR = u.speed > BASE_UNIT_SPEED * 1.2 ? 8.3 : 7.6;
 
-      // Water ripple wake when wading across rivers or sea straits
+      // Hand-inked water ripple wake when wading across rivers or sea straits
       if (this.terrain && this.isPointInWater(u.x, u.y)) {
         const ripple = ((this.ambientTime * 2.6 + u.id * 0.27) % 1);
         ctx.save();
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.7)';
-        ctx.globalAlpha = (1 - ripple) * 0.65;
+        ctx.strokeStyle = '#1f2429';
+        ctx.globalAlpha = (1 - ripple) * 0.45;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(u.x, u.y, dotR + 2 + ripple * 7, 0, Math.PI * 2);
@@ -2190,13 +2218,13 @@ export class PointWarEngine {
         ctx.restore();
       }
 
-      // Soft colored comet wake trail
-      const tailX = u.x - Math.cos(u.angle) * (dotR * 2.1);
-      const tailY = u.y - Math.sin(u.angle) * (dotR * 2.1);
+      // Soft colored marker wake trail on sketchbook paper
+      const tailX = u.x - Math.cos(u.angle) * (dotR * 2.0);
+      const tailY = u.y - Math.sin(u.angle) * (dotR * 2.0);
       ctx.save();
       ctx.strokeStyle = vis.color;
-      ctx.globalAlpha = 0.34;
-      ctx.lineWidth = dotR * 1.1;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = dotR * 1.05;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
@@ -2204,10 +2232,10 @@ export class PointWarEngine {
       ctx.stroke();
       ctx.restore();
 
-      // Subtle board drop shadow
-      ctx.fillStyle = 'rgba(5, 10, 18, 0.42)';
+      // Subtle paper drop shadow
+      ctx.fillStyle = 'rgba(31, 36, 41, 0.26)';
       ctx.beginPath();
-      ctx.arc(u.x, u.y + 2.4, dotR + 0.6, 0, Math.PI * 2);
+      ctx.arc(u.x + 1, u.y + 2.5, dotR + 0.4, 0, Math.PI * 2);
       ctx.fill();
 
       // Large vivid colored circular dot
@@ -2216,24 +2244,24 @@ export class PointWarEngine {
       ctx.arc(u.x, u.y, dotR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crisp bright inner core ring for color pop
+      // Crisp bright inner accent ring
       ctx.strokeStyle = vis.bright;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(u.x, u.y, dotR - 1.4, 0, Math.PI * 2);
+      ctx.arc(u.x, u.y, dotR - 1.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Dark outer separation outline so stacked dots stay crisp
-      ctx.strokeStyle = '#0c1522';
-      ctx.lineWidth = 1.5;
+      // Bold charcoal fountain-pen separation outline
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.75;
       ctx.beginPath();
       ctx.arc(u.x, u.y, dotR, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Clean specular top-left highlight dot
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+      // Clean specular highlight dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.beginPath();
-      ctx.arc(u.x - dotR * 0.3, u.y - dotR * 0.32, dotR * 0.25, 0, Math.PI * 2);
+      ctx.arc(u.x - dotR * 0.3, u.y - dotR * 0.32, dotR * 0.24, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -2247,66 +2275,67 @@ export class PointWarEngine {
       ctx.save();
       ctx.translate(node.x, node.y);
 
-      // 1. Soft ground shadow beneath the house pad
-      ctx.fillStyle = 'rgba(4, 9, 16, 0.5)';
+      // 1. Offset architectural ink shadow beneath circular base pad
+      ctx.fillStyle = 'rgba(31, 36, 41, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(0, 6, r + 3.5, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.ellipse(2, 6, r + 2.5, r * 0.92, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Circular tactical foundation pad
-      ctx.fillStyle = '#162231';
+      // 2. Crisp ivory-paper circular foundation pad with dark charcoal ink rim
+      ctx.fillStyle = isNeutral ? '#ecebe3' : '#f7f6f0';
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = isNeutral ? '#1e2c3d' : '#1b2b3e';
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, 0, r - 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Outer faction pad ring
-      ctx.strokeStyle = node.hitFlash > 0.15 ? '#ffffff' : vis.color;
-      ctx.lineWidth = node.kind === 'citadel' ? 3.2 : 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Production progress ring around pad perimeter
+      // Inner colored faction perimeter band
+      ctx.strokeStyle = node.hitFlash > 0.15 ? '#ffffff' : vis.color;
+      ctx.lineWidth = node.kind === 'citadel' ? 3.4 : 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1.6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Production capacity progress arc around inner pad
       if (!isNeutral) {
         const cap = this.getNodeCap(node);
         const fillFrac = Math.min(1, node.units / cap);
-        ctx.strokeStyle = vis.bright;
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = vis.dark;
+        ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, r - 4.2, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
+        ctx.arc(0, 0, r - 5.2, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
         ctx.stroke();
       }
 
-      // 3. Architectural House Structure centered nicely inside/above the pad
+      // 3. Architectural Pen-and-Ink House Structure
       this.drawHouseStructure(ctx, node, r, vis);
 
       // Hit flash overlay across pad
       if (node.hitFlash > 0.05) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${node.hitFlash * 0.34})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${node.hitFlash * 0.45})`;
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 4. High-contrast Unit Count Plaque cleanly anchored on lower front of house
+      // 4. High-contrast Charcoal Ink Unit Count Plaque anchored on lower front
       const countText = String(Math.floor(node.units));
       ctx.font = `700 ${node.kind === 'citadel' ? 14 : 13.5}px "JetBrains Mono", monospace`;
       const textW = ctx.measureText(countText).width;
       const plaqueW = Math.max(30, textW + 14);
       const plaqueH = 20;
-      const plaqueY = r * 0.56;
+      const plaqueY = r * 0.58;
 
-      ctx.fillStyle = '#0c1522';
-      ctx.strokeStyle = vis.color;
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = isNeutral ? '#2f373f' : '#1f2429';
+      ctx.strokeStyle = isNeutral ? '#f7f6f0' : vis.color;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 6);
+      ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 5);
       ctx.fill();
       ctx.stroke();
 
@@ -2317,15 +2346,15 @@ export class PointWarEngine {
 
       // 5. Level gold stars under plaque (Lv 2 / Lv 3)
       if (node.level > 1) {
-        const starGap = 9;
+        const starGap = 9.5;
         const startX = -((node.level - 1) * starGap) * 0.5;
-        const starY = plaqueY + plaqueH * 0.5 + 6;
+        const starY = plaqueY + plaqueH * 0.5 + 6.5;
         for (let l = 0; l < node.level; l++) {
-          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.6, '#fbbf24');
+          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.8, '#d97706');
         }
       }
 
-      // 6. Upgrade-ready golden chevron hovering above the roof peak
+      // 6. Upgrade-ready amber-ink chevron hovering above the roof peak
       if (
         !this.isDemo &&
         node.owner === 'player' &&
@@ -2334,10 +2363,18 @@ export class PointWarEngine {
       ) {
         const bob = Math.sin(this.ambientTime * 5.2) * 2;
         const tipY = -r - 12 + bob;
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 4.4;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-5.5, tipY + 5);
+        ctx.lineTo(0, tipY);
+        ctx.lineTo(5.5, tipY + 5);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(-5.5, tipY + 5);
         ctx.lineTo(0, tipY);
@@ -2356,12 +2393,12 @@ export class PointWarEngine {
     vis: { color: string; bright: string; dark: string }
   ) {
     const isNeutral = node.owner === 'neutral';
-    const wallLight = isNeutral ? '#b8c4d4' : '#edf3fa';
-    const wallShade = isNeutral ? '#8e9eb2' : '#cad7e6';
+    const wallLight = isNeutral ? '#e6e5dc' : '#faf9f4';
+    const wallShade = isNeutral ? '#cfcec3' : '#dfddd2';
     const roofMain = vis.color;
-    const roofHighlight = vis.bright;
-    const windowGlow = isNeutral ? '#334155' : '#fef08a';
-    const doorFill = isNeutral ? '#334155' : vis.dark;
+    const roofHighlight = '#1f2429';
+    const windowGlow = isNeutral ? '#475569' : '#f59e0b';
+    const doorFill = isNeutral ? '#475569' : '#1f2429';
     const goldTrim = node.level >= 2;
 
     ctx.save();
@@ -2813,17 +2850,17 @@ export class PointWarEngine {
       ctx.save();
       ctx.translate(node.x, node.y);
 
-      // Subtle tactical firing-zone tint
+      // Subtle watercolor firing-zone tint
       ctx.fillStyle = vis.glow;
-      ctx.globalAlpha = node.owner === 'neutral' ? 0.08 : 0.12;
+      ctx.globalAlpha = node.owner === 'neutral' ? 0.14 : 0.22;
       ctx.beginPath();
       ctx.arc(0, 0, range, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating dashed outer artillery range circle
-      ctx.globalAlpha = node.owner === 'neutral' ? 0.36 : 0.56;
-      ctx.strokeStyle = vis.bright;
-      ctx.lineWidth = 1.6;
+      // Rotating dashed ink artillery range circle
+      ctx.globalAlpha = node.owner === 'neutral' ? 0.45 : 0.72;
+      ctx.strokeStyle = node.owner === 'neutral' ? '#1f2429' : vis.dark;
+      ctx.lineWidth = 1.8;
       ctx.setLineDash([10, 8]);
       ctx.lineDashOffset = -this.ambientTime * 18;
       ctx.beginPath();
@@ -2831,8 +2868,9 @@ export class PointWarEngine {
       ctx.stroke();
 
       // Inner minimum dead-zone indicator ring
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.1;
       ctx.setLineDash([4, 6]);
       ctx.beginPath();
       ctx.arc(0, 0, 72, 0, Math.PI * 2);
@@ -2863,9 +2901,9 @@ export class PointWarEngine {
 
         ctx.save();
         ctx.translate(sh.targetX, sh.targetY);
-        ctx.globalAlpha = urgency * 0.55 * pulse;
-        ctx.strokeStyle = '#fb923c';
-        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = urgency * 0.72 * pulse;
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.8;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.arc(0, 0, reticleR, 0, Math.PI * 2);
@@ -2887,13 +2925,13 @@ export class PointWarEngine {
       const shadowScale = Math.max(0.45, 1 - altRatio * 0.45);
       ctx.save();
       ctx.translate(lx, ly);
-      ctx.fillStyle = `rgba(2, 6, 23, ${0.42 - altRatio * 0.16})`;
+      ctx.fillStyle = `rgba(31, 36, 41, ${0.36 - altRatio * 0.14})`;
       ctx.beginPath();
       ctx.ellipse(0, 0, 7.5 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // 3. Tapered incandescent parabolic smoke & fire trail
+      // 3. Tapered charcoal smoke & incandescent orange-gold fire trail
       const trailLen = sh.trail.length;
       if (trailLen >= 2) {
         ctx.save();
@@ -2904,18 +2942,18 @@ export class PointWarEngine {
           const prev = sh.trail[i - 1];
           const curr = sh.trail[i];
 
-          // Outer gunsmoke & faction-tinted fire plume
-          ctx.strokeStyle = t < 0.45 ? '#94a3b8' : '#f97316';
-          ctx.globalAlpha = t * 0.52;
+          // Outer gunsmoke & fiery plume
+          ctx.strokeStyle = t < 0.48 ? '#475569' : '#ea580c';
+          ctx.globalAlpha = t * 0.58;
           ctx.lineWidth = 2 + t * 5.2;
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
           ctx.stroke();
 
-          // Bright white-gold core streak near warhead
+          // Bright gold core streak near warhead
           if (t > 0.35) {
-            ctx.strokeStyle = '#fef08a';
+            ctx.strokeStyle = '#fde047';
             ctx.globalAlpha = (t - 0.35) * 1.15;
             ctx.lineWidth = 1.2 + t * 2.1;
             ctx.beginPath();
@@ -2938,21 +2976,21 @@ export class PointWarEngine {
       // Fiery warhead outer glow
       const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, 15);
       halo.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-      halo.addColorStop(0.32, 'rgba(253, 224, 71, 0.85)');
-      halo.addColorStop(0.68, 'rgba(249, 115, 22, 0.45)');
-      halo.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      halo.addColorStop(0.32, 'rgba(250, 204, 21, 0.85)');
+      halo.addColorStop(0.68, 'rgba(234, 88, 12, 0.48)');
+      halo.addColorStop(1, 'rgba(234, 88, 12, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(0, 0, 15, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotated projectile body
+      // Rotated projectile body with crisp ink outline
       ctx.rotate(shellAngle);
-      ctx.fillStyle = vis.bright;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2;
+      ctx.fillStyle = vis.color;
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 6.8, 3.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 7, 3.8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -2970,10 +3008,14 @@ export class PointWarEngine {
     ctx.font = '700 13px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     for (const c of this.callouts) {
       if (!c.active) continue;
       const alpha = Math.max(0, 1 - c.life / c.maxLife);
       ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 3.2;
+      ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);
     }

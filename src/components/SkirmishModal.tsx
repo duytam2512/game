@@ -20,25 +20,25 @@ export function SkirmishModal({
   const [config, setConfig] = useState<SkirmishConfig>(initialConfig);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060b12]/80 p-3 sm:p-4">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.skirmishTitle}
-        className="surface-panel w-full max-w-lg max-h-[92vh] flex flex-col rounded-2xl overflow-hidden"
+        className="surface-panel w-full max-w-lg max-h-[92vh] flex flex-col rounded-xl overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#25384f]">
+        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div>
-            <h2 className="font-display text-2xl font-bold text-white tracking-tight">
+            <h2 className="font-display text-2xl font-bold text-[#1f2429] tracking-tight">
               {t.skirmishTitle}
             </h2>
-            <p className="text-xs text-[#9ab0c7] mt-1">{t.skirmishSubtitle}</p>
+            <p className="text-xs text-[#4f5963] mt-1">{t.skirmishSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#19283b] hover:bg-[#233750] border border-[#2e445f] text-[#b4c8dc] hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -47,7 +47,7 @@ export function SkirmishModal({
         <div className="flex-1 overflow-y-auto war-scroll p-5 sm:p-6 space-y-5">
           {/* Factions */}
           <div>
-            <label className="block text-xs font-semibold text-[#c6d6e7] mb-2">
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.factions}
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -56,10 +56,10 @@ export function SkirmishModal({
                   key={count}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, factionsCount: count }))}
-                  className={`min-h-[44px] rounded-xl text-sm font-mono-num font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] rounded-lg text-sm font-mono-num font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                     config.factionsCount === count
-                      ? 'bg-[#2563eb] border-[#60a5fa] text-white shadow-sm'
-                      : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                      ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                      : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                   }`}
                 >
                   {count === 2 ? '1v1' : count === 3 ? '1v1v1' : '4-Way'}
@@ -70,7 +70,7 @@ export function SkirmishModal({
 
           {/* Map Size */}
           <div>
-            <label className="block text-xs font-semibold text-[#c6d6e7] mb-2">
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.mapSize}
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -79,10 +79,10 @@ export function SkirmishModal({
                   key={size}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, mapSize: size }))}
-                  className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                     config.mapSize === size
-                      ? 'bg-[#2563eb] border-[#60a5fa] text-white shadow-sm'
-                      : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                      ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                      : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                   }`}
                 >
                   {t.mapSizes[size]}
@@ -93,7 +93,7 @@ export function SkirmishModal({
 
           {/* Difficulty */}
           <div>
-            <label className="block text-xs font-semibold text-[#c6d6e7] mb-2">
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.difficulty}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -102,10 +102,10 @@ export function SkirmishModal({
                   key={diff}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, difficulty: diff }))}
-                  className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                     config.difficulty === diff
-                      ? 'bg-[#2563eb] border-[#60a5fa] text-white shadow-sm'
-                      : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                      ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                      : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                   }`}
                 >
                   {t.difficulties[diff]}
@@ -116,7 +116,7 @@ export function SkirmishModal({
 
           {/* Arena Style */}
           <div>
-            <label className="block text-xs font-semibold text-[#c6d6e7] mb-2">
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.mapStyle}
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -125,10 +125,10 @@ export function SkirmishModal({
                   key={style}
                   type="button"
                   onClick={() => setConfig((c) => ({ ...c, mapStyle: style }))}
-                  className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                     config.mapStyle === style
-                      ? 'bg-[#2563eb] border-[#60a5fa] text-white shadow-sm'
-                      : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                      ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                      : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                   }`}
                 >
                   {t.mapStyles[style]}
@@ -139,17 +139,17 @@ export function SkirmishModal({
 
           {/* River & Bridges Toggle */}
           <div>
-            <label className="block text-xs font-semibold text-[#c6d6e7] mb-2">
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.riverToggle}
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setConfig((c) => ({ ...c, hasRiver: false }))}
-                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[44px] px-3 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
                   !config.hasRiver
-                    ? 'bg-[#2563eb] border-[#60a5fa] text-white shadow-sm'
-                    : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                    ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                    : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                 }`}
               >
                 {t.riverOff}
@@ -157,10 +157,10 @@ export function SkirmishModal({
               <button
                 type="button"
                 onClick={() => setConfig((c) => ({ ...c, hasRiver: true }))}
-                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[44px] px-3 rounded-lg text-xs font-bold border-[1.5px] flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                   config.hasRiver
-                    ? 'bg-[#0284c7] border-[#38bdf8] text-white shadow-sm'
-                    : 'bg-[#162334] border-[#293f59] text-[#a5bad0] hover:text-white hover:border-[#3e5b7d]'
+                    ? 'bg-[#2563eb] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
+                    : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                 }`}
               >
                 <Waves className="w-3.5 h-3.5 shrink-0" />
@@ -170,18 +170,18 @@ export function SkirmishModal({
           </div>
         </div>
 
-        <div className="px-5 sm:px-6 py-4 border-t border-[#25384f] flex items-center justify-end gap-3">
+        <div className="px-5 sm:px-6 py-4 border-t border-[#1f2429]/20 bg-[#ecebe3] flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl bg-[#182638] hover:bg-[#22344d] border border-[#2d445f] text-sm font-medium text-[#c5d5e6] whitespace-nowrap cursor-pointer"
+            className="btn-ink-paper min-h-[44px] px-4 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-all"
           >
             {t.cancel}
           </button>
           <button
             type="button"
             onClick={() => onStartSkirmish(config)}
-            className="min-h-[44px] px-5 rounded-xl bg-gradient-to-b from-[#3b82f6] to-[#2563eb] hover:from-[#4f91ff] hover:to-[#2b6df0] border border-[#93c5fd]/30 shadow-[0_6px_16px_rgba(37,99,235,0.35)] text-sm font-semibold text-white flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="btn-ink-primary min-h-[44px] px-5 rounded-lg text-sm font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all"
           >
             <Swords className="w-4 h-4" />
             {t.startMatch}

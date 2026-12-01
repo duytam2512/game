@@ -45,27 +45,27 @@ export function CampaignModal({
   const clearedCount = Object.keys(save.mapRecords).length;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060b12]/80 p-3 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.campaignTitle}
-        className="surface-panel w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
+        className="surface-panel w-full max-w-5xl max-h-[90vh] flex flex-col rounded-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#25384f]">
+        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1f2429] tracking-tight">
               {t.campaignTitle}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#9ab0c7]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#4f5963]">
               <span>{t.campaignSubtitle}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num text-[#e6f0fa]">
+              <span className="font-mono-num font-bold text-[#1f2429]">
                 {clearedCount}/{ALL_SECTORS.length} {t.sectorCleared}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num text-[#fbbf24]">
+              <span className="font-mono-num font-bold text-[#b45309]">
                 {totalStars}/{maxStars} {t.totalStars}
               </span>
             </div>
@@ -75,15 +75,15 @@ export function CampaignModal({
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#19283b] hover:bg-[#233750] border border-[#2e445f] text-[#b4c8dc] hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Category Tabs: Classic Campaign / River & Bridges / World Countries */}
-        <div className="px-5 sm:px-6 py-3 border-b border-[#25384f] bg-[#101a27] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#162334] border border-[#273c55] rounded-xl overflow-x-auto max-w-full">
+        <div className="px-5 sm:px-6 py-3 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-lg overflow-x-auto max-w-full">
             {(
               [
                 ['campaign', t.tabClassic, Map],
@@ -95,10 +95,10 @@ export function CampaignModal({
                 key={key}
                 type="button"
                 onClick={() => setCategory(key)}
-                className={`min-h-[38px] px-3.5 text-xs font-semibold rounded-lg flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[38px] px-3.5 text-xs font-bold rounded-md flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === key
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'text-[#9ab0c7] hover:text-white'
+                    ? 'bg-[#1f2429] text-[#f5f4ee]'
+                    : 'text-[#4b5560] hover:text-[#1f2429]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -108,7 +108,7 @@ export function CampaignModal({
           </div>
 
           {(category === 'river' || category === 'world') && (
-            <div className="text-xs text-[#7dd3fc] flex items-center gap-1.5">
+            <div className="text-xs font-medium text-[#1d4ed8] flex items-center gap-1.5">
               <Waves className="w-3.5 h-3.5 shrink-0" />
               <span>{t.riverHint}</span>
             </div>
@@ -129,13 +129,13 @@ export function CampaignModal({
                   key={sector.id}
                   type="button"
                   onClick={() => onSelectSector(sector)}
-                  className="group text-left bg-[#162334] hover:bg-[#1c2d43] border border-[#273c55] hover:border-[#60a5fa]/70 rounded-xl p-4 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 cursor-pointer"
+                  className="group text-left bg-[#f7f6f0] hover:bg-[#efeee6] border-[1.5px] border-[#1f2429] shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-lg p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
                 >
                   <div>
-                    {/* Mini Terrain + House Map Preview */}
+                    {/* Architectural Pen-and-Ink Mini Map Preview */}
                     <div
-                      className={`relative h-28 w-full rounded-lg border border-[#22354c] mb-3 overflow-hidden ${
-                        isOcean ? 'bg-[#0e4a73]' : 'bg-[#122230]'
+                      className={`relative h-28 w-full rounded-md border border-[#1f2429]/60 mb-3 overflow-hidden ${
+                        isOcean ? 'bg-[#c9d4da]' : 'bg-[#e5e6df]'
                       }`}
                     >
                       <svg
@@ -143,32 +143,50 @@ export function CampaignModal({
                         className="w-full h-full"
                         aria-hidden="true"
                       >
-                        {/* Country landmasses */}
+                        {/* Country landmasses as inked raised paper plateaus */}
                         {sector.terrain?.landmasses?.map((land, lIdx) => (
-                          <polygon
-                            key={`land-${lIdx}`}
-                            points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                            fill={land.fill ?? '#2f6647'}
-                            stroke="#c9bc8c"
-                            strokeWidth={12}
-                            strokeLinejoin="round"
-                          />
+                          <g key={`land-${lIdx}`}>
+                            <polygon
+                              transform="translate(0, 14)"
+                              points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                              fill="#9aa4a9"
+                              stroke="#1f2429"
+                              strokeWidth={6}
+                              strokeLinejoin="round"
+                            />
+                            <polygon
+                              points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                              fill={land.fill ?? '#eaeae2'}
+                              stroke="#1f2429"
+                              strokeWidth={10}
+                              strokeLinejoin="round"
+                            />
+                          </g>
                         ))}
 
-                        {/* Rivers */}
+                        {/* Hand-inked Rivers */}
                         {sector.terrain?.rivers?.map((river, rIdx) => (
-                          <polyline
-                            key={`river-${rIdx}`}
-                            points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                            fill="none"
-                            stroke="#2894cf"
-                            strokeWidth={river.width * 0.92}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
+                          <g key={`river-${rIdx}`}>
+                            <polyline
+                              points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                              fill="none"
+                              stroke="#1f2429"
+                              strokeWidth={river.width + 12}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                            <polyline
+                              points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                              fill="none"
+                              stroke="#b6cbd6"
+                              strokeWidth={river.width * 0.88}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </g>
                         ))}
 
-                        {/* Bridges */}
+                        {/* Timber Ink Bridges */}
                         {sector.terrain?.bridges?.map((br, bIdx) => (
                           <line
                             key={`bridge-${bIdx}`}
@@ -176,7 +194,7 @@ export function CampaignModal({
                             y1={br.y1}
                             x2={br.x2}
                             y2={br.y2}
-                            stroke="#e4c590"
+                            stroke="#d8ccb3"
                             strokeWidth={(br.width ?? 28) * 0.72}
                             strokeLinecap="butt"
                           />
@@ -185,7 +203,7 @@ export function CampaignModal({
                         {/* Mini House & Artillery Nodes */}
                         {sector.nodes.map((node, idx) => {
                           const c = FACTION_VISUALS[node.owner].color;
-                          const s = node.kind === 'citadel' ? 32 : 26;
+                          const s = node.kind === 'citadel' ? 34 : 28;
                           return (
                             <g key={idx} transform={`translate(${node.x},${node.y})`}>
                               <rect
@@ -194,19 +212,27 @@ export function CampaignModal({
                                 width={s * 1.1}
                                 height={s * 0.8}
                                 rx={4}
-                                fill={node.owner === 'neutral' ? '#64748b' : '#e2e8f0'}
-                                fillOpacity={node.owner === 'neutral' ? 0.7 : 0.96}
+                                fill="#f7f6f0"
+                                stroke="#1f2429"
+                                strokeWidth={6}
                               />
                               {node.kind === 'artillery' ? (
                                 <>
-                                  <circle cx={0} cy={-s * 0.25} r={s * 0.45} fill={c} />
+                                  <circle
+                                    cx={0}
+                                    cy={-s * 0.25}
+                                    r={s * 0.45}
+                                    fill={c}
+                                    stroke="#1f2429"
+                                    strokeWidth={6}
+                                  />
                                   <line
                                     x1={0}
                                     y1={-s * 0.25}
                                     x2={s * 0.85}
                                     y2={-s * 0.85}
-                                    stroke="#fbbf24"
-                                    strokeWidth={9}
+                                    stroke="#1f2429"
+                                    strokeWidth={11}
                                     strokeLinecap="round"
                                   />
                                 </>
@@ -214,7 +240,9 @@ export function CampaignModal({
                                 <polygon
                                   points={`0,${-s * 0.95} ${s * 0.8},${-s * 0.1} ${-s * 0.8},${-s * 0.1}`}
                                   fill={c}
-                                  fillOpacity={node.owner === 'neutral' ? 0.85 : 1}
+                                  stroke="#1f2429"
+                                  strokeWidth={6}
+                                  strokeLinejoin="round"
                                 />
                               )}
                             </g>
@@ -223,12 +251,12 @@ export function CampaignModal({
                       </svg>
 
                       {sector.terrain?.countryCode && (
-                        <div className="absolute top-1.5 left-2 font-mono-num text-[11px] font-bold text-[#7dd3fc]">
+                        <div className="absolute top-1.5 left-2 font-mono-num text-[11px] font-bold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/40">
                           {sector.terrain.countryCode}
                         </div>
                       )}
 
-                      <div className="absolute bottom-1.5 right-2 font-mono-num text-[11px] text-[#c7d7e8] drop-shadow">
+                      <div className="absolute bottom-1.5 right-2 font-mono-num text-[11px] font-semibold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/30">
                         {sector.factionsCount}P · {sector.nodes.length}{' '}
                         {language === 'vi' ? 'căn cứ' : 'bases'}
                       </div>
@@ -236,7 +264,7 @@ export function CampaignModal({
 
                     {/* Title & Stars */}
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white group-hover:text-[#93c5fd] transition-colors leading-snug">
+                      <h3 className="text-sm font-bold text-[#1f2429] group-hover:text-[#2563eb] transition-colors leading-snug">
                         {String(sector.index).padStart(2, '0')}. {name}
                       </h3>
                       <div
@@ -248,23 +276,23 @@ export function CampaignModal({
                             key={s}
                             className={`w-3.5 h-3.5 ${
                               record && record.stars >= s
-                                ? 'text-[#fbbf24] fill-[#fbbf24]'
-                                : 'text-[#2e4259]'
+                                ? 'text-[#d97706] fill-[#f59e0b]'
+                                : 'text-[#c2c6be]'
                             }`}
                           />
                         ))}
                       </div>
                     </div>
 
-                    <p className="mt-1 text-xs text-[#91a7be] line-clamp-2 leading-relaxed">
+                    <p className="mt-1 text-xs text-[#525c66] line-clamp-2 leading-relaxed">
                       {subtitle}
                     </p>
                   </div>
 
                   {/* Unboxed Metadata Footer */}
-                  <div className="mt-3 pt-2.5 border-t border-[#22354c] flex items-center justify-between gap-2 text-[11px] text-[#9ab0c7]">
+                  <div className="mt-3 pt-2.5 border-t border-[#1f2429]/15 flex items-center justify-between gap-2 text-[11px] text-[#525c66]">
                     <div className="flex items-center gap-2 font-mono-num min-w-0 truncate">
-                      <span className="text-[#dce7f4] font-medium">
+                      <span className="text-[#1f2429] font-bold">
                         {t.difficulties[sector.difficulty]}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -274,7 +302,7 @@ export function CampaignModal({
                           : `${t.parTime} ${formatTime(sector.parTimeSec)}`}
                       </span>
                     </div>
-                    <Play className="w-3.5 h-3.5 text-[#60a5fa] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                    <Play className="w-3.5 h-3.5 text-[#2563eb] shrink-0 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </button>
               );

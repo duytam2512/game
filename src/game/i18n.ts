@@ -109,6 +109,15 @@ export interface Translations {
   installAndroidLine1: string;
   installAndroidLine2: string;
   offlineReady: string;
+  syncCheck: string;
+  syncChecking: string;
+  syncUpToDate: string;
+  syncUpdating: string;
+  syncNewAvailable: string;
+  syncApplyNow: string;
+  syncOffline: string;
+  showTacticalAdvice: string;
+  hideTacticalAdvice: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -121,7 +130,7 @@ export const I18N: Record<Language, Translations> = {
     offlineRank: 'Hạng',
     winRate: 'Tỉ lệ thắng',
     streak: 'Chuỗi thắng',
-    campaignTitle: 'Chiến Dịch 12 Khu Vực',
+    campaignTitle: 'Chiến Dịch & Bản Đồ Thế Giới',
     campaignSubtitle: 'Chinh phục từng bản đồ, phá mốc thời gian chuẩn để đạt 3 sao và leo bảng xếp hạng.',
     skirmishTitle: 'Tùy Chỉnh Trận Đấu Nhanh',
     skirmishSubtitle: 'Tạo bản đồ ngẫu nhiên ngoại tuyến với tối đa 4 phe AI và nhận điểm xếp hạng RP.',
@@ -232,9 +241,9 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Nâng cấp',
     maxLevel: 'Tối đa',
     levelLabel: 'Cấp',
-    tabClassic: 'Chiến Dịch (12)',
-    tabRiver: 'Map Sông & Cầu (4)',
-    tabWorld: 'Bản Đồ Thế Giới (6)',
+    tabClassic: 'Chiến Dịch (16)',
+    tabRiver: 'Map Sông & Cầu (8)',
+    tabWorld: 'Bản Đồ Thế Giới (12)',
     riverToggle: 'Địa hình sông & cầu',
     riverOn: 'Có sông & cầu',
     riverOff: 'Đồng bằng',
@@ -246,6 +255,15 @@ export const I18N: Record<Language, Translations> = {
     installAndroidLine1: 'Trên Android (Chrome): Nhấn dấu 3 chấm góc trên phải trình duyệt.',
     installAndroidLine2: 'Chọn "Cài đặt ứng dụng" (Install App) để tải icon về màn hình chính.',
     offlineReady: 'Chế độ ngoại tuyến — Dữ liệu đang lưu cục bộ',
+    syncCheck: 'Đồng bộ bản mới',
+    syncChecking: 'Đang kiểm tra...',
+    syncUpToDate: 'Đã mới nhất',
+    syncUpdating: 'Đang cập nhật...',
+    syncNewAvailable: 'Có bản cập nhật mới từ Studio',
+    syncApplyNow: 'Cập nhật ngay',
+    syncOffline: 'Đang ngoại tuyến',
+    showTacticalAdvice: 'Xem Gợi Ý Chiến Thuật',
+    hideTacticalAdvice: 'Ẩn Gợi Ý Chiến Thuật',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -256,7 +274,7 @@ export const I18N: Record<Language, Translations> = {
     offlineRank: 'Rank',
     winRate: 'Win Rate',
     streak: 'Streak',
-    campaignTitle: '12-Sector Campaign',
+    campaignTitle: 'Campaign & World Maps',
     campaignSubtitle: 'Conquer handcrafted tactical arenas, beat par times for 3 stars, and climb the offline ladder.',
     skirmishTitle: 'Custom Offline Skirmish',
     skirmishSubtitle: 'Generate balanced offline battlefields with up to 4 AI factions and earn Ranked Points.',
@@ -367,9 +385,9 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Upgrade',
     maxLevel: 'Maxed',
     levelLabel: 'Lv',
-    tabClassic: 'Campaign (12)',
-    tabRiver: 'River Maps (4)',
-    tabWorld: 'World Countries (6)',
+    tabClassic: 'Campaign (16)',
+    tabRiver: 'River Maps (8)',
+    tabWorld: 'World Countries (12)',
     riverToggle: 'River & Bridges',
     riverOn: 'River & Bridges',
     riverOff: 'Open Plains',
@@ -381,6 +399,15 @@ export const I18N: Record<Language, Translations> = {
     installAndroidLine1: 'On Android (Chrome): Tap the three-dot menu in the top-right corner.',
     installAndroidLine2: 'Tap "Install App" or "Add to Home screen" for offline standalone play.',
     offlineReady: 'Offline Mode — Saved locally on device',
+    syncCheck: 'Sync Latest',
+    syncChecking: 'Checking...',
+    syncUpToDate: 'Up to Date',
+    syncUpdating: 'Updating...',
+    syncNewAvailable: 'New Studio update available',
+    syncApplyNow: 'Sync Now',
+    syncOffline: 'Offline',
+    showTacticalAdvice: 'Show Tactical Advice',
+    hideTacticalAdvice: 'Hide Tactical Advice',
   },
 };
 

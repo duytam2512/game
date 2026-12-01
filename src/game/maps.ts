@@ -354,6 +354,122 @@ export const CAMPAIGN_SECTORS: CampaignSector[] = [
       { x: 1045, y: 340, owner: 'neutral', units: 16, kind: 'spire' },
     ],
   },
+  {
+    id: 'sector-13',
+    index: 13,
+    category: 'campaign',
+    nameEn: 'Artillery Triangle',
+    nameVi: 'Tam Giác Pháo Binh',
+    subtitleEn: 'Three interlocking artillery batteries dominate the center. Claim two to crush the map.',
+    subtitleVi: 'Ba pháo đài tầm xa tạo thế chân vạc giữa bản đồ. Chiếm được hai điểm sẽ khống chế cục diện.',
+    difficulty: 'hard',
+    parTimeSec: 74,
+    factionsCount: 3,
+    nodes: [
+      { x: 165, y: 525, owner: 'player', units: 34, kind: 'citadel' },
+      { x: 1035, y: 525, owner: 'crimson', units: 34, kind: 'citadel' },
+      { x: 600, y: 110, owner: 'amber', units: 34, kind: 'citadel' },
+      { x: 600, y: 260, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 465, y: 425, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 735, y: 425, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 320, y: 315, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 880, y: 315, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 600, y: 545, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 375, y: 175, owner: 'neutral', units: 10, kind: 'spire' },
+      { x: 825, y: 175, owner: 'neutral', units: 10, kind: 'spire' },
+      { x: 600, y: 365, owner: 'neutral', units: 26, kind: 'citadel', level: 2 },
+    ],
+  },
+  {
+    id: 'sector-14',
+    index: 14,
+    category: 'campaign',
+    nameEn: 'Crescent Siege',
+    nameVi: 'Vòng Cung Đổ Bộ',
+    subtitleEn: 'Break through a curved defensive arc lined with citadels and long-range cannons.',
+    subtitleVi: 'Chọc thủng phòng tuyến hình vòng cung gồm các pháo đài bọc thép và pháo tầm xa.',
+    difficulty: 'hard',
+    parTimeSec: 78,
+    factionsCount: 3,
+    nodes: [
+      { x: 145, y: 340, owner: 'player', units: 36, kind: 'citadel' },
+      { x: 240, y: 205, owner: 'player', units: 16, kind: 'spire' },
+      { x: 240, y: 475, owner: 'player', units: 16, kind: 'forge' },
+      { x: 960, y: 155, owner: 'crimson', units: 34, kind: 'citadel' },
+      { x: 1035, y: 340, owner: 'crimson', units: 24, kind: 'artillery' },
+      { x: 960, y: 525, owner: 'amber', units: 36, kind: 'citadel' },
+      { x: 790, y: 555, owner: 'amber', units: 18, kind: 'forge' },
+      { x: 465, y: 135, owner: 'neutral', units: 13, kind: 'outpost' },
+      { x: 540, y: 265, owner: 'neutral', units: 18, kind: 'citadel' },
+      { x: 540, y: 415, owner: 'neutral', units: 18, kind: 'citadel' },
+      { x: 465, y: 545, owner: 'neutral', units: 13, kind: 'outpost' },
+      { x: 705, y: 215, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 705, y: 465, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 770, y: 340, owner: 'neutral', units: 22, kind: 'forge' },
+    ],
+  },
+  {
+    id: 'sector-15',
+    index: 15,
+    category: 'campaign',
+    nameEn: 'Iron Chessboard',
+    nameVi: 'Bàn Cờ Thiết Giáp',
+    subtitleEn: 'A 4x4 tactical grid where every row alternates forges, spires, and cannons.',
+    subtitleVi: 'Bàn cờ chiến thuật 16 ô đan xen xưởng quân, trạm tốc độ và pháo tầm xa.',
+    difficulty: 'grandmaster',
+    parTimeSec: 92,
+    factionsCount: 4,
+    nodes: [
+      { x: 210, y: 135, owner: 'player', units: 34, kind: 'citadel' },
+      { x: 470, y: 135, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 730, y: 135, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 990, y: 135, owner: 'crimson', units: 34, kind: 'citadel' },
+      { x: 210, y: 272, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 470, y: 272, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 730, y: 272, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 990, y: 272, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 210, y: 408, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 470, y: 408, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 730, y: 408, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 990, y: 408, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 210, y: 545, owner: 'amber', units: 34, kind: 'citadel' },
+      { x: 470, y: 545, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 730, y: 545, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 990, y: 545, owner: 'emerald', units: 34, kind: 'citadel' },
+    ],
+  },
+  {
+    id: 'sector-16',
+    index: 16,
+    category: 'campaign',
+    nameEn: 'Imperial Endgame',
+    nameVi: 'Đại Chiến Đế Chế',
+    subtitleEn: 'Four superpower coalitions collide across 18 fortified nodes around the Grand Citadel.',
+    subtitleVi: 'Bốn đế chế quyết chiến trên 18 căn cứ bao quanh Hoàng Thành cấp 3 ở trung tâm.',
+    difficulty: 'grandmaster',
+    parTimeSec: 105,
+    factionsCount: 4,
+    nodes: [
+      { x: 135, y: 135, owner: 'player', units: 42, kind: 'citadel', level: 2 },
+      { x: 275, y: 190, owner: 'player', units: 20, kind: 'forge' },
+      { x: 1065, y: 135, owner: 'crimson', units: 42, kind: 'citadel', level: 2 },
+      { x: 925, y: 190, owner: 'crimson', units: 20, kind: 'forge' },
+      { x: 135, y: 545, owner: 'amber', units: 42, kind: 'citadel', level: 2 },
+      { x: 275, y: 490, owner: 'amber', units: 20, kind: 'spire' },
+      { x: 1065, y: 545, owner: 'emerald', units: 42, kind: 'citadel', level: 2 },
+      { x: 925, y: 490, owner: 'emerald', units: 20, kind: 'spire' },
+      { x: 600, y: 340, owner: 'neutral', units: 52, kind: 'citadel', level: 3 },
+      { x: 450, y: 265, owner: 'neutral', units: 20, kind: 'artillery' },
+      { x: 750, y: 265, owner: 'neutral', units: 20, kind: 'artillery' },
+      { x: 450, y: 415, owner: 'neutral', units: 20, kind: 'artillery' },
+      { x: 750, y: 415, owner: 'neutral', units: 20, kind: 'artillery' },
+      { x: 600, y: 120, owner: 'neutral', units: 18, kind: 'forge' },
+      { x: 600, y: 560, owner: 'neutral', units: 18, kind: 'forge' },
+      { x: 165, y: 340, owner: 'neutral', units: 16, kind: 'outpost' },
+      { x: 1035, y: 340, owner: 'neutral', units: 16, kind: 'outpost' },
+      { x: 600, y: 220, owner: 'neutral', units: 15, kind: 'spire' },
+    ],
+  },
 ];
 
 // ==================== SPECIAL RIVER & BRIDGE MAPS ====================
@@ -572,6 +688,221 @@ export const RIVER_SECTORS: CampaignSector[] = [
       { x: 600, y: 340, owner: 'neutral', units: 36, kind: 'citadel', level: 2 },
     ],
   },
+  {
+    id: 'river-05',
+    index: 5,
+    category: 'river',
+    nameEn: 'Five Bridges Crossing',
+    nameVi: 'Song Hà Ngũ Cầu',
+    subtitleEn: 'Two sweeping S-curve rivers carve three fronts linked by five strategic timber bridges.',
+    subtitleVi: 'Hai con sông uốn lượn chia ba chiến tuyến kết nối qua 5 cây cầu gỗ chiến lược.',
+    difficulty: 'normal',
+    parTimeSec: 76,
+    factionsCount: 3,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 56,
+          points: [
+            { x: 370, y: -30 },
+            { x: 435, y: 170 },
+            { x: 350, y: 340 },
+            { x: 435, y: 510 },
+            { x: 365, y: 710 },
+          ],
+        },
+        {
+          width: 56,
+          points: [
+            { x: 830, y: -30 },
+            { x: 765, y: 170 },
+            { x: 850, y: 340 },
+            { x: 765, y: 510 },
+            { x: 835, y: 710 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 375, y1: 155, x2: 475, y2: 155, width: 30 },
+        { x1: 305, y1: 340, x2: 405, y2: 340, width: 32 },
+        { x1: 375, y1: 525, x2: 475, y2: 525, width: 30 },
+        { x1: 725, y1: 195, x2: 825, y2: 195, width: 30 },
+        { x1: 725, y1: 485, x2: 825, y2: 485, width: 30 },
+      ],
+    },
+    nodes: [
+      { x: 160, y: 340, owner: 'player', units: 32, kind: 'citadel' },
+      { x: 245, y: 155, owner: 'neutral', units: 10, kind: 'spire' },
+      { x: 245, y: 525, owner: 'neutral', units: 10, kind: 'forge' },
+      { x: 600, y: 130, owner: 'amber', units: 30, kind: 'citadel' },
+      { x: 545, y: 340, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 655, y: 340, owner: 'neutral', units: 18, kind: 'forge' },
+      { x: 600, y: 550, owner: 'neutral', units: 15, kind: 'artillery' },
+      { x: 955, y: 195, owner: 'neutral', units: 11, kind: 'forge' },
+      { x: 955, y: 485, owner: 'neutral', units: 11, kind: 'spire' },
+      { x: 1045, y: 340, owner: 'crimson', units: 32, kind: 'citadel' },
+    ],
+  },
+  {
+    id: 'river-06',
+    index: 6,
+    category: 'river',
+    nameEn: 'River Fortress Island',
+    nameVi: 'Đảo Ngọc Giữa Dòng',
+    subtitleEn: 'A massive river forks around a fortified island packed with artillery and forges.',
+    subtitleVi: 'Dòng sông lớn tách nhánh ôm trọn hòn đảo pháo đài giàu xưởng quân và pháo tầm xa.',
+    difficulty: 'hard',
+    parTimeSec: 82,
+    factionsCount: 2,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 58,
+          points: [
+            { x: -30, y: 340 },
+            { x: 210, y: 340 },
+            { x: 390, y: 170 },
+            { x: 600, y: 135 },
+            { x: 810, y: 170 },
+            { x: 990, y: 340 },
+            { x: 1230, y: 340 },
+          ],
+        },
+        {
+          width: 58,
+          points: [
+            { x: 210, y: 340 },
+            { x: 390, y: 510 },
+            { x: 600, y: 545 },
+            { x: 810, y: 510 },
+            { x: 990, y: 340 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 600, y1: 95, x2: 600, y2: 185, width: 34 },
+        { x1: 600, y1: 495, x2: 600, y2: 585, width: 34 },
+        { x1: 345, y1: 190, x2: 430, y2: 265, width: 30 },
+        { x1: 770, y1: 415, x2: 855, y2: 490, width: 30 },
+      ],
+    },
+    nodes: [
+      { x: 230, y: 135, owner: 'player', units: 34, kind: 'citadel' },
+      { x: 430, y: 95, owner: 'player', units: 14, kind: 'outpost' },
+      { x: 970, y: 545, owner: 'crimson', units: 34, kind: 'citadel' },
+      { x: 770, y: 585, owner: 'crimson', units: 14, kind: 'outpost' },
+      { x: 230, y: 545, owner: 'neutral', units: 13, kind: 'forge' },
+      { x: 970, y: 135, owner: 'neutral', units: 13, kind: 'forge' },
+      { x: 455, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 600, y: 270, owner: 'neutral', units: 16, kind: 'forge' },
+      { x: 600, y: 410, owner: 'neutral', units: 16, kind: 'forge' },
+      { x: 745, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 600, y: 340, owner: 'neutral', units: 28, kind: 'citadel' },
+    ],
+  },
+  {
+    id: 'river-07',
+    index: 7,
+    category: 'river',
+    nameEn: 'Crescent Bend',
+    nameVi: 'Khúc Sông Nguyệt Thực',
+    subtitleEn: 'A sweeping horseshoe river encircles the eastern peninsula. Hold the neck or storm the bridges.',
+    subtitleVi: 'Khúc sông móng ngựa ôm sát bán đảo phía Đông. Chốt cổ chai hoặc đánh úp qua cầu.',
+    difficulty: 'hard',
+    parTimeSec: 84,
+    factionsCount: 3,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 64,
+          points: [
+            { x: 1230, y: 125 },
+            { x: 830, y: 125 },
+            { x: 520, y: 165 },
+            { x: 380, y: 340 },
+            { x: 520, y: 515 },
+            { x: 830, y: 555 },
+            { x: 1230, y: 555 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 335, y1: 340, x2: 435, y2: 340, width: 36 },
+        { x1: 685, y1: 95, x2: 685, y2: 195, width: 32 },
+        { x1: 685, y1: 485, x2: 685, y2: 585, width: 32 },
+      ],
+    },
+    nodes: [
+      { x: 155, y: 340, owner: 'player', units: 34, kind: 'citadel' },
+      { x: 245, y: 155, owner: 'neutral', units: 11, kind: 'forge' },
+      { x: 245, y: 525, owner: 'neutral', units: 11, kind: 'spire' },
+      { x: 960, y: 70, owner: 'amber', units: 30, kind: 'outpost' },
+      { x: 960, y: 610, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 535, y: 340, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 685, y: 245, owner: 'neutral', units: 15, kind: 'forge' },
+      { x: 685, y: 435, owner: 'neutral', units: 15, kind: 'forge' },
+      { x: 865, y: 265, owner: 'neutral', units: 14, kind: 'spire' },
+      { x: 865, y: 415, owner: 'neutral', units: 14, kind: 'artillery' },
+      { x: 1035, y: 340, owner: 'crimson', units: 36, kind: 'citadel' },
+    ],
+  },
+  {
+    id: 'river-08',
+    index: 8,
+    category: 'river',
+    nameEn: 'Grand Crossroads River',
+    nameVi: 'Ngã Tư Đại Giang',
+    subtitleEn: 'Two giant intersecting rivers split four kingdoms around a single crossroads citadel.',
+    subtitleVi: 'Hai đại giang cắt nhau hình chữ thập chia bốn vương quốc quanh pháo đài ngã tư.',
+    difficulty: 'grandmaster',
+    parTimeSec: 98,
+    factionsCount: 4,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 60,
+          points: [
+            { x: 600, y: -30 },
+            { x: 600, y: 340 },
+            { x: 600, y: 710 },
+          ],
+        },
+        {
+          width: 60,
+          points: [
+            { x: -30, y: 340 },
+            { x: 600, y: 340 },
+            { x: 1230, y: 340 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 552, y1: 175, x2: 648, y2: 175, width: 32 },
+        { x1: 552, y1: 505, x2: 648, y2: 505, width: 32 },
+        { x1: 310, y1: 292, x2: 310, y2: 388, width: 32 },
+        { x1: 890, y1: 292, x2: 890, y2: 388, width: 32 },
+      ],
+    },
+    nodes: [
+      { x: 175, y: 145, owner: 'player', units: 34, kind: 'citadel' },
+      { x: 350, y: 175, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 1025, y: 145, owner: 'crimson', units: 34, kind: 'citadel' },
+      { x: 850, y: 175, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 175, y: 535, owner: 'amber', units: 34, kind: 'citadel' },
+      { x: 350, y: 505, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 1025, y: 535, owner: 'emerald', units: 34, kind: 'citadel' },
+      { x: 850, y: 505, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 465, y: 235, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 735, y: 235, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 465, y: 445, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 735, y: 445, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 600, y: 340, owner: 'neutral', units: 38, kind: 'citadel', level: 2 },
+    ],
+  },
 ];
 
 // ==================== WORLD COUNTRY-SHAPED MAPS ====================
@@ -593,7 +924,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Iconic S-shaped Vietnam coastline (scaled grandly & cleanly across 1200x680)
         {
-          fill: '#2c6449',
+          fill: '#eaeae2',
           points: [
             { x: 400, y: 55 },
             { x: 515, y: 48 },
@@ -623,7 +954,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Phu Quoc Island (Southwest)
         {
-          fill: '#337052',
+          fill: '#efeee6',
           points: [
             { x: 358, y: 510 },
             { x: 402, y: 522 },
@@ -633,7 +964,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Hoang Sa & Truong Sa strategic island outposts (East Sea)
         {
-          fill: '#337052',
+          fill: '#efeee6',
           points: [
             { x: 830, y: 245 },
             { x: 892, y: 252 },
@@ -642,7 +973,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
           ],
         },
         {
-          fill: '#337052',
+          fill: '#efeee6',
           points: [
             { x: 880, y: 460 },
             { x: 948, y: 468 },
@@ -709,7 +1040,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Hokkaido (Northeast)
         {
-          fill: '#316a54',
+          fill: '#ecece4',
           points: [
             { x: 825, y: 95 },
             { x: 935, y: 78 },
@@ -721,7 +1052,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Honshu (Main curved island)
         {
-          fill: '#2c624d',
+          fill: '#e6e8df',
           points: [
             { x: 775, y: 220 },
             { x: 855, y: 245 },
@@ -738,7 +1069,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Shikoku
         {
-          fill: '#347159',
+          fill: '#efeee6',
           points: [
             { x: 438, y: 505 },
             { x: 552, y: 512 },
@@ -748,7 +1079,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Kyushu (Southwest)
         {
-          fill: '#316a54',
+          fill: '#ecece4',
           points: [
             { x: 235, y: 448 },
             { x: 358, y: 458 },
@@ -795,7 +1126,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Italian Boot Peninsula
         {
-          fill: '#386b4a',
+          fill: '#ecebe2',
           points: [
             { x: 350, y: 85 },
             { x: 525, y: 72 },
@@ -820,7 +1151,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Sicily
         {
-          fill: '#3f7653',
+          fill: '#f1f0e8',
           points: [
             { x: 538, y: 545 },
             { x: 682, y: 548 },
@@ -830,7 +1161,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Sardinia
         {
-          fill: '#3f7653',
+          fill: '#f1f0e8',
           points: [
             { x: 328, y: 320 },
             { x: 416, y: 325 },
@@ -873,7 +1204,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Continental US Silhouette
         {
-          fill: '#336552',
+          fill: '#e8eae1',
           points: [
             { x: 125, y: 112 },
             { x: 350, y: 105 },
@@ -945,7 +1276,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Great Britain
         {
-          fill: '#346d51',
+          fill: '#e9ebe2',
           points: [
             { x: 640, y: 58 },
             { x: 755, y: 68 },
@@ -966,7 +1297,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
         },
         // Ireland
         {
-          fill: '#3d7c5b',
+          fill: '#efeee6',
           points: [
             { x: 335, y: 245 },
             { x: 472, y: 255 },
@@ -1011,7 +1342,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
       landmasses: [
         // Sweeping Brazil Silhouette
         {
-          fill: '#2b6647',
+          fill: '#e7eae0',
           points: [
             { x: 255, y: 125 },
             { x: 455, y: 78 },
@@ -1059,6 +1390,451 @@ export const WORLD_SECTORS: CampaignSector[] = [
       { x: 465, y: 315, owner: 'neutral', units: 16, kind: 'artillery' }, // Central Basin
       { x: 545, y: 472, owner: 'neutral', units: 14, kind: 'outpost' }, // Pantanal
       { x: 755, y: 268, owner: 'neutral', units: 15, kind: 'spire' }, // Northeast
+    ],
+  },
+  {
+    id: 'world-france',
+    index: 7,
+    category: 'world',
+    nameEn: 'France',
+    nameVi: 'Nước Pháp (Lục Giác)',
+    subtitleEn: 'Command the Hexagon across the Seine & Loire rivers plus Corsica Island.',
+    subtitleVi: 'Tranh đoạt lãnh thổ hình lục giác qua sông Seine, sông Loire và đảo Corsica.',
+    difficulty: 'normal',
+    parTimeSec: 78,
+    factionsCount: 3,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'FR',
+      landmasses: [
+        // Iconic French Hexagon
+        {
+          fill: '#ebeae1',
+          points: [
+            { x: 540, y: 68 },
+            { x: 695, y: 98 },
+            { x: 865, y: 175 },
+            { x: 845, y: 325 },
+            { x: 880, y: 455 },
+            { x: 775, y: 545 },
+            { x: 635, y: 598 },
+            { x: 435, y: 575 },
+            { x: 375, y: 445 },
+            { x: 325, y: 315 },
+            { x: 225, y: 235 },
+            { x: 275, y: 175 },
+            { x: 425, y: 145 },
+          ],
+        },
+        // Corsica Island (Southeast)
+        {
+          fill: '#f1f0e8',
+          points: [
+            { x: 955, y: 495 },
+            { x: 1005, y: 515 },
+            { x: 995, y: 615 },
+            { x: 945, y: 595 },
+          ],
+        },
+      ],
+      rivers: [
+        // Seine River
+        {
+          width: 30,
+          points: [
+            { x: 445, y: 145 },
+            { x: 590, y: 205 },
+            { x: 745, y: 265 },
+          ],
+        },
+        // Loire River
+        {
+          width: 32,
+          points: [
+            { x: 335, y: 310 },
+            { x: 520, y: 335 },
+            { x: 685, y: 395 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 585, y1: 165, x2: 595, y2: 245, width: 28 },
+        { x1: 515, y1: 295, x2: 525, y2: 375, width: 28 },
+        { x1: 855, y1: 510, x2: 955, y2: 545, width: 24 },
+      ],
+    },
+    nodes: [
+      { x: 585, y: 195, owner: 'player', units: 34, kind: 'citadel' }, // Paris
+      { x: 315, y: 220, owner: 'neutral', units: 12, kind: 'spire' }, // Brittany
+      { x: 775, y: 205, owner: 'neutral', units: 15, kind: 'artillery' }, // Strasbourg
+      { x: 435, y: 455, owner: 'amber', units: 32, kind: 'forge' }, // Bordeaux
+      { x: 765, y: 465, owner: 'crimson', units: 34, kind: 'citadel' }, // Marseille / Nice
+      { x: 735, y: 350, owner: 'neutral', units: 18, kind: 'artillery' }, // Lyon
+      { x: 565, y: 495, owner: 'neutral', units: 14, kind: 'outpost' }, // Toulouse
+      { x: 515, y: 325, owner: 'neutral', units: 14, kind: 'forge' }, // Tours
+      { x: 975, y: 555, owner: 'neutral', units: 16, kind: 'spire' }, // Corsica
+      { x: 615, y: 112, owner: 'neutral', units: 12, kind: 'outpost' }, // Lille
+    ],
+  },
+  {
+    id: 'world-korea',
+    index: 8,
+    category: 'world',
+    nameEn: 'Korean Peninsula',
+    nameVi: 'Bán Đảo Triều Tiên',
+    subtitleEn: 'North-South mountain corridor clash with Han River bridges and Jeju Island.',
+    subtitleVi: 'Đại chiến Bắc - Nam trên bán đảo núi non qua cầu sông Hán và đảo Jeju.',
+    difficulty: 'normal',
+    parTimeSec: 72,
+    factionsCount: 2,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'KR',
+      landmasses: [
+        // Korean Peninsula
+        {
+          fill: '#e8eae1',
+          points: [
+            { x: 435, y: 58 },
+            { x: 615, y: 52 },
+            { x: 735, y: 95 },
+            { x: 665, y: 195 },
+            { x: 685, y: 305 },
+            { x: 755, y: 415 },
+            { x: 735, y: 525 },
+            { x: 615, y: 555 },
+            { x: 485, y: 545 },
+            { x: 445, y: 445 },
+            { x: 465, y: 345 },
+            { x: 425, y: 245 },
+            { x: 465, y: 155 },
+          ],
+        },
+        // Jeju Island (South)
+        {
+          fill: '#f1f0e8',
+          points: [
+            { x: 495, y: 605 },
+            { x: 605, y: 602 },
+            { x: 595, y: 652 },
+            { x: 490, y: 648 },
+          ],
+        },
+      ],
+      rivers: [
+        // Han River across central corridor
+        {
+          width: 38,
+          points: [
+            { x: 455, y: 340 },
+            { x: 580, y: 325 },
+            { x: 690, y: 345 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 530, y1: 295, x2: 530, y2: 375, width: 30 },
+        { x1: 635, y1: 295, x2: 635, y2: 375, width: 30 },
+        { x1: 548, y1: 540, x2: 548, y2: 610, width: 26 },
+      ],
+    },
+    nodes: [
+      { x: 645, y: 495, owner: 'player', units: 34, kind: 'citadel' }, // Busan
+      { x: 515, y: 485, owner: 'player', units: 16, kind: 'forge' }, // Gwangju
+      { x: 545, y: 628, owner: 'neutral', units: 14, kind: 'spire' }, // Jeju
+      { x: 535, y: 385, owner: 'neutral', units: 16, kind: 'artillery' }, // Seoul South
+      { x: 645, y: 405, owner: 'neutral', units: 14, kind: 'outpost' }, // Daegu
+      { x: 535, y: 280, owner: 'neutral', units: 16, kind: 'artillery' }, // Central DMZ West
+      { x: 635, y: 270, owner: 'neutral', units: 15, kind: 'forge' }, // East Ridge
+      { x: 525, y: 185, owner: 'crimson', units: 34, kind: 'citadel' }, // Pyongyang
+      { x: 645, y: 120, owner: 'crimson', units: 18, kind: 'forge' }, // North East
+      { x: 515, y: 95, owner: 'neutral', units: 12, kind: 'spire' }, // North Border
+    ],
+  },
+  {
+    id: 'world-australia',
+    index: 9,
+    category: 'world',
+    nameEn: 'Australia',
+    nameVi: 'Nước Úc (Lục Địa Đảo)',
+    subtitleEn: 'Sweep across the vast Outback continent and Tasmania across the Bass Strait.',
+    subtitleVi: 'Chinh phục lục địa đảo rộng lớn từ Perth, Sydney tới đảo Tasmania.',
+    difficulty: 'hard',
+    parTimeSec: 84,
+    factionsCount: 4,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'AU',
+      landmasses: [
+        // Australia Continent
+        {
+          fill: '#edeae0',
+          points: [
+            { x: 255, y: 195 },
+            { x: 435, y: 112 },
+            { x: 545, y: 95 },
+            { x: 625, y: 165 },
+            { x: 745, y: 85 },
+            { x: 875, y: 195 },
+            { x: 965, y: 315 },
+            { x: 925, y: 455 },
+            { x: 795, y: 525 },
+            { x: 645, y: 465 },
+            { x: 465, y: 455 },
+            { x: 275, y: 485 },
+            { x: 185, y: 375 },
+            { x: 175, y: 265 },
+          ],
+        },
+        // Tasmania Island (Southeast)
+        {
+          fill: '#f1efe6',
+          points: [
+            { x: 775, y: 575 },
+            { x: 865, y: 578 },
+            { x: 835, y: 645 },
+            { x: 785, y: 635 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 815, y1: 512, x2: 815, y2: 582, width: 28 }, // Bass Strait
+      ],
+    },
+    nodes: [
+      { x: 875, y: 425, owner: 'player', units: 34, kind: 'citadel' }, // Sydney
+      { x: 785, y: 475, owner: 'neutral', units: 13, kind: 'forge' }, // Melbourne
+      { x: 820, y: 610, owner: 'neutral', units: 15, kind: 'artillery' }, // Tasmania
+      { x: 885, y: 285, owner: 'crimson', units: 34, kind: 'citadel' }, // Brisbane
+      { x: 755, y: 155, owner: 'neutral', units: 13, kind: 'spire' }, // Cairns
+      { x: 525, y: 155, owner: 'amber', units: 32, kind: 'citadel' }, // Darwin
+      { x: 255, y: 395, owner: 'emerald', units: 34, kind: 'citadel' }, // Perth
+      { x: 285, y: 265, owner: 'neutral', units: 12, kind: 'outpost' }, // Northwest
+      { x: 575, y: 320, owner: 'neutral', units: 26, kind: 'artillery', level: 2 }, // Alice Springs (Center)
+      { x: 675, y: 425, owner: 'neutral', units: 14, kind: 'forge' }, // Adelaide
+      { x: 435, y: 365, owner: 'neutral', units: 14, kind: 'spire' }, // Outback West
+    ],
+  },
+  {
+    id: 'world-india',
+    index: 10,
+    category: 'world',
+    nameEn: 'India',
+    nameVi: 'Ấn Độ (Tiểu Lục Địa)',
+    subtitleEn: 'Unite the Ganges plains, Deccan plateau, and Sri Lanka across the Palk Strait.',
+    subtitleVi: 'Thống nhất đồng bằng sông Hằng, cao nguyên Deccan và đảo Sri Lanka.',
+    difficulty: 'hard',
+    parTimeSec: 86,
+    factionsCount: 3,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'IN',
+      landmasses: [
+        // Indian Subcontinent
+        {
+          fill: '#ebe9df',
+          points: [
+            { x: 475, y: 55 },
+            { x: 615, y: 72 },
+            { x: 735, y: 155 },
+            { x: 925, y: 165 },
+            { x: 975, y: 235 },
+            { x: 845, y: 275 },
+            { x: 785, y: 355 },
+            { x: 685, y: 455 },
+            { x: 615, y: 575 },
+            { x: 555, y: 575 },
+            { x: 485, y: 455 },
+            { x: 425, y: 335 },
+            { x: 325, y: 295 },
+            { x: 355, y: 215 },
+            { x: 435, y: 135 },
+          ],
+        },
+        // Sri Lanka
+        {
+          fill: '#f2f0e6',
+          points: [
+            { x: 655, y: 565 },
+            { x: 715, y: 585 },
+            { x: 702, y: 648 },
+            { x: 645, y: 635 },
+          ],
+        },
+      ],
+      rivers: [
+        // Ganges River
+        {
+          width: 38,
+          points: [
+            { x: 535, y: 120 },
+            { x: 675, y: 195 },
+            { x: 835, y: 240 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 635, y1: 145, x2: 615, y2: 225, width: 30 },
+        { x1: 755, y1: 185, x2: 745, y2: 265, width: 30 },
+        { x1: 605, y1: 552, x2: 665, y2: 585, width: 26 },
+      ],
+    },
+    nodes: [
+      { x: 545, y: 165, owner: 'player', units: 34, kind: 'citadel' }, // Delhi
+      { x: 405, y: 255, owner: 'neutral', units: 13, kind: 'spire' }, // Gujarat
+      { x: 485, y: 355, owner: 'neutral', units: 17, kind: 'forge' }, // Mumbai
+      { x: 815, y: 245, owner: 'crimson', units: 34, kind: 'citadel' }, // Kolkata
+      { x: 905, y: 205, owner: 'neutral', units: 12, kind: 'outpost' }, // Assam
+      { x: 605, y: 325, owner: 'neutral', units: 20, kind: 'artillery' }, // Central Deccan
+      { x: 665, y: 395, owner: 'neutral', units: 16, kind: 'forge' }, // Hyderabad
+      { x: 585, y: 495, owner: 'amber', units: 34, kind: 'citadel' }, // Bengaluru / Chennai
+      { x: 678, y: 608, owner: 'neutral', units: 16, kind: 'artillery' }, // Sri Lanka
+      { x: 545, y: 95, owner: 'neutral', units: 12, kind: 'outpost' }, // Kashmir
+    ],
+  },
+  {
+    id: 'world-germany',
+    index: 11,
+    category: 'world',
+    nameEn: 'Germany',
+    nameVi: 'Nước Đức (Sông Rhine & Elbe)',
+    subtitleEn: 'Industrial heartland split by the Rhine and Elbe rivers with heavy artillery duels.',
+    subtitleVi: 'Chiến trường công nghiệp chia cắt bởi sông Rhine và sông Elbe cùng các pháo đài hạng nặng.',
+    difficulty: 'hard',
+    parTimeSec: 82,
+    factionsCount: 4,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'DE',
+      landmasses: [
+        // Germany Silhouette
+        {
+          fill: '#e7eae1',
+          points: [
+            { x: 475, y: 62 },
+            { x: 675, y: 78 },
+            { x: 805, y: 145 },
+            { x: 845, y: 275 },
+            { x: 765, y: 375 },
+            { x: 825, y: 505 },
+            { x: 725, y: 605 },
+            { x: 475, y: 615 },
+            { x: 375, y: 515 },
+            { x: 355, y: 345 },
+            { x: 385, y: 185 },
+          ],
+        },
+      ],
+      rivers: [
+        // Rhine River (West)
+        {
+          width: 34,
+          points: [
+            { x: 415, y: 195 },
+            { x: 445, y: 355 },
+            { x: 465, y: 555 },
+          ],
+        },
+        // Elbe River (East)
+        {
+          width: 34,
+          points: [
+            { x: 545, y: 95 },
+            { x: 665, y: 225 },
+            { x: 755, y: 365 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 390, y1: 305, x2: 490, y2: 305, width: 28 },
+        { x1: 410, y1: 475, x2: 510, y2: 475, width: 28 },
+        { x1: 605, y1: 185, x2: 695, y2: 145, width: 28 },
+        { x1: 675, y1: 295, x2: 765, y2: 265, width: 28 },
+      ],
+    },
+    nodes: [
+      { x: 745, y: 195, owner: 'crimson', units: 34, kind: 'citadel' }, // Berlin
+      { x: 545, y: 125, owner: 'amber', units: 32, kind: 'spire' }, // Hamburg
+      { x: 405, y: 305, owner: 'player', units: 34, kind: 'forge' }, // Cologne / Ruhr
+      { x: 705, y: 535, owner: 'emerald', units: 34, kind: 'citadel' }, // Munich
+      { x: 535, y: 385, owner: 'neutral', units: 20, kind: 'artillery' }, // Frankfurt
+      { x: 635, y: 315, owner: 'neutral', units: 18, kind: 'forge' }, // Leipzig
+      { x: 515, y: 525, owner: 'neutral', units: 15, kind: 'artillery' }, // Stuttgart
+      { x: 665, y: 445, owner: 'neutral', units: 14, kind: 'outpost' }, // Nuremberg
+      { x: 565, y: 235, owner: 'neutral', units: 14, kind: 'outpost' }, // Hanover
+    ],
+  },
+  {
+    id: 'world-egypt',
+    index: 12,
+    category: 'world',
+    nameEn: 'Egypt',
+    nameVi: 'Ai Cập (Sông Nile & Sinai)',
+    subtitleEn: 'Battle along the legendary Nile River valley and across the Sinai Peninsula.',
+    subtitleVi: 'Tranh đoạt thung lũng sông Nile huyền thoại và bán đảo Sinai qua cầu Suez.',
+    difficulty: 'grandmaster',
+    parTimeSec: 88,
+    factionsCount: 3,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'EG',
+      landmasses: [
+        // Mainland Egypt
+        {
+          fill: '#efeade',
+          points: [
+            { x: 245, y: 125 },
+            { x: 495, y: 125 },
+            { x: 665, y: 105 },
+            { x: 765, y: 135 },
+            { x: 775, y: 265 },
+            { x: 865, y: 455 },
+            { x: 925, y: 585 },
+            { x: 255, y: 585 },
+            { x: 235, y: 345 },
+          ],
+        },
+        // Sinai Peninsula (Northeast)
+        {
+          fill: '#f2eee2',
+          points: [
+            { x: 815, y: 128 },
+            { x: 965, y: 145 },
+            { x: 935, y: 285 },
+            { x: 885, y: 375 },
+            { x: 825, y: 255 },
+          ],
+        },
+      ],
+      rivers: [
+        // Mighty Nile River flowing South -> North
+        {
+          width: 48,
+          points: [
+            { x: 675, y: 585 },
+            { x: 655, y: 445 },
+            { x: 625, y: 305 },
+            { x: 655, y: 115 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 585, y1: 215, x2: 695, y2: 215, width: 32 },
+        { x1: 585, y1: 425, x2: 705, y2: 425, width: 32 },
+        { x1: 755, y1: 205, x2: 835, y2: 205, width: 28 }, // Suez Canal Bridge
+      ],
+    },
+    nodes: [
+      { x: 545, y: 175, owner: 'player', units: 34, kind: 'citadel' }, // Alexandria
+      { x: 705, y: 215, owner: 'neutral', units: 20, kind: 'citadel' }, // Cairo
+      { x: 895, y: 215, owner: 'crimson', units: 34, kind: 'citadel' }, // Sinai Fortress
+      { x: 355, y: 235, owner: 'neutral', units: 13, kind: 'spire' }, // Siwa Oasis
+      { x: 365, y: 485, owner: 'amber', units: 34, kind: 'forge' }, // Western Desert
+      { x: 545, y: 425, owner: 'neutral', units: 16, kind: 'artillery' }, // Luxor West
+      { x: 745, y: 425, owner: 'neutral', units: 16, kind: 'artillery' }, // Luxor East
+      { x: 745, y: 535, owner: 'neutral', units: 18, kind: 'forge' }, // Aswan
+      { x: 515, y: 310, owner: 'neutral', units: 14, kind: 'outpost' }, // Fayoum
+      { x: 835, y: 515, owner: 'neutral', units: 13, kind: 'spire' }, // Red Sea Coast
     ],
   },
 ];

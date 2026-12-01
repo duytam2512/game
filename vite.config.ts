@@ -6,10 +6,39 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const buildId =
+    process.env.BUILD_ID ||
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const versionPayload = JSON.stringify({
+    buildId,
+    builtAt: new Date().toISOString(),
+  });
+
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'point-war-version-manifest',
+        configureServer(server) {
+          server.middlewares.use('/version.json', (_req, res) => {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+            res.setHeader('Pragma', 'no-cache');
+            res.end(versionPayload);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(__dirname, 'dist');
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(path.join(distDir, 'version.json'), versionPayload, 'utf-8');
+          }
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -25,8 +54,8 @@ export default defineConfig(() => {
           short_name: 'Point War',
           description:
             'Offline tactical house-base conquest game with river bridges, world country maps, permanent upgrades, and ranked leaderboards.',
-          theme_color: '#101926',
-          background_color: '#101926',
+          theme_color: '#e5e6df',
+          background_color: '#e5e6df',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -54,6 +83,11 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          globIgnores: ['**/version.json'],
+          navigateFallbackDenylist: [/^\/version\.json/],
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -86,7 +120,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
         },
       }),

@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench } from 'lucide-react';
+import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
@@ -8,6 +8,7 @@ import {
   getDivisionForRating,
 } from '../game/types';
 import { getPlayerRank } from '../game/storage';
+import { SyncCheckState } from '../hooks/useAppUpdateSync';
 import { NodeKindIcon } from './CommanderEmblem';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -15,6 +16,10 @@ interface TitleOverlayProps {
   save: OfflineSaveData;
   language: Language;
   muted: boolean;
+  syncState: SyncCheckState;
+  updateAvailable: boolean;
+  onSyncNow: () => void;
+  onApplyUpdate: () => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleMute: () => void;
   onOpenCampaign: () => void;
@@ -27,6 +32,10 @@ export function TitleOverlay({
   save,
   language,
   muted,
+  syncState,
+  updateAvailable,
+  onSyncNow,
+  onApplyUpdate,
   onChangeLanguage,
   onToggleMute,
   onOpenCampaign,
@@ -47,159 +56,198 @@ export function TitleOverlay({
     return lvl < def.maxLevel && gold >= def.costs[lvl];
   }).length;
 
+  const syncLabel = updateAvailable
+    ? t.syncApplyNow
+    : syncState === 'checking'
+      ? t.syncChecking
+      : syncState === 'updating'
+        ? t.syncUpdating
+        : syncState === 'up-to-date'
+          ? t.syncUpToDate
+          : syncState === 'offline'
+            ? t.syncOffline
+            : t.syncCheck;
+
   return (
-    <div className="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-y-auto">
-      {/* Warm twilight left-to-right scrim keeping live house battle vivid on right */}
+    <div className="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-y-auto war-scroll">
+      {/* Subtle architectural paper scrim on left only so the live pen-and-ink battlefield stays crisp on the right */}
       <div
         className="fixed inset-0 pointer-events-none"
         style={{
           background:
-            'linear-gradient(96deg, rgba(13,21,33,0.96) 0%, rgba(16,27,42,0.88) 40%, rgba(16,27,42,0.34) 68%, rgba(16,27,42,0.1) 100%)',
+            'linear-gradient(96deg, rgba(229,230,223,0.92) 0%, rgba(229,230,223,0.72) 38%, rgba(229,230,223,0.18) 64%, rgba(229,230,223,0.0) 100%)',
         }}
       />
 
-      {/* Top right utility cluster */}
-      <div className="relative z-10 flex items-center justify-end flex-wrap gap-2.5 px-4 sm:px-6 pt-[max(1rem,env(safe-area-inset-top))] pointer-events-none">
-        <div className="pointer-events-auto">
+      {/* Dedicated Non-Overlapping Top Utility Bar */}
+      <header className="relative z-20 flex-none flex items-center justify-between sm:justify-end flex-wrap gap-2 px-4 sm:px-6 pt-[max(0.85rem,env(safe-area-inset-top))] pb-2 pointer-events-none">
+        <div className="flex items-center flex-wrap gap-2 pointer-events-auto">
           <PWAInstallButton language={language} compact />
-        </div>
-
-        <div className="surface-hud flex items-center rounded-xl p-1 pointer-events-auto">
           <button
             type="button"
-            onClick={() => onChangeLanguage('vi')}
-            className={`min-h-[36px] px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              language === 'vi'
-                ? 'bg-[#2563eb] text-white shadow-sm'
-                : 'text-[#9bb0c7] hover:text-white'
+            onClick={updateAvailable ? onApplyUpdate : onSyncNow}
+            disabled={syncState === 'checking' || syncState === 'updating'}
+            title={syncLabel}
+            className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-70 ${
+              updateAvailable ? 'btn-ink-primary' : 'btn-ink-paper'
             }`}
           >
-            VI
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeLanguage('en')}
-            className={`min-h-[36px] px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              language === 'en'
-                ? 'bg-[#2563eb] text-white shadow-sm'
-                : 'text-[#9bb0c7] hover:text-white'
-            }`}
-          >
-            EN
+            <RefreshCw
+              className={`w-3.5 h-3.5 shrink-0 ${
+                syncState === 'checking' || syncState === 'updating'
+                  ? 'animate-spin'
+                  : updateAvailable
+                    ? 'text-white'
+                    : syncState === 'up-to-date'
+                      ? 'text-[#059669]'
+                      : 'text-[#2563eb]'
+              }`}
+            />
+            <span>{syncLabel}</span>
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? t.soundOff : t.soundOn}
-          title={muted ? t.soundOff : t.soundOn}
-          className="surface-hud min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#b3c6da] hover:text-white hover:border-[#60a5fa]/60 transition-colors pointer-events-auto cursor-pointer"
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
-      </div>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <div className="surface-hud flex items-center rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('vi')}
+              className={`min-h-[36px] px-3 text-xs font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                language === 'vi'
+                  ? 'bg-[#1f2429] text-[#f5f4ee]'
+                  : 'text-[#4f5963] hover:text-[#1f2429]'
+              }`}
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('en')}
+              className={`min-h-[36px] px-3 text-xs font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                language === 'en'
+                  ? 'bg-[#1f2429] text-[#f5f4ee]'
+                  : 'text-[#4f5963] hover:text-[#1f2429]'
+              }`}
+            >
+              EN
+            </button>
+          </div>
 
-      {/* Main Left Hero Focal Anchor */}
-      <div className="relative z-10 flex-1 flex items-center px-5 sm:px-12 lg:px-16 py-4">
-        <div className="max-w-lg w-full pointer-events-auto">
-          {/* Bespoke inline SVG Title Lockup featuring House Base + Colored Dots */}
-          <div className="flex items-center gap-4 mb-3">
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={muted ? t.soundOff : t.soundOn}
+            title={muted ? t.soundOff : t.soundOn}
+            className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Left Architectural Sketchbook Drafting Card */}
+      <div className="relative z-10 flex-1 flex items-center px-4 sm:px-10 lg:px-14 py-3">
+        <div className="surface-panel max-w-[460px] w-full rounded-xl p-5 sm:p-6 pointer-events-auto">
+          {/* Pen-and-Ink Emblem + Title Lockup */}
+          <div className="flex items-center gap-3.5">
             <svg
-              width="58"
-              height="58"
+              width="56"
+              height="56"
               viewBox="0 0 60 60"
               fill="none"
               aria-hidden="true"
-              className="shrink-0 drop-shadow-[0_8px_18px_rgba(37,99,235,0.35)]"
+              className="shrink-0"
             >
-              <circle cx="30" cy="30" r="27" fill="#152336" stroke="#3b82f6" strokeWidth="2.4" />
-              <circle
-                cx="30"
-                cy="30"
-                r="22.5"
-                stroke="#60a5fa"
-                strokeOpacity="0.35"
-                strokeWidth="1.2"
-                strokeDasharray="4 4"
-              />
-              {/* Mini Illustrated House */}
               <rect
-                x="20"
-                y="29"
-                width="20"
-                height="14"
-                rx="1.5"
-                fill="#e2ecf7"
-                stroke="#0f172a"
-                strokeWidth="1.4"
+                x="3"
+                y="3"
+                width="54"
+                height="54"
+                rx="10"
+                fill="#ecebe3"
+                stroke="#1f2429"
+                strokeWidth="2"
               />
-              <rect x="30" y="29" width="10" height="14" fill="#c7d6e8" />
-              <rect x="27.5" y="34" width="5" height="9" rx="2" fill="#1d4ed8" />
+              {/* Architectural corner ticks */}
+              <path d="M9 14V9H14M46 9H51V14M9 46V51H14M46 51H51V46" stroke="#1f2429" strokeWidth="1.2" strokeOpacity="0.45" />
+              {/* Hand-inked House Base */}
+              <rect
+                x="19"
+                y="29"
+                width="22"
+                height="15"
+                fill="#f8f7f2"
+                stroke="#1f2429"
+                strokeWidth="1.8"
+              />
+              <rect x="30" y="29" width="11" height="15" fill="#dfddd3" />
+              {/* Vertical ink hatching on shaded wall */}
+              <path d="M33 30V43M36 30V43M39 30V43" stroke="#1f2429" strokeWidth="0.9" strokeOpacity="0.45" />
+              <rect x="27" y="34" width="6" height="10" rx="2" fill="#1f2429" />
               <polygon
-                points="30,15 44,30 16,30"
-                fill="#3b82f6"
-                stroke="#93c5fd"
+                points="30,14 45,30 15,30"
+                fill="#2563eb"
+                stroke="#1f2429"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
               />
-              {/* Marching Colored Unit Dots */}
-              <circle cx="11" cy="41" r="4.2" fill="#f43f5e" stroke="#0f172a" strokeWidth="1.4" />
-              <circle cx="49" cy="41" r="4.2" fill="#f59e0b" stroke="#0f172a" strokeWidth="1.4" />
-              <circle cx="47" cy="18" r="3.6" fill="#10b981" stroke="#0f172a" strokeWidth="1.3" />
+              {/* Colored tactical marching dots */}
+              <circle cx="12" cy="43" r="4.2" fill="#dc2626" stroke="#1f2429" strokeWidth="1.5" />
+              <circle cx="48" cy="43" r="4.2" fill="#d97706" stroke="#1f2429" strokeWidth="1.5" />
+              <circle cx="47" cy="18" r="3.6" fill="#059669" stroke="#1f2429" strokeWidth="1.4" />
             </svg>
-            <div>
-              <h1 className="font-display text-4xl sm:text-6xl font-bold tracking-tight text-white leading-none drop-shadow-[0_2px_12px_rgba(15,23,42,0.7)]">
+            <div className="min-w-0">
+              <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#1f2429] leading-none">
                 POINT WAR
               </h1>
-              <p className="text-xs sm:text-sm text-[#a6bad0] mt-1.5 leading-snug">
+              <p className="text-xs sm:text-sm text-[#4e5862] mt-1 leading-snug">
                 {t.subtitle}
               </p>
             </div>
           </div>
 
-          {/* Unboxed Offline Standing Summary */}
-          <div className="mt-4 mb-6 py-3 border-y border-[#2a3f59]/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[#c5d5e6]">
-            <span className="font-semibold text-white">{save.profile.callsign}</span>
-            <span className="text-[#56708c]" aria-hidden="true">·</span>
-            <span className="font-mono-num font-semibold" style={{ color: div.color }}>
+          {/* Unboxed Offline Standing Metadata Line */}
+          <div className="mt-4 mb-5 py-2.5 border-y border-[#1f2429]/20 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#46505a]">
+            <span className="font-bold text-[#1f2429]">{save.profile.callsign}</span>
+            <span className="text-[#8a939c]" aria-hidden="true">·</span>
+            <span className="font-mono-num font-bold" style={{ color: div.accent }}>
               {language === 'vi' ? div.nameVi : div.nameEn}
             </span>
-            <span className="text-[#56708c]" aria-hidden="true">·</span>
+            <span className="text-[#8a939c]" aria-hidden="true">·</span>
             <span className="font-mono-num">
-              {t.offlineRank} <strong className="text-white">#{rank}</strong>/25
+              {t.offlineRank} <strong className="text-[#1f2429]">#{rank}</strong>/25
             </span>
-            <span className="text-[#56708c]" aria-hidden="true">·</span>
+            <span className="text-[#8a939c]" aria-hidden="true">·</span>
             <span className="font-mono-num">
-              <strong className="text-white">{save.profile.rating.toLocaleString()}</strong> RP
+              <strong className="text-[#1f2429]">{save.profile.rating.toLocaleString()}</strong> RP
             </span>
-            <span className="text-[#56708c]" aria-hidden="true">·</span>
-            <span className="font-mono-num text-[#fde68a] inline-flex items-center gap-1">
-              <Coins className="w-3.5 h-3.5 text-[#fbbf24]" />
-              <strong>{gold.toLocaleString()}</strong>
+            <span className="text-[#8a939c]" aria-hidden="true">·</span>
+            <span className="font-mono-num text-[#b45309] font-bold inline-flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5 text-[#d97706]" />
+              {gold.toLocaleString()}
             </span>
             {totalMatches > 0 && (
               <>
-                <span className="text-[#56708c]" aria-hidden="true">·</span>
+                <span className="text-[#8a939c]" aria-hidden="true">·</span>
                 <span className="font-mono-num">
-                  {t.winRate} <strong className="text-white">{winRate}%</strong>
+                  {t.winRate} <strong className="text-[#1f2429]">{winRate}%</strong>
                 </span>
               </>
             )}
           </div>
 
-          {/* Primary + Secondary CTAs (>= 44px mobile touch ergonomics) */}
-          <div className="flex flex-col gap-3 max-w-sm">
+          {/* Primary + Secondary CTAs (>= 44px touch targets) */}
+          <div className="flex flex-col gap-2.5">
             <button
               type="button"
               onClick={onOpenCampaign}
-              className="w-full min-h-[50px] px-5 rounded-xl bg-gradient-to-b from-[#3b82f6] to-[#2563eb] hover:from-[#4f91ff] hover:to-[#2b6df0] border border-[#93c5fd]/30 shadow-[0_10px_24px_rgba(37,99,235,0.38)] hover:-translate-y-0.5 active:translate-y-0 text-white font-semibold text-base flex items-center justify-between transition-all duration-150 cursor-pointer"
+              className="btn-ink-primary w-full min-h-[50px] px-4 rounded-lg font-semibold text-base flex items-center justify-between transition-all duration-150 cursor-pointer"
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
                 <Crosshair className="w-4 h-4 shrink-0" />
                 {t.playCampaign}
               </span>
-              <span className="font-mono-num text-xs text-blue-100 whitespace-nowrap">
+              <span className="font-mono-num text-xs text-blue-100 font-bold whitespace-nowrap">
                 {clearedSectors}/{ALL_SECTORS.length}
               </span>
             </button>
@@ -207,55 +255,53 @@ export function TitleOverlay({
             <button
               type="button"
               onClick={onOpenUpgrades}
-              className="surface-hud w-full min-h-[46px] px-5 rounded-xl hover:border-[#fbbf24]/70 hover:-translate-y-0.5 active:translate-y-0 text-[#f1f6fc] font-semibold text-sm flex items-center justify-between transition-all duration-150 cursor-pointer"
+              className="btn-ink-paper w-full min-h-[46px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between transition-all duration-150 cursor-pointer"
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
-                <Wrench className="w-4 h-4 text-[#fbbf24] shrink-0" />
+                <Wrench className="w-4 h-4 text-[#d97706] shrink-0" />
                 {t.upgrades}
               </span>
               <span className="font-mono-num text-xs flex items-center gap-2 whitespace-nowrap">
-                <span className="text-[#fde68a] font-bold">{gold.toLocaleString()}</span>
+                <span className="text-[#b45309] font-bold">{gold.toLocaleString()}</span>
                 {affordableUpgrades > 0 && (
-                  <span className="text-[#6ee7b7] font-bold">
-                    +{affordableUpgrades}
-                  </span>
+                  <span className="text-[#047857] font-bold">+{affordableUpgrades}</span>
                 )}
               </span>
             </button>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={onOpenSkirmish}
-                className="surface-hud min-h-[46px] px-4 rounded-xl hover:border-[#60a5fa]/60 hover:-translate-y-0.5 active:translate-y-0 text-[#ebf3fb] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
+                className="btn-ink-paper min-h-[46px] px-3.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
               >
-                <Swords className="w-4 h-4 text-[#60a5fa] shrink-0" />
+                <Swords className="w-4 h-4 text-[#2563eb] shrink-0" />
                 {t.quickSkirmish}
               </button>
 
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="surface-hud min-h-[46px] px-4 rounded-xl hover:border-[#fbbf24]/60 hover:-translate-y-0.5 active:translate-y-0 text-[#ebf3fb] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
+                className="btn-ink-paper min-h-[46px] px-3.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer"
               >
-                <Trophy className="w-4 h-4 text-[#fbbf24] shrink-0" />
+                <Trophy className="w-4 h-4 text-[#d97706] shrink-0" />
                 {t.leaderboards}
               </button>
             </div>
           </div>
 
-          {/* Compact House Legend */}
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 max-w-lg text-xs text-[#9eb4ca]">
+          {/* Compact Architectural Legend (5 base types) */}
+          <div className="mt-5 pt-4 border-t border-[#1f2429]/15 grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
             {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
               <div key={kind} className="flex items-start gap-2">
-                <div className="mt-0.5 w-7 h-7 rounded-lg bg-[#162436] border border-[#2a3f59] flex items-center justify-center shrink-0">
+                <div className="mt-0.5 w-7 h-7 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
                   <NodeKindIcon kind={kind} size={17} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[#edf4fb] font-semibold leading-tight">
+                  <div className="text-[#1f2429] font-bold leading-tight">
                     {t.nodeNames[kind]}
                   </div>
-                  <div className="text-[11px] text-[#8ba2b9] leading-snug mt-0.5">
+                  <div className="text-[11px] text-[#525c66] leading-snug mt-0.5">
                     {t.nodeDescs[kind]}
                   </div>
                 </div>
@@ -265,12 +311,12 @@ export function TitleOverlay({
         </div>
       </div>
 
-      {/* Flat Control Hint Footer */}
-      <div className="relative z-10 px-5 sm:px-12 lg:px-16 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
-        <p className="text-xs text-[#8ea4bc] font-medium tracking-wide">
+      {/* Quiet Ink Footer Hint */}
+      <footer className="relative z-10 flex-none px-4 sm:px-10 lg:px-14 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-1 pointer-events-none">
+        <p className="inline-block bg-[#f4f3ed]/90 border border-[#1f2429]/25 rounded-md px-3 py-1 text-xs text-[#3b444d] font-medium">
           {t.controlsHint}
         </p>
-      </div>
+      </footer>
     </div>
   );
 }

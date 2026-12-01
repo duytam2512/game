@@ -47,42 +47,44 @@ export function UpgradesModal({
   const maxTotalLevels = UPGRADE_DEFS.reduce((a, d) => a + d.maxLevel, 0);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060b12]/80 p-3 sm:p-6">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1f2429]/55 p-3 sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.upgradesTitle}
-        className="surface-panel w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
+        className="surface-panel w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#25384f]">
+        <div className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1f2429] tracking-tight">
               {t.upgradesTitle}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#9ab0c7]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#4f5963]">
               <span>{t.upgradesSubtitle}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num text-[#e6f0fa]">
+              <span className="font-mono-num font-bold text-[#1f2429]">
                 {totalLevels}/{maxTotalLevels} {t.levelLabel}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="bg-[#1b2738] border border-[#f59e0b]/45 rounded-xl px-3.5 h-11 flex items-center gap-2">
-              <Coins className="w-4 h-4 text-[#fbbf24] shrink-0" />
-              <span className="font-mono-num text-base font-bold text-[#fde68a]">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="bg-[#f8f7f2] border-[1.5px] border-[#1f2429] rounded-lg px-3.5 h-11 flex items-center gap-2 shadow-[2px_2px_0_rgba(31,36,41,0.75)]">
+              <Coins className="w-4 h-4 text-[#d97706] shrink-0" />
+              <span className="font-mono-num text-base font-bold text-[#b45309]">
                 {gold.toLocaleString()}
               </span>
-              <span className="text-xs text-[#d6b66f] hidden sm:inline">{t.goldLabel}</span>
+              <span className="text-xs font-semibold text-[#525c66] hidden sm:inline">
+                {t.goldLabel}
+              </span>
             </div>
 
             <button
               type="button"
               onClick={onClose}
               aria-label={t.close}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#19283b] hover:bg-[#233750] border border-[#2e445f] text-[#b4c8dc] hover:text-white transition-colors shrink-0 cursor-pointer"
+              className="btn-ink-paper min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#1f2429] transition-all shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -107,28 +109,28 @@ export function UpgradesModal({
               return (
                 <div
                   key={def.key}
-                  className="bg-[#162334] border border-[#273c55] rounded-xl p-4 flex flex-col justify-between gap-4"
+                  className="bg-[#f7f6f0] border-[1.5px] border-[#1f2429] shadow-[3px_3px_0_rgba(31,36,41,0.78)] rounded-lg p-4 flex flex-col justify-between gap-4"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-[#1d3149] border border-[#325175] flex items-center justify-center shrink-0">
-                          <Icon className="w-5 h-5 text-[#60a5fa]" />
+                        <div className="w-10 h-10 rounded-lg bg-[#ecebe3] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0">
+                          <Icon className="w-5 h-5 text-[#2563eb]" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-white leading-tight truncate">
+                          <h3 className="text-sm font-bold text-[#1f2429] leading-tight truncate">
                             {name}
                           </h3>
-                          <div className="mt-0.5 text-xs font-mono-num text-[#93c5fd]">
-                            {t.levelLabel} {level}/{def.maxLevel}
-                            <span className="text-[#56708c] mx-1.5">·</span>
-                            <span className="text-[#6ee7b7]">
+                          <div className="mt-0.5 text-xs font-mono-num text-[#4f5963]">
+                            {t.levelLabel} <strong className="text-[#1f2429]">{level}/{def.maxLevel}</strong>
+                            <span className="text-[#8a939c] mx-1.5">·</span>
+                            <span className="text-[#047857] font-bold">
                               {prefix}
                               {currentBonus}
                               {def.unitSuffix}
                             </span>
                             {!isMax && (
-                              <span className="text-[#9bb0c7]">
+                              <span className="text-[#525c66]">
                                 {' '}
                                 → {prefix}
                                 {nextBonus}
@@ -140,24 +142,24 @@ export function UpgradesModal({
                       </div>
                     </div>
 
-                    <p className="mt-2.5 text-xs text-[#9cb2c8] leading-relaxed">{desc}</p>
+                    <p className="mt-2.5 text-xs text-[#4f5963] leading-relaxed">{desc}</p>
 
-                    {/* 5-segment progress bar */}
+                    {/* 5-segment architectural progress bar */}
                     <div className="mt-3 grid grid-cols-5 gap-1.5">
                       {Array.from({ length: def.maxLevel }).map((_, idx) => (
                         <div
                           key={idx}
-                          className={`h-2 rounded-full transition-colors ${
-                            idx < level ? 'bg-[#3b82f6]' : 'bg-[#0e1724] border border-[#24374f]'
+                          className={`h-2 rounded-sm border border-[#1f2429]/50 transition-colors ${
+                            idx < level ? 'bg-[#2563eb]' : 'bg-[#e0e1d8]'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[#22354c] flex items-center justify-between gap-3">
+                  <div className="pt-2.5 border-t border-[#1f2429]/15 flex items-center justify-between gap-3">
                     {isMax ? (
-                      <div className="w-full min-h-[44px] rounded-xl bg-[#132924] border border-[#10b981]/40 text-[#6ee7b7] text-xs font-semibold flex items-center justify-center gap-1.5">
+                      <div className="w-full min-h-[44px] rounded-lg bg-[#e6f4ee] border-[1.5px] border-[#059669] text-[#047857] text-xs font-bold flex items-center justify-center gap-1.5">
                         <Check className="w-4 h-4" />
                         {t.maxLevel}
                       </div>
@@ -166,17 +168,17 @@ export function UpgradesModal({
                         type="button"
                         disabled={!canAfford}
                         onClick={() => onPurchaseUpgrade(def.key)}
-                        className={`w-full min-h-[44px] px-4 rounded-xl text-sm font-semibold flex items-center justify-between transition-all ${
+                        className={`w-full min-h-[44px] px-4 rounded-lg text-sm font-bold flex items-center justify-between transition-all ${
                           canAfford
-                            ? 'bg-gradient-to-b from-[#3b82f6] to-[#2563eb] hover:from-[#4f91ff] hover:to-[#2b6df0] border border-[#93c5fd]/30 text-white shadow-[0_6px_16px_rgba(37,99,235,0.3)] cursor-pointer'
-                            : 'bg-[#121d2b] border border-[#22354c] text-[#60768d] cursor-not-allowed'
+                            ? 'btn-ink-primary cursor-pointer'
+                            : 'bg-[#e6e7df] border-[1.5px] border-[#1f2429]/30 text-[#808a94] cursor-not-allowed'
                         }`}
                       >
                         <span>{t.upgradeBtn}</span>
                         <span className="font-mono-num flex items-center gap-1.5">
                           <Coins
                             className={`w-3.5 h-3.5 ${
-                              canAfford ? 'text-[#fde047]' : 'text-[#5b6f84]'
+                              canAfford ? 'text-[#fde047]' : 'text-[#8c959e]'
                             }`}
                           />
                           {nextCost}

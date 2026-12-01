@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { CampaignModal } from './components/CampaignModal';
 import { GameHud } from './components/GameHud';
 import { LeaderboardModal } from './components/LeaderboardModal';
@@ -9,6 +10,8 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { UpgradesModal } from './components/UpgradesModal';
 import { audio } from './game/audio';
 import { PointWarEngine } from './game/engine';
+import { I18N } from './game/i18n';
+import { useAppUpdateSync } from './hooks/useAppUpdateSync';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
 import {
   createDefaultSave,
@@ -74,6 +77,14 @@ export default function App() {
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
+  const t = I18N[language];
+
+  const {
+    updateAvailable,
+    syncState,
+    syncNow,
+    applyPendingUpdate,
+  } = useAppUpdateSync(screen === 'TITLE_MENU' && overlay === 'none');
 
   // Keep refs for engine callbacks so engine never remounts on React renders
   const saveRef = useRef(save);
@@ -343,7 +354,7 @@ export default function App() {
   ]);
 
   return (
-    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b1118]">
+    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#e5e6df]">
       {/* Isolated Full-Viewport 60fps Canvas Container */}
       <div className="fixed inset-0 z-0">
         <canvas
@@ -358,6 +369,10 @@ export default function App() {
           save={save}
           language={language}
           muted={muted}
+          syncState={syncState}
+          updateAvailable={updateAvailable}
+          onSyncNow={syncNow}
+          onApplyUpdate={applyPendingUpdate}
           onChangeLanguage={handleChangeLanguage}
           onToggleMute={handleToggleMute}
           onOpenCampaign={() => {
@@ -471,6 +486,20 @@ export default function App() {
             setOverlay('none');
           }}
         />
+      )}
+
+      {/* Update Ready Banner when an update is detected mid-match or inside modal */}
+      {updateAvailable && (screen !== 'TITLE_MENU' || overlay !== 'none') && (
+        <div className="fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] right-4 z-50">
+          <button
+            type="button"
+            onClick={applyPendingUpdate}
+            className="btn-ink-primary min-h-[42px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-lg"
+          >
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.syncNewAvailable} · {t.syncApplyNow}</span>
+          </button>
+        </div>
       )}
 
       {/* Offline Mode Indicator when device is disconnected */}

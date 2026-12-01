@@ -51,19 +51,19 @@ export function GameHud({
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      {/* Top Perimeter Bar (Solid luminous HUD surfaces, zero backdrop-filter) */}
+      {/* Top Perimeter Bar (Crisp architectural paper HUD surfaces) */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Sector & Force Ratio */}
-        <div className="surface-hud rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 pointer-events-auto min-w-[168px] sm:min-w-[244px] max-w-[52vw] sm:max-w-[360px]">
+        <div className="surface-hud rounded-lg px-3 sm:px-3.5 py-2 pointer-events-auto min-w-[168px] sm:min-w-[244px] max-w-[52vw] sm:max-w-[360px]">
           <div className="flex items-center justify-between gap-2 sm:gap-3 text-xs">
-            <span className="font-semibold text-[#f1f6fc] truncate">{title}</span>
-            <span className="font-mono-num font-bold text-[#93c5fd] shrink-0">
+            <span className="font-bold text-[#1f2429] truncate">{title}</span>
+            <span className="font-mono-num font-bold text-[#1d4ed8] shrink-0">
               {formatTime(hud.elapsedSec)}
             </span>
           </div>
 
           {/* Segmented Force Tug-of-War Bar */}
-          <div className="mt-1.5 sm:mt-2 h-2 w-full bg-[#0e1724] rounded-full overflow-hidden flex border border-[#24374f]">
+          <div className="mt-1.5 h-2 w-full bg-[#dcdcd2] rounded-sm overflow-hidden flex border border-[#1f2429]/60">
             {hud.activeFactions.map((f) => {
               const count = hud.factionUnits[f] ?? 0;
               const pct = totalForce > 0 ? (count / totalForce) * 100 : 0;
@@ -82,7 +82,7 @@ export function GameHud({
           </div>
 
           {/* Compact Tabular Faction Counts */}
-          <div className="mt-1.5 sm:mt-2 flex items-center flex-wrap gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[11px] font-mono-num text-[#a4b8cd]">
+          <div className="mt-1.5 flex items-center flex-wrap gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[11px] font-mono-num text-[#4f5963]">
             {hud.activeFactions.map((f) => {
               const vis = FACTION_VISUALS[f];
               const count = hud.factionUnits[f] ?? 0;
@@ -90,13 +90,13 @@ export function GameHud({
               return (
                 <span key={f} className="flex items-center gap-1 whitespace-nowrap">
                   <span
-                    className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-[#0b111a]"
+                    className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-[#1f2429]"
                     style={{ backgroundColor: vis.color }}
                   />
-                  <span className={count === 0 ? 'opacity-40' : 'text-white font-semibold'}>
+                  <span className={count === 0 ? 'opacity-40' : 'text-[#1f2429] font-bold'}>
                     {count}
                   </span>
-                  <span className="text-[#778ea6] hidden sm:inline">({nodes})</span>
+                  <span className="text-[#697480] hidden sm:inline">({nodes})</span>
                 </span>
               );
             })}
@@ -107,7 +107,7 @@ export function GameHud({
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           {/* Send Ratio Segmented Control */}
           <div
-            className="surface-hud flex items-center rounded-xl p-1"
+            className="surface-hud flex items-center rounded-lg p-1"
             aria-label={t.sendRatio}
           >
             {([0.5, 0.75, 1] as DispatchRatio[]).map((r) => (
@@ -115,10 +115,10 @@ export function GameHud({
                 key={r}
                 type="button"
                 onClick={() => onChangeRatio(r)}
-                className={`px-2 sm:px-2.5 min-h-[36px] text-xs font-mono-num font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2 sm:px-2.5 min-h-[36px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   ratio === r
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'text-[#9ab0c6] hover:text-white'
+                    ? 'bg-[#2563eb] text-white'
+                    : 'text-[#4f5963] hover:text-[#1f2429]'
                 }`}
               >
                 {Math.round(r * 100)}%
@@ -131,7 +131,7 @@ export function GameHud({
             type="button"
             onClick={onToggleSpeed}
             title={t.speed}
-            className="surface-hud min-h-[44px] px-2.5 sm:px-3.5 rounded-xl hover:border-[#60a5fa]/60 text-xs font-mono-num font-bold text-[#e6f0fa] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] px-2.5 sm:px-3.5 rounded-lg text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             {speed}x
           </button>
@@ -141,7 +141,7 @@ export function GameHud({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? t.soundOff : t.soundOn}
-            className="surface-hud min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center rounded-xl hover:border-[#60a5fa]/60 text-[#b4c8dc] hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center rounded-lg transition-all shrink-0 cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -151,7 +151,7 @@ export function GameHud({
             type="button"
             onClick={onPause}
             aria-label={t.pause}
-            className="surface-hud min-h-[44px] min-w-[44px] px-3 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl hover:border-[#60a5fa]/60 text-xs font-semibold text-[#eef5fc] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] min-w-[44px] px-3 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Pause className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">{t.pause}</span>
@@ -165,9 +165,9 @@ export function GameHud({
           <button
             type="button"
             onClick={onSelectAll}
-            className="surface-hud min-h-[44px] px-3.5 rounded-xl hover:border-[#60a5fa]/70 text-xs font-semibold text-[#e5eff9] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[44px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Layers className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#60a5fa]" />
+            <Layers className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#2563eb]" />
             {t.selectAll}
           </button>
 
@@ -175,16 +175,16 @@ export function GameHud({
             <button
               type="button"
               onClick={onUpgradeSelected}
-              className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-b from-[#423210] to-[#2e220a] border border-[#fbbf24]/60 hover:border-[#fde047] text-xs font-semibold text-[#fef08a] flex items-center gap-2 shadow-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-lg bg-[#f59e0b] hover:bg-[#d97706] border-[1.5px] border-[#1f2429] shadow-[3px_3px_0_#1f2429] text-xs font-bold text-[#1f2429] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowUpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#fde047]" />
+              <ArrowUpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               {language === 'vi' ? 'Nâng cấp nhà (U)' : 'Upgrade House (U)'}
             </button>
           )}
         </div>
 
         {/* Quiet Context Tip */}
-        <div className="hidden md:block surface-hud text-xs text-[#a3b8ce] rounded-lg px-3.5 py-2">
+        <div className="hidden md:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2">
           {!hud.firstMoveMade
             ? hasWaterTerrain
               ? t.riverHint
