@@ -653,38 +653,38 @@ export const RIVER_SECTORS: CampaignSector[] = [
         {
           width: 58,
           points: [
-            { x: 600, y: 165 },
-            { x: 745, y: 195 },
-            { x: 815, y: 340 },
-            { x: 745, y: 485 },
-            { x: 600, y: 515 },
-            { x: 455, y: 485 },
-            { x: 385, y: 340 },
-            { x: 455, y: 195 },
-            { x: 600, y: 165 },
+            { x: 600, y: 138 },
+            { x: 755, y: 175 },
+            { x: 830, y: 340 },
+            { x: 755, y: 505 },
+            { x: 600, y: 542 },
+            { x: 445, y: 505 },
+            { x: 370, y: 340 },
+            { x: 445, y: 175 },
+            { x: 600, y: 138 },
           ],
         },
       ],
       bridges: [
-        { x1: 600, y1: 125, x2: 600, y2: 208, width: 34 },
-        { x1: 600, y1: 472, x2: 600, y2: 555, width: 34 },
-        { x1: 340, y1: 340, x2: 430, y2: 340, width: 34 },
-        { x1: 770, y1: 340, x2: 860, y2: 340, width: 34 },
+        { x1: 600, y1: 100, x2: 600, y2: 185, width: 34 },
+        { x1: 600, y1: 495, x2: 600, y2: 580, width: 34 },
+        { x1: 325, y1: 340, x2: 418, y2: 340, width: 34 },
+        { x1: 782, y1: 340, x2: 875, y2: 340, width: 34 },
       ],
     },
     nodes: [
-      { x: 165, y: 150, owner: 'player', units: 32, kind: 'outpost' },
-      { x: 1035, y: 150, owner: 'crimson', units: 32, kind: 'outpost' },
-      { x: 165, y: 530, owner: 'amber', units: 32, kind: 'outpost' },
-      { x: 1035, y: 530, owner: 'emerald', units: 32, kind: 'outpost' },
-      { x: 295, y: 340, owner: 'neutral', units: 12, kind: 'spire' },
-      { x: 905, y: 340, owner: 'neutral', units: 12, kind: 'spire' },
-      { x: 600, y: 95, owner: 'neutral', units: 14, kind: 'forge' },
-      { x: 600, y: 585, owner: 'neutral', units: 14, kind: 'forge' },
-      { x: 505, y: 340, owner: 'neutral', units: 18, kind: 'forge' },
-      { x: 695, y: 340, owner: 'neutral', units: 18, kind: 'forge' },
-      { x: 600, y: 265, owner: 'neutral', units: 15, kind: 'artillery' },
-      { x: 600, y: 415, owner: 'neutral', units: 15, kind: 'artillery' },
+      { x: 160, y: 140, owner: 'player', units: 32, kind: 'outpost' },
+      { x: 1040, y: 140, owner: 'crimson', units: 32, kind: 'outpost' },
+      { x: 160, y: 540, owner: 'amber', units: 32, kind: 'outpost' },
+      { x: 1040, y: 540, owner: 'emerald', units: 32, kind: 'outpost' },
+      { x: 275, y: 340, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 925, y: 340, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 600, y: 66, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 600, y: 614, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 482, y: 340, owner: 'neutral', units: 18, kind: 'forge' },
+      { x: 718, y: 340, owner: 'neutral', units: 18, kind: 'forge' },
+      { x: 600, y: 235, owner: 'neutral', units: 15, kind: 'artillery' },
+      { x: 600, y: 445, owner: 'neutral', units: 15, kind: 'artillery' },
       { x: 600, y: 340, owner: 'neutral', units: 36, kind: 'citadel', level: 2 },
     ],
   },
@@ -795,10 +795,10 @@ export const RIVER_SECTORS: CampaignSector[] = [
       { x: 770, y: 585, owner: 'crimson', units: 14, kind: 'outpost' },
       { x: 230, y: 545, owner: 'neutral', units: 13, kind: 'forge' },
       { x: 970, y: 135, owner: 'neutral', units: 13, kind: 'forge' },
-      { x: 455, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
-      { x: 600, y: 270, owner: 'neutral', units: 16, kind: 'forge' },
-      { x: 600, y: 410, owner: 'neutral', units: 16, kind: 'forge' },
-      { x: 745, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 445, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 600, y: 238, owner: 'neutral', units: 16, kind: 'forge' },
+      { x: 600, y: 442, owner: 'neutral', units: 16, kind: 'forge' },
+      { x: 755, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
       { x: 600, y: 340, owner: 'neutral', units: 28, kind: 'citadel' },
     ],
   },
@@ -1009,15 +1009,15 @@ export const WORLD_SECTORS: CampaignSector[] = [
       ],
     },
     nodes: [
-      { x: 525, y: 118, owner: 'player', units: 32, kind: 'citadel' }, // Ha Noi
-      { x: 445, y: 102, owner: 'neutral', units: 10, kind: 'outpost' }, // Tay Bac
-      { x: 585, y: 142, owner: 'neutral', units: 12, kind: 'spire' }, // Hai Phong
-      { x: 512, y: 215, owner: 'neutral', units: 12, kind: 'outpost' }, // Vinh
-      { x: 575, y: 295, owner: 'neutral', units: 16, kind: 'artillery' }, // Hue / Da Nang
-      { x: 665, y: 365, owner: 'amber', units: 28, kind: 'citadel' }, // Tay Nguyen
-      { x: 702, y: 448, owner: 'neutral', units: 15, kind: 'spire' }, // Nha Trang
-      { x: 618, y: 512, owner: 'crimson', units: 32, kind: 'citadel' }, // TP.HCM
-      { x: 532, y: 578, owner: 'neutral', units: 14, kind: 'forge' }, // Can Tho
+      { x: 522, y: 112, owner: 'player', units: 32, kind: 'citadel' }, // Ha Noi
+      { x: 425, y: 98, owner: 'neutral', units: 10, kind: 'outpost' }, // Tay Bac
+      { x: 606, y: 146, owner: 'neutral', units: 12, kind: 'spire' }, // Hai Phong
+      { x: 508, y: 218, owner: 'neutral', units: 12, kind: 'outpost' }, // Vinh
+      { x: 575, y: 300, owner: 'neutral', units: 16, kind: 'artillery' }, // Hue / Da Nang
+      { x: 672, y: 368, owner: 'amber', units: 28, kind: 'citadel' }, // Tay Nguyen
+      { x: 706, y: 452, owner: 'neutral', units: 15, kind: 'spire' }, // Nha Trang
+      { x: 618, y: 515, owner: 'crimson', units: 32, kind: 'citadel' }, // TP.HCM
+      { x: 528, y: 584, owner: 'neutral', units: 14, kind: 'forge' }, // Can Tho
       { x: 376, y: 536, owner: 'neutral', units: 12, kind: 'spire' }, // Phu Quoc
       { x: 856, y: 272, owner: 'neutral', units: 15, kind: 'artillery' }, // Hoang Sa
       { x: 908, y: 488, owner: 'neutral', units: 15, kind: 'forge' }, // Truong Sa
@@ -1097,16 +1097,16 @@ export const WORLD_SECTORS: CampaignSector[] = [
       ],
     },
     nodes: [
-      { x: 290, y: 535, owner: 'player', units: 32, kind: 'citadel' }, // Kyushu
-      { x: 495, y: 540, owner: 'neutral', units: 12, kind: 'forge' }, // Shikoku
-      { x: 465, y: 445, owner: 'neutral', units: 14, kind: 'artillery' }, // Hiroshima
-      { x: 585, y: 445, owner: 'neutral', units: 18, kind: 'forge' }, // Osaka / Kyoto
-      { x: 715, y: 425, owner: 'amber', units: 30, kind: 'citadel' }, // Tokyo
-      { x: 790, y: 315, owner: 'neutral', units: 15, kind: 'artillery' }, // Sendai
-      { x: 810, y: 242, owner: 'neutral', units: 12, kind: 'outpost' }, // Aomori
-      { x: 915, y: 148, owner: 'crimson', units: 32, kind: 'citadel' }, // Sapporo
-      { x: 985, y: 145, owner: 'neutral', units: 14, kind: 'forge' }, // East Hokkaido
-      { x: 270, y: 478, owner: 'neutral', units: 10, kind: 'spire' }, // Fukuoka
+      { x: 295, y: 562, owner: 'player', units: 32, kind: 'citadel' }, // Kyushu
+      { x: 495, y: 544, owner: 'neutral', units: 12, kind: 'forge' }, // Shikoku
+      { x: 465, y: 442, owner: 'neutral', units: 14, kind: 'artillery' }, // Hiroshima
+      { x: 590, y: 445, owner: 'neutral', units: 18, kind: 'forge' }, // Osaka / Kyoto
+      { x: 722, y: 425, owner: 'amber', units: 30, kind: 'citadel' }, // Tokyo
+      { x: 785, y: 332, owner: 'neutral', units: 15, kind: 'artillery' }, // Sendai
+      { x: 814, y: 238, owner: 'neutral', units: 12, kind: 'outpost' }, // Aomori
+      { x: 882, y: 152, owner: 'crimson', units: 32, kind: 'citadel' }, // Sapporo
+      { x: 988, y: 138, owner: 'neutral', units: 14, kind: 'forge' }, // East Hokkaido
+      { x: 272, y: 470, owner: 'neutral', units: 10, kind: 'spire' }, // Fukuoka
     ],
   },
   {
@@ -1680,16 +1680,16 @@ export const WORLD_SECTORS: CampaignSector[] = [
       ],
     },
     nodes: [
-      { x: 545, y: 165, owner: 'player', units: 34, kind: 'citadel' }, // Delhi
-      { x: 405, y: 255, owner: 'neutral', units: 13, kind: 'spire' }, // Gujarat
-      { x: 485, y: 355, owner: 'neutral', units: 17, kind: 'forge' }, // Mumbai
+      { x: 528, y: 182, owner: 'player', units: 34, kind: 'citadel' }, // Delhi
+      { x: 400, y: 258, owner: 'neutral', units: 13, kind: 'spire' }, // Gujarat
+      { x: 485, y: 360, owner: 'neutral', units: 17, kind: 'forge' }, // Mumbai
       { x: 815, y: 245, owner: 'crimson', units: 34, kind: 'citadel' }, // Kolkata
-      { x: 905, y: 205, owner: 'neutral', units: 12, kind: 'outpost' }, // Assam
-      { x: 605, y: 325, owner: 'neutral', units: 20, kind: 'artillery' }, // Central Deccan
-      { x: 665, y: 395, owner: 'neutral', units: 16, kind: 'forge' }, // Hyderabad
-      { x: 585, y: 495, owner: 'amber', units: 34, kind: 'citadel' }, // Bengaluru / Chennai
+      { x: 912, y: 202, owner: 'neutral', units: 12, kind: 'outpost' }, // Assam
+      { x: 605, y: 320, owner: 'neutral', units: 20, kind: 'artillery' }, // Central Deccan
+      { x: 668, y: 398, owner: 'neutral', units: 16, kind: 'forge' }, // Hyderabad
+      { x: 585, y: 500, owner: 'amber', units: 34, kind: 'citadel' }, // Bengaluru / Chennai
       { x: 678, y: 608, owner: 'neutral', units: 16, kind: 'artillery' }, // Sri Lanka
-      { x: 545, y: 95, owner: 'neutral', units: 12, kind: 'outpost' }, // Kashmir
+      { x: 545, y: 86, owner: 'neutral', units: 12, kind: 'outpost' }, // Kashmir
     ],
   },
   {
@@ -1996,7 +1996,7 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     return 'citadel';
   };
 
-  const minSpacing = config.mapSize === 'large' ? 128 : 146;
+  const minSpacing = config.mapSize === 'large' ? 136 : 156;
   let attempts = 0;
 
   while (nodes.length < totalNodes && attempts < 1800) {

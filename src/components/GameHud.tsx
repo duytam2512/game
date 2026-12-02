@@ -1,4 +1,4 @@
-import { Pause, Volume2, VolumeX, ArrowUpCircle, Layers } from 'lucide-react';
+import { Pause, Volume2, VolumeX, ArrowUpCircle, Layers, RotateCcw } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import {
   ActiveMatchMeta,
@@ -22,6 +22,7 @@ interface GameHudProps {
   onPause: () => void;
   onSelectAll: () => void;
   onUpgradeSelected: () => void;
+  onResetZoom: () => void;
 }
 
 export function GameHud({
@@ -37,6 +38,7 @@ export function GameHud({
   onPause,
   onSelectAll,
   onUpgradeSelected,
+  onResetZoom,
 }: GameHudProps) {
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
@@ -125,6 +127,19 @@ export function GameHud({
               </button>
             ))}
           </div>
+
+          {/* Zoom Reset (visible when pinched/zoomed in) */}
+          {hud.zoom > 1.05 && (
+            <button
+              type="button"
+              onClick={onResetZoom}
+              title={language === 'vi' ? 'Đặt lại thu phóng (1x)' : 'Reset zoom (1x)'}
+              className="btn-ink-paper min-h-[40px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl sm:rounded-lg text-xs font-mono-num font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#2563eb]" />
+              <span>{hud.zoom.toFixed(1)}x</span>
+            </button>
+          )}
 
           {/* Speed Toggle */}
           <button

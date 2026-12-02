@@ -49,6 +49,7 @@ const DEFAULT_HUD: HudSnapshot = {
   playerUnitsSent: 0,
   playerNodesCaptured: 0,
   firstMoveMade: false,
+  zoom: 1,
 };
 
 const DEFAULT_SKIRMISH: SkirmishConfig = {
@@ -469,6 +470,7 @@ export default function App() {
           onPause={handleTogglePause}
           onSelectAll={() => engineRef.current?.selectAllPlayerNodes()}
           onUpgradeSelected={() => engineRef.current?.upgradeSelectedNodes()}
+          onResetZoom={() => engineRef.current?.resetViewZoom()}
         />
       )}
 

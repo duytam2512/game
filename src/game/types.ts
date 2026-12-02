@@ -407,6 +407,7 @@ export interface HudSnapshot {
   playerUnitsSent: number;
   playerNodesCaptured: number;
   firstMoveMade: boolean;
+  zoom: number;
 }
 
 export interface MatchOutcome {
