@@ -247,6 +247,14 @@ export default function App() {
     }
   }, [screen]);
 
+  useEffect(() => {
+    engineRef.current?.setDispatchRatio(ratio);
+  }, [ratio]);
+
+  useEffect(() => {
+    engineRef.current?.setSpeed(speed);
+  }, [speed]);
+
   const handleChangeRatio = useCallback((next: DispatchRatio) => {
     audio.playClick();
     setRatio(next);
@@ -257,7 +265,6 @@ export default function App() {
     audio.playClick();
     setSpeed((prev) => {
       const next: GameSpeed = prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1;
-      engineRef.current?.setSpeed(next);
       return next;
     });
   }, []);
@@ -470,6 +477,8 @@ export default function App() {
           onPause={handleTogglePause}
           onSelectAll={() => engineRef.current?.selectAllPlayerNodes()}
           onUpgradeSelected={() => engineRef.current?.upgradeSelectedNodes()}
+          onZoomIn={() => engineRef.current?.stepZoom(0.32)}
+          onZoomOut={() => engineRef.current?.stepZoom(-0.32)}
           onResetZoom={() => engineRef.current?.resetViewZoom()}
         />
       )}

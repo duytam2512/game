@@ -334,27 +334,27 @@ export function TitleOverlay({
             </div>
           </div>
 
-          {/* Mobile & Compact Landscape 5-Base Strip */}
-          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-5 gap-1.5 sm:hidden [@media(max-height:500px)]:hidden">
-            {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
+          {/* Mobile & Compact Landscape 8-Base Strip */}
+          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-4 gap-x-1.5 gap-y-2 sm:hidden [@media(max-height:500px)]:hidden">
+            {(['outpost', 'citadel', 'forge', 'spire', 'artillery', 'bastion', 'sanctuary', 'arsenal'] as const).map((kind) => (
               <div
                 key={kind}
-                className="flex flex-col items-center text-center gap-1"
+                className="flex flex-col items-center text-center gap-0.5"
                 title={t.nodeDescs[kind]}
               >
-                <div className="w-8 h-8 rounded-lg bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center">
-                  <NodeKindIcon kind={kind} size={17} />
+                <div className="w-7 h-7 rounded-lg bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center">
+                  <NodeKindIcon kind={kind} size={15} />
                 </div>
-                <span className="text-[10px] font-bold text-[#1f2429] leading-tight line-clamp-1">
-                  {t.nodeNames[kind]}
+                <span className="text-[9.5px] font-bold text-[#1f2429] leading-tight line-clamp-1">
+                  {t.nodeNames[kind].split(' (')[0]}
                 </span>
               </div>
             ))}
           </div>
 
           {/* Desktop/Tablet Full Architectural Legend */}
-          <div className="hidden sm:grid [@media(max-height:500px)]:hidden mt-5 pt-4 border-t border-[#1f2429]/15 sm:grid-cols-3 gap-x-3 gap-y-2.5 text-xs">
-            {(['outpost', 'citadel', 'forge', 'spire', 'artillery'] as const).map((kind) => (
+          <div className="hidden sm:grid [@media(max-height:500px)]:hidden mt-4 pt-3.5 border-t border-[#1f2429]/15 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-2 text-xs">
+            {(['outpost', 'citadel', 'forge', 'spire', 'artillery', 'bastion', 'sanctuary', 'arsenal'] as const).map((kind) => (
               <div key={kind} className="flex items-start gap-2">
                 <div className="mt-0.5 w-7 h-7 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
                   <NodeKindIcon kind={kind} size={17} />

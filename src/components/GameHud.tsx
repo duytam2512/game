@@ -1,4 +1,4 @@
-import { Pause, Volume2, VolumeX, ArrowUpCircle, Layers, RotateCcw } from 'lucide-react';
+import { Pause, Volume2, VolumeX, ArrowUpCircle, Layers, ZoomIn, ZoomOut } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import {
   ActiveMatchMeta,
@@ -22,6 +22,8 @@ interface GameHudProps {
   onPause: () => void;
   onSelectAll: () => void;
   onUpgradeSelected: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
   onResetZoom: () => void;
 }
 
@@ -38,6 +40,8 @@ export function GameHud({
   onPause,
   onSelectAll,
   onUpgradeSelected,
+  onZoomIn,
+  onZoomOut,
   onResetZoom,
 }: GameHudProps) {
   const t = I18N[language];
@@ -52,7 +56,7 @@ export function GameHud({
   );
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between hud-safe-inset">
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between hud-safe-inset">
       {/* Top Perimeter Bar (Non-overlapping on narrow phones) */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Sector & Force Ratio */}
@@ -117,9 +121,9 @@ export function GameHud({
                 key={r}
                 type="button"
                 onClick={() => onChangeRatio(r)}
-                className={`px-2.5 min-h-[36px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 min-h-[38px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                   ratio === r
-                    ? 'bg-[#2563eb] text-white'
+                    ? 'bg-[#2563eb] text-white shadow-xs'
                     : 'text-[#4f5963] hover:text-[#1f2429]'
                 }`}
               >
@@ -128,25 +132,50 @@ export function GameHud({
             ))}
           </div>
 
-          {/* Zoom Reset (visible when pinched/zoomed in) */}
-          {hud.zoom > 1.05 && (
+          {/* Zoom Controls (- / 1.4x / +) */}
+          <div className="surface-hud flex items-center rounded-xl sm:rounded-lg p-0.5 shrink-0">
             <button
               type="button"
-              onClick={onResetZoom}
-              title={language === 'vi' ? 'Đặt lại thu phóng (1x)' : 'Reset zoom (1x)'}
-              className="btn-ink-paper min-h-[40px] sm:min-h-[44px] px-2 sm:px-3 rounded-xl sm:rounded-lg text-xs font-mono-num font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onZoomOut}
+              disabled={hud.zoom <= 1.02}
+              aria-label={language === 'vi' ? 'Thu nhỏ bản đồ' : 'Zoom out'}
+              className="min-h-[38px] min-w-[34px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#2563eb]" />
-              <span>{hud.zoom.toFixed(1)}x</span>
+              <ZoomOut className="w-3.5 h-3.5" />
             </button>
-          )}
+            {hud.zoom > 1.05 && (
+              <button
+                type="button"
+                onClick={onResetZoom}
+                title={language === 'vi' ? 'Đặt lại thu phóng (1x)' : 'Reset zoom (1x)'}
+                className="min-h-[38px] sm:min-h-[40px] px-1.5 text-[11px] font-mono-num font-bold text-[#2563eb] cursor-pointer touch-manipulation"
+              >
+                {hud.zoom.toFixed(1)}x
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onZoomIn}
+              disabled={hud.zoom >= 2.38}
+              aria-label={language === 'vi' ? 'Phóng to bản đồ' : 'Zoom in'}
+              className="min-h-[38px] min-w-[34px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-          {/* Speed Toggle */}
+          {/* Speed Toggle (Visual highlight when 1.5x / 2x) */}
           <button
             type="button"
             onClick={onToggleSpeed}
             title={t.speed}
-            className="btn-ink-paper min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            className={`min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+              speed === 1
+                ? 'bg-[#f6f5ef] text-[#1f2429]'
+                : speed === 1.5
+                  ? 'bg-[#f59e0b] text-[#1f2429]'
+                  : 'bg-[#2563eb] text-white'
+            }`}
           >
             {speed}x
           </button>
@@ -156,7 +185,7 @@ export function GameHud({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? t.soundOff : t.soundOn}
-            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer touch-manipulation"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -166,7 +195,7 @@ export function GameHud({
             type="button"
             onClick={onPause}
             aria-label={t.pause}
-            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
           >
             <Pause className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">{t.pause}</span>
@@ -179,7 +208,7 @@ export function GameHud({
         <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-1.5 sm:gap-2 pointer-events-auto">
           {/* Mobile Thumb-First Send Ratio Control */}
           <div
-            className="surface-hud flex sm:hidden items-center rounded-xl p-0.5 shrink-0"
+            className="surface-hud flex sm:hidden items-center rounded-xl p-1 shrink-0"
             aria-label={t.sendRatio}
           >
             {([0.5, 0.75, 1] as DispatchRatio[]).map((r) => (
@@ -187,10 +216,10 @@ export function GameHud({
                 key={r}
                 type="button"
                 onClick={() => onChangeRatio(r)}
-                className={`px-2 min-h-[36px] text-[11px] font-mono-num font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 min-h-[38px] text-[11px] font-mono-num font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                   ratio === r
-                    ? 'bg-[#2563eb] text-white'
-                    : 'text-[#4f5963] hover:text-[#1f2429]'
+                    ? 'bg-[#2563eb] text-white shadow-xs'
+                    : 'text-[#4f5963] active:bg-[#e2e1d8]'
                 }`}
               >
                 {Math.round(r * 100)}%
@@ -202,7 +231,7 @@ export function GameHud({
             <button
               type="button"
               onClick={onSelectAll}
-              className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
             >
               <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2563eb] shrink-0" />
               <span className="min-[380px]:hidden">{language === 'vi' ? 'Tất cả' : 'All'}</span>
@@ -214,7 +243,7 @@ export function GameHud({
               <button
                 type="button"
                 onClick={onUpgradeSelected}
-                className="min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#f59e0b] hover:bg-[#d97706] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] sm:shadow-[3px_3px_0_#1f2429] text-[11px] sm:text-xs font-bold text-[#1f2429] flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#f59e0b] hover:bg-[#d97706] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] sm:shadow-[3px_3px_0_#1f2429] text-[11px] sm:text-xs font-bold text-[#1f2429] flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
               >
                 <ArrowUpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>{language === 'vi' ? 'Nâng cấp' : 'Upgrade'}</span>

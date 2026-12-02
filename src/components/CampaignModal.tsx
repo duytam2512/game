@@ -251,7 +251,7 @@ export function CampaignModal({
                         {/* Mini House & Artillery Nodes */}
                         {sector.nodes.map((node, idx) => {
                           const c = FACTION_VISUALS[node.owner].color;
-                          const s = node.kind === 'citadel' ? 34 : 28;
+                          const s = node.kind === 'citadel' || node.kind === 'bastion' ? 34 : 28;
                           return (
                             <g key={idx} transform={`translate(${node.x},${node.y})`}>
                               <rect
@@ -284,6 +284,22 @@ export function CampaignModal({
                                     strokeLinecap="round"
                                   />
                                 </>
+                              ) : node.kind === 'bastion' ? (
+                                <polygon
+                                  points={`0,${-s * 1.0} ${s * 0.85},${-s * 0.2} 0,${s * 0.35} ${-s * 0.85},${-s * 0.2}`}
+                                  fill={c}
+                                  stroke="#1f2429"
+                                  strokeWidth={6}
+                                  strokeLinejoin="round"
+                                />
+                              ) : node.kind === 'sanctuary' ? (
+                                <path
+                                  d={`M ${-s * 0.85},${-s * 0.1} Q 0,${-s * 1.2} ${s * 0.85},${-s * 0.1} Z`}
+                                  fill={c}
+                                  stroke="#1f2429"
+                                  strokeWidth={6}
+                                  strokeLinejoin="round"
+                                />
                               ) : (
                                 <polygon
                                   points={`0,${-s * 0.95} ${s * 0.8},${-s * 0.1} ${-s * 0.8},${-s * 0.1}`}

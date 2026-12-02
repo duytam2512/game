@@ -1,6 +1,16 @@
 export type FactionId = 'neutral' | 'player' | 'crimson' | 'amber' | 'emerald';
 
-export type NodeKind = 'outpost' | 'citadel' | 'forge' | 'spire' | 'artillery';
+export type NodeKind =
+  | 'outpost'
+  | 'citadel'
+  | 'forge'
+  | 'spire'
+  | 'artillery'
+  | 'bastion'
+  | 'sanctuary'
+  | 'arsenal';
+
+export type UnitShape = 'circle' | 'triangle' | 'diamond' | 'crescent';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'grandmaster';
 
@@ -348,7 +358,8 @@ export interface SquadUnit {
   alive: boolean;
   trailX: number;
   trailY: number;
-  power: number; // usually 1
+  power: number; // combat strength per unit (diamond/crescent > 1)
+  shape: UnitShape;
 }
 
 export interface PendingDispatch {
@@ -357,6 +368,8 @@ export interface PendingDispatch {
   targetId: number;
   remainingUnits: number;
   speed: number;
+  power: number;
+  shape: UnitShape;
   interval: number;
   timer: number;
   laneOffset: number;
@@ -523,6 +536,8 @@ export const NODE_STATS: Record<
     baseRate: number; // units per second
     defenseMult: number; // >1 means harder to capture
     speedMult: number; // flight speed multiplier
+    powerMult: number; // combat/capture power per unit
+    unitShape: UnitShape;
   }
 > = {
   outpost: {
@@ -531,6 +546,8 @@ export const NODE_STATS: Record<
     baseRate: 1.45,
     defenseMult: 1.0,
     speedMult: 1.0,
+    powerMult: 1.0,
+    unitShape: 'circle',
   },
   citadel: {
     baseRadius: 36,
@@ -538,6 +555,8 @@ export const NODE_STATS: Record<
     baseRate: 1.35,
     defenseMult: 1.38,
     speedMult: 0.92,
+    powerMult: 1.15,
+    unitShape: 'diamond',
   },
   forge: {
     baseRadius: 32,
@@ -545,6 +564,8 @@ export const NODE_STATS: Record<
     baseRate: 2.35,
     defenseMult: 0.92,
     speedMult: 1.0,
+    powerMult: 1.0,
+    unitShape: 'circle',
   },
   spire: {
     baseRadius: 30,
@@ -552,6 +573,8 @@ export const NODE_STATS: Record<
     baseRate: 1.4,
     defenseMult: 0.95,
     speedMult: 1.42,
+    powerMult: 0.96,
+    unitShape: 'triangle',
   },
   artillery: {
     baseRadius: 34,
@@ -559,6 +582,35 @@ export const NODE_STATS: Record<
     baseRate: 1.15,
     defenseMult: 1.18,
     speedMult: 0.95,
+    powerMult: 1.05,
+    unitShape: 'circle',
+  },
+  bastion: {
+    baseRadius: 34,
+    baseCap: 80,
+    baseRate: 1.3,
+    defenseMult: 1.28,
+    speedMult: 0.88,
+    powerMult: 1.32,
+    unitShape: 'diamond',
+  },
+  sanctuary: {
+    baseRadius: 32,
+    baseCap: 66,
+    baseRate: 1.65,
+    defenseMult: 1.08,
+    speedMult: 1.18,
+    powerMult: 1.18,
+    unitShape: 'crescent',
+  },
+  arsenal: {
+    baseRadius: 32,
+    baseCap: 64,
+    baseRate: 1.78,
+    defenseMult: 0.98,
+    speedMult: 1.32,
+    powerMult: 1.08,
+    unitShape: 'triangle',
   },
 };
 

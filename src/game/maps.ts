@@ -470,6 +470,114 @@ export const CAMPAIGN_SECTORS: CampaignSector[] = [
       { x: 600, y: 220, owner: 'neutral', units: 15, kind: 'spire' },
     ],
   },
+  {
+    id: 'sector-17',
+    index: 17,
+    category: 'campaign',
+    nameEn: 'Crescent Shrine',
+    nameVi: 'Nguyệt Các Tranh Hùng',
+    subtitleEn: 'Battle for Moon Sanctuaries (Crescent troops) and Shock Arsenals (Triangle raiders).',
+    subtitleVi: 'Tranh đoạt Nguyệt Các (quân Bán Nguyệt) và Trại Đột Kích (quân Tam Giác) ở hai cánh.',
+    difficulty: 'hard',
+    parTimeSec: 78,
+    factionsCount: 3,
+    nodes: [
+      { x: 165, y: 515, owner: 'player', units: 36, kind: 'sanctuary' },
+      { x: 1035, y: 515, owner: 'crimson', units: 36, kind: 'bastion' },
+      { x: 600, y: 120, owner: 'amber', units: 36, kind: 'arsenal' },
+      { x: 600, y: 345, owner: 'neutral', units: 28, kind: 'sanctuary', level: 2 },
+      { x: 375, y: 270, owner: 'neutral', units: 14, kind: 'arsenal' },
+      { x: 825, y: 270, owner: 'neutral', units: 14, kind: 'arsenal' },
+      { x: 380, y: 495, owner: 'neutral', units: 16, kind: 'bastion' },
+      { x: 820, y: 495, owner: 'neutral', units: 16, kind: 'bastion' },
+      { x: 600, y: 545, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 215, y: 210, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 985, y: 210, owner: 'neutral', units: 12, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'sector-18',
+    index: 18,
+    category: 'campaign',
+    nameEn: 'Diamond Bastion Line',
+    nameVi: 'Phòng Tuyến Lũy Thép',
+    subtitleEn: 'Heavy Diamond Bastions anchor a dual-wing siege supported by Artillery batteries.',
+    subtitleVi: 'Lũy Thép (quân Hình Thoi) án ngữ tuyến giữa cùng pháo đài và Trại Đột Kích.',
+    difficulty: 'hard',
+    parTimeSec: 84,
+    factionsCount: 3,
+    nodes: [
+      { x: 145, y: 340, owner: 'player', units: 38, kind: 'bastion' },
+      { x: 1055, y: 205, owner: 'crimson', units: 36, kind: 'bastion' },
+      { x: 1055, y: 475, owner: 'amber', units: 36, kind: 'arsenal' },
+      { x: 420, y: 165, owner: 'neutral', units: 16, kind: 'sanctuary' },
+      { x: 420, y: 515, owner: 'neutral', units: 16, kind: 'sanctuary' },
+      { x: 600, y: 340, owner: 'neutral', units: 30, kind: 'bastion', level: 2 },
+      { x: 600, y: 145, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 600, y: 535, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 805, y: 245, owner: 'neutral', units: 14, kind: 'arsenal' },
+      { x: 805, y: 435, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 295, y: 340, owner: 'neutral', units: 13, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'sector-19',
+    index: 19,
+    category: 'campaign',
+    nameEn: 'Fourfold Geometry',
+    nameVi: 'Tứ Trận Hình Học',
+    subtitleEn: 'Four commanders deploy Circle, Triangle, Diamond, and Crescent legions simultaneously.',
+    subtitleVi: 'Bốn thế lực xuất quân Tròn, Tam Giác, Hình Thoi và Bán Nguyệt giao tranh khốc liệt.',
+    difficulty: 'grandmaster',
+    parTimeSec: 94,
+    factionsCount: 4,
+    nodes: [
+      { x: 155, y: 145, owner: 'player', units: 38, kind: 'sanctuary' },
+      { x: 1045, y: 145, owner: 'crimson', units: 38, kind: 'bastion' },
+      { x: 155, y: 535, owner: 'amber', units: 38, kind: 'arsenal' },
+      { x: 1045, y: 535, owner: 'emerald', units: 38, kind: 'forge' },
+      { x: 400, y: 185, owner: 'neutral', units: 14, kind: 'arsenal' },
+      { x: 800, y: 185, owner: 'neutral', units: 14, kind: 'sanctuary' },
+      { x: 400, y: 495, owner: 'neutral', units: 14, kind: 'bastion' },
+      { x: 800, y: 495, owner: 'neutral', units: 14, kind: 'spire' },
+      { x: 600, y: 340, owner: 'neutral', units: 40, kind: 'citadel', level: 2 },
+      { x: 250, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 950, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 600, y: 125, owner: 'neutral', units: 16, kind: 'bastion' },
+      { x: 600, y: 555, owner: 'neutral', units: 16, kind: 'sanctuary' },
+    ],
+  },
+  {
+    id: 'sector-20',
+    index: 20,
+    category: 'campaign',
+    nameEn: 'Apex Sovereign',
+    nameVi: 'Đỉnh Cao Bá Chủ',
+    subtitleEn: 'The ultimate 18-node grand theater featuring every fortress class and elite unit shape.',
+    subtitleVi: 'Chiến trường tối thượng 18 cứ điểm hội tụ đủ mọi loại nhà và binh chủng hình học.',
+    difficulty: 'grandmaster',
+    parTimeSec: 110,
+    factionsCount: 4,
+    nodes: [
+      { x: 140, y: 140, owner: 'player', units: 44, kind: 'bastion', level: 2 },
+      { x: 285, y: 175, owner: 'player', units: 20, kind: 'sanctuary' },
+      { x: 1060, y: 140, owner: 'crimson', units: 44, kind: 'bastion', level: 2 },
+      { x: 915, y: 175, owner: 'crimson', units: 20, kind: 'arsenal' },
+      { x: 140, y: 540, owner: 'amber', units: 44, kind: 'sanctuary', level: 2 },
+      { x: 285, y: 505, owner: 'amber', units: 20, kind: 'arsenal' },
+      { x: 1060, y: 540, owner: 'emerald', units: 44, kind: 'citadel', level: 2 },
+      { x: 915, y: 505, owner: 'emerald', units: 20, kind: 'sanctuary' },
+      { x: 600, y: 340, owner: 'neutral', units: 54, kind: 'bastion', level: 3 },
+      { x: 435, y: 270, owner: 'neutral', units: 22, kind: 'artillery' },
+      { x: 765, y: 270, owner: 'neutral', units: 22, kind: 'artillery' },
+      { x: 435, y: 410, owner: 'neutral', units: 22, kind: 'artillery' },
+      { x: 765, y: 410, owner: 'neutral', units: 22, kind: 'artillery' },
+      { x: 600, y: 120, owner: 'neutral', units: 20, kind: 'arsenal' },
+      { x: 600, y: 560, owner: 'neutral', units: 20, kind: 'sanctuary' },
+      { x: 165, y: 340, owner: 'neutral', units: 16, kind: 'forge' },
+      { x: 1035, y: 340, owner: 'neutral', units: 16, kind: 'forge' },
+    ],
+  },
 ];
 
 // ==================== SPECIAL RIVER & BRIDGE MAPS ====================
@@ -901,6 +1009,204 @@ export const RIVER_SECTORS: CampaignSector[] = [
       { x: 465, y: 445, owner: 'neutral', units: 16, kind: 'artillery' },
       { x: 735, y: 445, owner: 'neutral', units: 16, kind: 'artillery' },
       { x: 600, y: 340, owner: 'neutral', units: 38, kind: 'citadel', level: 2 },
+    ],
+  },
+  {
+    id: 'river-09',
+    index: 9,
+    category: 'river',
+    nameEn: 'Crescent Estuary',
+    nameVi: 'Cửa Sông Bán Nguyệt',
+    subtitleEn: 'A sweeping estuary guards central Moon Sanctuaries behind three timber crossings.',
+    subtitleVi: 'Cửa sông uốn lượn bao bọc Nguyệt Các trung tâm qua 3 cây cầu chiến lược.',
+    difficulty: 'normal',
+    parTimeSec: 74,
+    factionsCount: 2,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 64,
+          points: [
+            { x: 495, y: -30 },
+            { x: 395, y: 185 },
+            { x: 445, y: 345 },
+            { x: 725, y: 445 },
+            { x: 785, y: 710 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 350, y1: 185, x2: 460, y2: 185, width: 34 },
+        { x1: 425, y1: 345, x2: 535, y2: 345, width: 34 },
+        { x1: 680, y1: 495, x2: 800, y2: 495, width: 34 },
+      ],
+    },
+    nodes: [
+      { x: 165, y: 185, owner: 'player', units: 32, kind: 'sanctuary' },
+      { x: 205, y: 495, owner: 'player', units: 20, kind: 'arsenal' },
+      { x: 1020, y: 185, owner: 'crimson', units: 34, kind: 'bastion' },
+      { x: 990, y: 505, owner: 'crimson', units: 22, kind: 'forge' },
+      { x: 615, y: 175, owner: 'neutral', units: 16, kind: 'sanctuary' },
+      { x: 605, y: 345, owner: 'neutral', units: 22, kind: 'bastion' },
+      { x: 525, y: 525, owner: 'neutral', units: 15, kind: 'arsenal' },
+      { x: 810, y: 300, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 265, y: 345, owner: 'neutral', units: 12, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'river-10',
+    index: 10,
+    category: 'river',
+    nameEn: 'Serpent Isles',
+    nameVi: 'Quần Đảo Bạch Long',
+    subtitleEn: 'Twin winding channels isolate central Bastion Islands. Bridge control decides the war.',
+    subtitleVi: 'Hai nhánh sông quanh co chia tách cụm đảo Lũy Thép trung tâm.',
+    difficulty: 'hard',
+    parTimeSec: 84,
+    factionsCount: 3,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 56,
+          points: [
+            { x: 355, y: -30 },
+            { x: 430, y: 180 },
+            { x: 330, y: 400 },
+            { x: 410, y: 710 },
+          ],
+        },
+        {
+          width: 56,
+          points: [
+            { x: 845, y: -30 },
+            { x: 770, y: 180 },
+            { x: 870, y: 400 },
+            { x: 790, y: 710 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 350, y1: 180, x2: 470, y2: 180, width: 34 },
+        { x1: 305, y1: 480, x2: 425, y2: 480, width: 34 },
+        { x1: 730, y1: 180, x2: 850, y2: 180, width: 34 },
+        { x1: 775, y1: 480, x2: 895, y2: 480, width: 34 },
+      ],
+    },
+    nodes: [
+      { x: 165, y: 335, owner: 'player', units: 36, kind: 'sanctuary' },
+      { x: 1035, y: 335, owner: 'crimson', units: 36, kind: 'bastion' },
+      { x: 600, y: 115, owner: 'amber', units: 36, kind: 'arsenal' },
+      { x: 600, y: 335, owner: 'neutral', units: 28, kind: 'bastion', level: 2 },
+      { x: 600, y: 550, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 205, y: 145, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 205, y: 525, owner: 'neutral', units: 12, kind: 'spire' },
+      { x: 995, y: 145, owner: 'neutral', units: 12, kind: 'forge' },
+      { x: 995, y: 525, owner: 'neutral', units: 12, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'river-11',
+    index: 11,
+    category: 'river',
+    nameEn: 'Iron Delta Bridges',
+    nameVi: 'Châu Thổ Cầu Sắt',
+    subtitleEn: 'A massive Y-shaped river delta separates three fortified banks with Shock Arsenals.',
+    subtitleVi: 'Châu thổ chữ Y khổng lồ chia ba bờ chiến tuyến với Trại Đột Kích và Pháo tầm xa.',
+    difficulty: 'hard',
+    parTimeSec: 88,
+    factionsCount: 3,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 58,
+          points: [
+            { x: 600, y: -30 },
+            { x: 600, y: 320 },
+            { x: 320, y: 710 },
+          ],
+        },
+        {
+          width: 58,
+          points: [
+            { x: 600, y: 320 },
+            { x: 880, y: 710 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 545, y1: 170, x2: 655, y2: 170, width: 34 },
+        { x1: 395, y1: 495, x2: 505, y2: 495, width: 34 },
+        { x1: 695, y1: 495, x2: 805, y2: 495, width: 34 },
+      ],
+    },
+    nodes: [
+      { x: 175, y: 185, owner: 'player', units: 36, kind: 'arsenal' },
+      { x: 1025, y: 185, owner: 'crimson', units: 36, kind: 'bastion' },
+      { x: 600, y: 555, owner: 'amber', units: 38, kind: 'sanctuary' },
+      { x: 430, y: 205, owner: 'neutral', units: 15, kind: 'forge' },
+      { x: 770, y: 205, owner: 'neutral', units: 15, kind: 'forge' },
+      { x: 245, y: 455, owner: 'neutral', units: 15, kind: 'sanctuary' },
+      { x: 955, y: 455, owner: 'neutral', units: 15, kind: 'arsenal' },
+      { x: 600, y: 395, owner: 'neutral', units: 20, kind: 'artillery' },
+      { x: 430, y: 375, owner: 'neutral', units: 13, kind: 'spire' },
+      { x: 770, y: 375, owner: 'neutral', units: 13, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'river-12',
+    index: 12,
+    category: 'river',
+    nameEn: 'Four Seas Citadel',
+    nameVi: 'Tứ Hải Thành Trì',
+    subtitleEn: 'Four river moats guard a colossal central island. Four factions clash across 4 bridges.',
+    subtitleVi: 'Bốn nhánh hào sông bao bọc đảo thành trung tâm. Tứ hùng tranh bá qua 4 cây cầu.',
+    difficulty: 'grandmaster',
+    parTimeSec: 104,
+    factionsCount: 4,
+    terrain: {
+      theme: 'river',
+      rivers: [
+        {
+          width: 54,
+          points: [
+            { x: -30, y: 215 },
+            { x: 410, y: 215 },
+            { x: 410, y: 465 },
+            { x: -30, y: 465 },
+          ],
+        },
+        {
+          width: 54,
+          points: [
+            { x: 1230, y: 215 },
+            { x: 790, y: 215 },
+            { x: 790, y: 465 },
+            { x: 1230, y: 465 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 355, y1: 340, x2: 465, y2: 340, width: 34 },
+        { x1: 735, y1: 340, x2: 845, y2: 340, width: 34 },
+        { x1: 235, y1: 165, x2: 235, y2: 265, width: 32 },
+        { x1: 965, y1: 415, x2: 965, y2: 515, width: 32 },
+      ],
+    },
+    nodes: [
+      { x: 145, y: 115, owner: 'player', units: 38, kind: 'bastion' },
+      { x: 1055, y: 115, owner: 'crimson', units: 38, kind: 'arsenal' },
+      { x: 145, y: 565, owner: 'amber', units: 38, kind: 'sanctuary' },
+      { x: 1055, y: 565, owner: 'emerald', units: 38, kind: 'citadel' },
+      { x: 600, y: 340, owner: 'neutral', units: 42, kind: 'bastion', level: 2 },
+      { x: 600, y: 135, owner: 'neutral', units: 18, kind: 'sanctuary' },
+      { x: 600, y: 545, owner: 'neutral', units: 18, kind: 'arsenal' },
+      { x: 245, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 955, y: 340, owner: 'neutral', units: 17, kind: 'artillery' },
+      { x: 485, y: 235, owner: 'neutral', units: 14, kind: 'forge' },
+      { x: 715, y: 445, owner: 'neutral', units: 14, kind: 'forge' },
     ],
   },
 ];
@@ -1837,6 +2143,253 @@ export const WORLD_SECTORS: CampaignSector[] = [
       { x: 835, y: 515, owner: 'neutral', units: 13, kind: 'spire' }, // Red Sea Coast
     ],
   },
+  {
+    id: 'world-spain',
+    index: 13,
+    category: 'world',
+    nameEn: 'Spain & Iberia',
+    nameVi: 'Tây Ban Nha (Iberia)',
+    subtitleEn: 'Contest the Iberian plateau across Madrid, Andalusia, Catalonia, and Galicia.',
+    subtitleVi: 'Chinh phục bán đảo Iberia qua cao nguyên Madrid, Andalusia và vùng duyên hải.',
+    difficulty: 'normal',
+    parTimeSec: 78,
+    factionsCount: 3,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'ES',
+      landmasses: [
+        {
+          fill: '#efeade',
+          points: [
+            { x: 215, y: 120 },
+            { x: 525, y: 105 },
+            { x: 965, y: 145 },
+            { x: 995, y: 245 },
+            { x: 875, y: 415 },
+            { x: 695, y: 565 },
+            { x: 345, y: 585 },
+            { x: 225, y: 465 },
+            { x: 195, y: 275 },
+          ],
+        },
+      ],
+      rivers: [
+        {
+          width: 34,
+          points: [
+            { x: 645, y: 170 },
+            { x: 465, y: 355 },
+            { x: 205, y: 405 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 425, y1: 315, x2: 505, y2: 395, width: 28 },
+      ],
+    },
+    nodes: [
+      { x: 305, y: 205, owner: 'player', units: 34, kind: 'sanctuary' },
+      { x: 885, y: 215, owner: 'crimson', units: 34, kind: 'arsenal' },
+      { x: 525, y: 510, owner: 'amber', units: 34, kind: 'bastion' },
+      { x: 585, y: 310, owner: 'neutral', units: 24, kind: 'citadel' },
+      { x: 755, y: 385, owner: 'neutral', units: 16, kind: 'sanctuary' },
+      { x: 335, y: 455, owner: 'neutral', units: 15, kind: 'forge' },
+      { x: 645, y: 165, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 445, y: 215, owner: 'neutral', units: 13, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'world-canada',
+    index: 14,
+    category: 'world',
+    nameEn: 'Canada',
+    nameVi: 'Canada (Bắc Mỹ)',
+    subtitleEn: 'Command sweeping tundra provinces from Vancouver and Calgary to Toronto and Montreal.',
+    subtitleVi: 'Điều quân xuyên lục địa từ bờ Tây Vancouver tới Ontario, Quebec và vịnh Hudson.',
+    difficulty: 'hard',
+    parTimeSec: 88,
+    factionsCount: 4,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'CA',
+      landmasses: [
+        {
+          fill: '#eaebe3',
+          points: [
+            { x: 135, y: 225 },
+            { x: 315, y: 115 },
+            { x: 565, y: 145 },
+            { x: 645, y: 295 },
+            { x: 765, y: 275 },
+            { x: 845, y: 125 },
+            { x: 1055, y: 215 },
+            { x: 1065, y: 395 },
+            { x: 895, y: 545 },
+            { x: 695, y: 565 },
+            { x: 465, y: 505 },
+            { x: 165, y: 495 },
+          ],
+        },
+      ],
+      rivers: [
+        {
+          width: 36,
+          points: [
+            { x: 685, y: 275 },
+            { x: 735, y: 425 },
+            { x: 825, y: 540 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 660, y1: 375, x2: 775, y2: 375, width: 30 },
+      ],
+    },
+    nodes: [
+      { x: 225, y: 415, owner: 'player', units: 36, kind: 'bastion' },
+      { x: 965, y: 335, owner: 'crimson', units: 36, kind: 'arsenal' },
+      { x: 395, y: 205, owner: 'amber', units: 34, kind: 'sanctuary' },
+      { x: 835, y: 485, owner: 'emerald', units: 34, kind: 'forge' },
+      { x: 565, y: 355, owner: 'neutral', units: 26, kind: 'bastion', level: 2 },
+      { x: 395, y: 425, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 755, y: 265, owner: 'neutral', units: 15, kind: 'sanctuary' },
+      { x: 615, y: 205, owner: 'neutral', units: 14, kind: 'spire' },
+      { x: 925, y: 215, owner: 'neutral', units: 14, kind: 'outpost' },
+    ],
+  },
+  {
+    id: 'world-china',
+    index: 15,
+    category: 'world',
+    nameEn: 'China',
+    nameVi: 'Trung Hoa (Cửu Châu)',
+    subtitleEn: 'Unite the Yangtze and Yellow River heartlands against three rival dynasties.',
+    subtitleVi: 'Thống nhất Trường Giang và Hoàng Hà trước ba thế lực cát cứ tứ phương.',
+    difficulty: 'grandmaster',
+    parTimeSec: 96,
+    factionsCount: 4,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'CN',
+      landmasses: [
+        {
+          fill: '#eeede4',
+          points: [
+            { x: 145, y: 225 },
+            { x: 365, y: 145 },
+            { x: 645, y: 125 },
+            { x: 865, y: 75 },
+            { x: 1035, y: 135 },
+            { x: 945, y: 265 },
+            { x: 995, y: 425 },
+            { x: 845, y: 575 },
+            { x: 545, y: 585 },
+            { x: 265, y: 485 },
+            { x: 135, y: 365 },
+          ],
+        },
+      ],
+      rivers: [
+        {
+          width: 38,
+          points: [
+            { x: 335, y: 375 },
+            { x: 585, y: 395 },
+            { x: 795, y: 365 },
+            { x: 985, y: 385 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 565, y1: 340, x2: 565, y2: 445, width: 30 },
+        { x1: 815, y1: 315, x2: 815, y2: 425, width: 30 },
+      ],
+    },
+    nodes: [
+      { x: 245, y: 335, owner: 'player', units: 38, kind: 'sanctuary' },
+      { x: 915, y: 175, owner: 'crimson', units: 38, kind: 'bastion' },
+      { x: 855, y: 515, owner: 'amber', units: 38, kind: 'arsenal' },
+      { x: 515, y: 185, owner: 'emerald', units: 36, kind: 'forge' },
+      { x: 685, y: 305, owner: 'neutral', units: 30, kind: 'bastion', level: 2 },
+      { x: 465, y: 475, owner: 'neutral', units: 18, kind: 'artillery' },
+      { x: 735, y: 475, owner: 'neutral', units: 16, kind: 'sanctuary' },
+      { x: 885, y: 335, owner: 'neutral', units: 18, kind: 'arsenal' },
+      { x: 365, y: 215, owner: 'neutral', units: 14, kind: 'spire' },
+    ],
+  },
+  {
+    id: 'world-indonesia',
+    index: 16,
+    category: 'world',
+    nameEn: 'Indonesia Archipelago',
+    nameVi: 'Quần Đảo Indonesia',
+    subtitleEn: 'Island-hop across Sumatra, Java, Borneo, and Sulawesi with naval crossings.',
+    subtitleVi: 'Vượt biển đổ bộ qua Sumatra, Java, Borneo và Sulawesi trên đại dương xanh.',
+    difficulty: 'grandmaster',
+    parTimeSec: 100,
+    factionsCount: 4,
+    terrain: {
+      theme: 'ocean',
+      countryCode: 'ID',
+      landmasses: [
+        // Sumatra
+        {
+          fill: '#eaeae2',
+          points: [
+            { x: 115, y: 145 },
+            { x: 215, y: 125 },
+            { x: 355, y: 315 },
+            { x: 305, y: 445 },
+            { x: 165, y: 305 },
+          ],
+        },
+        // Java
+        {
+          fill: '#f1f0e8',
+          points: [
+            { x: 315, y: 475 },
+            { x: 585, y: 495 },
+            { x: 615, y: 575 },
+            { x: 325, y: 565 },
+          ],
+        },
+        // Borneo / Kalimantan
+        {
+          fill: '#ebeae1',
+          points: [
+            { x: 445, y: 125 },
+            { x: 675, y: 115 },
+            { x: 715, y: 275 },
+            { x: 635, y: 385 },
+            { x: 455, y: 365 },
+            { x: 415, y: 235 },
+          ],
+        },
+        // Sulawesi & Papua
+        {
+          fill: '#f1f0e8',
+          points: [
+            { x: 785, y: 175 },
+            { x: 965, y: 195 },
+            { x: 1055, y: 375 },
+            { x: 995, y: 545 },
+            { x: 805, y: 485 },
+            { x: 765, y: 315 },
+          ],
+        },
+      ],
+    },
+    nodes: [
+      { x: 225, y: 265, owner: 'player', units: 38, kind: 'sanctuary' },
+      { x: 925, y: 285, owner: 'crimson', units: 38, kind: 'arsenal' },
+      { x: 465, y: 525, owner: 'amber', units: 36, kind: 'bastion' },
+      { x: 905, y: 465, owner: 'emerald', units: 36, kind: 'forge' },
+      { x: 565, y: 245, owner: 'neutral', units: 28, kind: 'bastion', level: 2 },
+      { x: 565, y: 335, owner: 'neutral', units: 16, kind: 'artillery' },
+      { x: 355, y: 515, owner: 'neutral', units: 14, kind: 'sanctuary' },
+      { x: 815, y: 345, owner: 'neutral', units: 15, kind: 'spire' },
+    ],
+  },
 ];
 
 export const ALL_SECTORS: CampaignSector[] = [
@@ -1937,12 +2490,12 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     ],
   };
 
-  const startKind: NodeKind =
+  const startPool: NodeKind[] =
     config.mapStyle === 'fortress'
-      ? 'citadel'
+      ? ['bastion', 'citadel', 'sanctuary']
       : config.mapStyle === 'blitz'
-        ? 'spire'
-        : 'outpost';
+        ? ['arsenal', 'spire', 'sanctuary']
+        : ['outpost', 'sanctuary', 'arsenal', 'bastion'];
 
   activeFactions.forEach((faction, idx) => {
     const pt = anchors[config.factionsCount][idx];
@@ -1951,24 +2504,24 @@ export function generateSkirmishMap(config: SkirmishConfig): {
       y: Math.round(pt.y),
       owner: faction,
       units: config.mapStyle === 'blitz' ? 32 : 28,
-      kind: startKind,
+      kind: startPool[idx % startPool.length],
     });
   });
 
   if (!config.hasRiver) {
     const centerKind: NodeKind =
       config.mapStyle === 'fortress'
-        ? 'citadel'
+        ? 'bastion'
         : config.mapStyle === 'blitz'
-          ? 'forge'
-          : Math.random() > 0.45
+          ? 'arsenal'
+          : Math.random() > 0.5
             ? 'citadel'
-            : 'forge';
+            : 'sanctuary';
     nodes.push({
       x: 600 + Math.round((Math.random() - 0.5) * 36),
       y: 340 + Math.round((Math.random() - 0.5) * 32),
       owner: 'neutral',
-      units: centerKind === 'citadel' ? 26 : 18,
+      units: centerKind === 'citadel' || centerKind === 'bastion' ? 26 : 18,
       kind: centerKind,
     });
   }
@@ -1976,23 +2529,27 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const pickNeutralKind = (): NodeKind => {
     const r = Math.random();
     if (config.mapStyle === 'fortress') {
-      if (r < 0.30) return 'citadel';
-      if (r < 0.50) return 'artillery';
-      if (r < 0.72) return 'forge';
-      if (r < 0.86) return 'spire';
+      if (r < 0.22) return 'bastion';
+      if (r < 0.40) return 'citadel';
+      if (r < 0.58) return 'artillery';
+      if (r < 0.74) return 'sanctuary';
+      if (r < 0.88) return 'forge';
       return 'outpost';
     }
     if (config.mapStyle === 'blitz') {
-      if (r < 0.34) return 'spire';
-      if (r < 0.64) return 'forge';
-      if (r < 0.78) return 'artillery';
-      if (r < 0.90) return 'outpost';
-      return 'citadel';
+      if (r < 0.28) return 'arsenal';
+      if (r < 0.52) return 'spire';
+      if (r < 0.72) return 'sanctuary';
+      if (r < 0.86) return 'forge';
+      return 'artillery';
     }
-    if (r < 0.36) return 'outpost';
-    if (r < 0.58) return 'forge';
-    if (r < 0.74) return 'spire';
-    if (r < 0.88) return 'artillery';
+    if (r < 0.16) return 'outpost';
+    if (r < 0.30) return 'forge';
+    if (r < 0.44) return 'spire';
+    if (r < 0.58) return 'sanctuary';
+    if (r < 0.72) return 'arsenal';
+    if (r < 0.84) return 'bastion';
+    if (r < 0.93) return 'artillery';
     return 'citadel';
   };
 
@@ -2019,9 +2576,9 @@ export function generateSkirmishMap(config: SkirmishConfig): {
 
     const kind = pickNeutralKind();
     const baseUnits =
-      kind === 'citadel'
+      kind === 'citadel' || kind === 'bastion'
         ? 16 + Math.floor(Math.random() * 10)
-        : kind === 'forge'
+        : kind === 'forge' || kind === 'sanctuary'
           ? 11 + Math.floor(Math.random() * 8)
           : 7 + Math.floor(Math.random() * 8);
 
@@ -2044,15 +2601,15 @@ export function generateSkirmishMap(config: SkirmishConfig): {
 
 export function generateTitleDemoMap(): NodeBlueprint[] {
   return [
-    { x: 520, y: 150, owner: 'player', units: 32, kind: 'artillery' },
-    { x: 1050, y: 165, owner: 'crimson', units: 32, kind: 'forge' },
-    { x: 560, y: 540, owner: 'amber', units: 32, kind: 'spire' },
+    { x: 520, y: 150, owner: 'player', units: 32, kind: 'sanctuary' },
+    { x: 1050, y: 165, owner: 'crimson', units: 32, kind: 'bastion' },
+    { x: 560, y: 540, owner: 'amber', units: 32, kind: 'arsenal' },
     { x: 1040, y: 520, owner: 'emerald', units: 32, kind: 'artillery' },
     { x: 785, y: 340, owner: 'neutral', units: 22, kind: 'citadel' },
     { x: 645, y: 270, owner: 'neutral', units: 10, kind: 'forge' },
-    { x: 920, y: 265, owner: 'neutral', units: 12, kind: 'artillery' },
-    { x: 650, y: 425, owner: 'neutral', units: 12, kind: 'artillery' },
-    { x: 920, y: 420, owner: 'neutral', units: 10, kind: 'forge' },
+    { x: 920, y: 265, owner: 'neutral', units: 12, kind: 'sanctuary' },
+    { x: 650, y: 425, owner: 'neutral', units: 12, kind: 'arsenal' },
+    { x: 920, y: 420, owner: 'neutral', units: 10, kind: 'bastion' },
     { x: 785, y: 155, owner: 'neutral', units: 11, kind: 'outpost' },
     { x: 785, y: 525, owner: 'neutral', units: 11, kind: 'outpost' },
     { x: 1085, y: 340, owner: 'neutral', units: 14, kind: 'spire' },

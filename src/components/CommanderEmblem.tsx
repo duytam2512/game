@@ -99,6 +99,27 @@ export function NodeKindIcon({ kind, size = 20 }: { kind: NodeKind; size?: numbe
           <circle cx="20.8" cy="3.9" r="1.6" fill="#facc15" stroke="#1f2429" strokeWidth="0.9" />
         </>
       )}
+      {kind === 'bastion' && (
+        <>
+          <path d="M4.5 11.5H19.5V20H4.5V11.5Z" fill="#e5e3d8" stroke="#1f2429" strokeWidth="1.6" strokeLinejoin="round" />
+          <polygon points="12,3 20.5,11.5 12,15.5 3.5,11.5" fill="#7c3aed" stroke="#1f2429" strokeWidth="1.5" strokeLinejoin="round" />
+          <polygon points="12,6.2 15.2,9.5 12,12.8 8.8,9.5" fill="#fde047" />
+        </>
+      )}
+      {kind === 'sanctuary' && (
+        <>
+          <path d="M5.5 12H18.5V20H5.5V12Z" fill="#f7f6f0" stroke="#1f2429" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M4 12.2C6 6.5 18 6.5 20 12.2H4Z" fill="#0d9488" stroke="#1f2429" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M13.5 3.5A4.2 4.2 0 1 0 13.5 9.8A3 3 0 1 1 13.5 3.5Z" fill="#f59e0b" stroke="#1f2429" strokeWidth="1" />
+        </>
+      )}
+      {kind === 'arsenal' && (
+        <>
+          <path d="M4.5 12H19.5V20H4.5V12Z" fill="#f7f6f0" stroke="#1f2429" strokeWidth="1.6" strokeLinejoin="round" />
+          <polygon points="4,12.2 9,5.2 12,10.5 15,5.2 20,12.2" fill="#e11d48" stroke="#1f2429" strokeWidth="1.5" strokeLinejoin="round" />
+          <polygon points="12,14 15,18.2 9,18.2" fill="#1f2429" />
+        </>
+      )}
     </svg>
   );
 }

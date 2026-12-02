@@ -53,11 +53,15 @@
     background-color: #e5e6df;
     color: #1f2429;
     font-family: var(--font-sans);
-    touch-action: none;
+    touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 
   button:focus-visible,

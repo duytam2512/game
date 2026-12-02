@@ -147,6 +147,11 @@ export class PointWarEngine {
   private activePointerId: number | null = null;
   private activePointers: Map<number, { clientX: number; clientY: number }> = new Map();
   private isPinching = false;
+  private isTouchPinching = false;
+  private pinchCooldownUntil = 0;
+  private isPanningView = false;
+  private lastPanClientX = 0;
+  private lastPanClientY = 0;
   private lastPinchDist = 0;
   private lastPinchMidX = 0;
   private lastPinchMidY = 0;
@@ -226,6 +231,13 @@ export class PointWarEngine {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('pointercancel', this.handlePointerUp);
+    this.canvas.addEventListener('touchstart', this.handleTouchStart, { passive: false });
+    this.canvas.addEventListener('touchmove', this.handleTouchMove, { passive: false });
+    this.canvas.addEventListener('touchend', this.handleTouchEnd, { passive: false });
+    this.canvas.addEventListener('touchcancel', this.handleTouchEnd, { passive: false });
+    this.canvas.addEventListener('gesturestart', this.handleGesturePrevent, { passive: false });
+    this.canvas.addEventListener('gesturechange', this.handleGesturePrevent, { passive: false });
+    this.canvas.addEventListener('gestureend', this.handleGesturePrevent, { passive: false });
     this.canvas.addEventListener('wheel', this.handleWheel, { passive: false });
     this.canvas.addEventListener('contextmenu', this.handleContextMenu);
   }
@@ -250,6 +262,13 @@ export class PointWarEngine {
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
+    this.canvas.removeEventListener('touchstart', this.handleTouchStart);
+    this.canvas.removeEventListener('touchmove', this.handleTouchMove);
+    this.canvas.removeEventListener('touchend', this.handleTouchEnd);
+    this.canvas.removeEventListener('touchcancel', this.handleTouchEnd);
+    this.canvas.removeEventListener('gesturestart', this.handleGesturePrevent);
+    this.canvas.removeEventListener('gesturechange', this.handleGesturePrevent);
+    this.canvas.removeEventListener('gestureend', this.handleGesturePrevent);
     this.canvas.removeEventListener('wheel', this.handleWheel);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
   }
@@ -278,9 +297,11 @@ export class PointWarEngine {
   private handleWindowBlur = () => {
     this.shiftHeld = false;
     this.isDragging = false;
+    this.isPanningView = false;
     this.activePointerId = null;
     this.activePointers.clear();
     this.isPinching = false;
+    this.isTouchPinching = false;
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
@@ -609,6 +630,17 @@ export class PointWarEngine {
     this.emitHudNow();
   }
 
+  stepZoom(delta: number) {
+    if (this.isDemo) return;
+    this.zoomAroundScreenPoint(
+      this.userZoom + delta,
+      this.viewWidth * 0.5,
+      this.viewHeight * 0.5,
+      0,
+      0
+    );
+  }
+
   resetViewZoom() {
     this.userZoom = 1;
     this.userPanX = 0;
@@ -744,6 +776,82 @@ export class PointWarEngine {
     return best;
   }
 
+  private handleGesturePrevent = (e: Event) => {
+    e.preventDefault();
+  };
+
+  private getTouchPinchMetrics(touches: TouchList) {
+    const rect = this.canvas.getBoundingClientRect();
+    const t1 = touches[0];
+    const t2 = touches[1];
+    const dx = t2.clientX - t1.clientX;
+    const dy = t2.clientY - t1.clientY;
+    return {
+      dist: Math.max(12, Math.hypot(dx, dy)),
+      midX: (t1.clientX + t2.clientX) * 0.5 - rect.left,
+      midY: (t1.clientY + t2.clientY) * 0.5 - rect.top,
+    };
+  }
+
+  private handleTouchStart = (e: TouchEvent) => {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      this.isTouchPinching = true;
+      this.isDragging = false;
+      this.isPanningView = false;
+      this.dragDidSweepOrLeave = false;
+      this.dragStartNodeId = null;
+      this.activePointerId = null;
+      this.activePointers.clear();
+      this.isPinching = false;
+      const metrics = this.getTouchPinchMetrics(e.touches);
+      this.lastPinchDist = metrics.dist;
+      this.lastPinchMidX = metrics.midX;
+      this.lastPinchMidY = metrics.midY;
+    }
+  };
+
+  private handleTouchMove = (e: TouchEvent) => {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      if (!this.isTouchPinching) {
+        this.isTouchPinching = true;
+        this.isDragging = false;
+        this.isPanningView = false;
+        const init = this.getTouchPinchMetrics(e.touches);
+        this.lastPinchDist = init.dist;
+        this.lastPinchMidX = init.midX;
+        this.lastPinchMidY = init.midY;
+        return;
+      }
+      const metrics = this.getTouchPinchMetrics(e.touches);
+      const factor = metrics.dist / Math.max(12, this.lastPinchDist);
+      const panDx = metrics.midX - this.lastPinchMidX;
+      const panDy = metrics.midY - this.lastPinchMidY;
+      this.zoomAroundScreenPoint(this.userZoom * factor, metrics.midX, metrics.midY, panDx, panDy);
+      this.lastPinchDist = metrics.dist;
+      this.lastPinchMidX = metrics.midX;
+      this.lastPinchMidY = metrics.midY;
+    } else if (this.isDragging || this.isPanningView) {
+      e.preventDefault();
+    }
+  };
+
+  private handleTouchEnd = (e: TouchEvent) => {
+    if (this.isTouchPinching && e.touches.length < 2) {
+      this.isTouchPinching = false;
+      this.pinchCooldownUntil = performance.now() + 140;
+      this.isDragging = false;
+      this.isPanningView = false;
+      this.dragDidSweepOrLeave = false;
+      this.dragStartNodeId = null;
+      this.activePointerId = null;
+      this.emitHudNow();
+    }
+  };
+
   private getPinchMetrics() {
     const pts = Array.from(this.activePointers.values());
     const rect = this.canvas.getBoundingClientRect();
@@ -771,21 +879,25 @@ export class PointWarEngine {
   private handlePointerDown = (e: PointerEvent) => {
     if (this.isDemo || this.paused || this.matchEnded) return;
     if (e.button === 2) return; // handled by contextmenu for upgrade
+    if (this.isTouchPinching || performance.now() < this.pinchCooldownUntil) return;
 
-    this.activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-    if (this.activePointers.size >= 2) {
-      this.isPinching = true;
-      this.isDragging = false;
-      this.dragDidSweepOrLeave = false;
-      this.dragStartNodeId = null;
-      this.activePointerId = null;
-      const metrics = this.getPinchMetrics();
-      this.lastPinchDist = metrics.dist;
-      this.lastPinchMidX = metrics.midX;
-      this.lastPinchMidY = metrics.midY;
-      return;
+    if (e.pointerType !== 'touch') {
+      this.activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+      if (this.activePointers.size >= 2) {
+        this.isPinching = true;
+        this.isDragging = false;
+        this.isPanningView = false;
+        this.dragDidSweepOrLeave = false;
+        this.dragStartNodeId = null;
+        this.activePointerId = null;
+        const metrics = this.getPinchMetrics();
+        this.lastPinchDist = metrics.dist;
+        this.lastPinchMidX = metrics.midX;
+        this.lastPinchMidY = metrics.midY;
+        return;
+      }
+      if (this.isPinching) return;
     }
-    if (this.isPinching) return;
 
     this.activePointerId = e.pointerId;
     const pt = this.screenToWorld(e.clientX, e.clientY);
@@ -807,11 +919,7 @@ export class PointWarEngine {
       this.lastClickNodeId = hit.id;
       this.lastClickTime = now;
 
-      if (!this.selectedIds.has(hit.id)) {
-        this.dragStartNodeId = hit.id;
-      } else {
-        this.dragStartNodeId = hit.id;
-      }
+      this.dragStartNodeId = hit.id;
 
       if (this.selectedIds.size === 0 || !this.selectedIds.has(hit.id)) {
         if (this.selectedIds.size === 0) {
@@ -821,6 +929,7 @@ export class PointWarEngine {
       }
 
       this.isDragging = true;
+      this.isPanningView = false;
       this.dragDidSweepOrLeave = false;
       this.emitHudNow();
     } else if (hit && this.selectedIds.size > 0) {
@@ -828,18 +937,28 @@ export class PointWarEngine {
       this.dispatchFromSelected(hit);
       this.selectedIds.clear();
       this.isDragging = false;
+      this.isPanningView = false;
       this.emitHudNow();
     } else {
-      // Clicked empty space -> clear selection
+      // Empty ground: clear selection, and allow 1-finger pan if zoomed in
       this.selectedIds.clear();
       this.isDragging = false;
+      if (this.userZoom > 1.03) {
+        this.isPanningView = true;
+        this.lastPanClientX = e.clientX;
+        this.lastPanClientY = e.clientY;
+      } else {
+        this.isPanningView = false;
+      }
       this.emitHudNow();
     }
   };
 
   private handlePointerMove = (e: PointerEvent) => {
     if (this.isDemo) return;
-    if (this.activePointers.has(e.pointerId)) {
+    if (this.isTouchPinching) return;
+
+    if (e.pointerType !== 'touch' && this.activePointers.has(e.pointerId)) {
       this.activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     }
     if (this.isPinching && this.activePointers.size >= 2 && !this.paused && !this.matchEnded) {
@@ -854,6 +973,18 @@ export class PointWarEngine {
       return;
     }
     if (this.isPinching) return;
+
+    if (this.isPanningView && !this.paused && !this.matchEnded) {
+      if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+      const dx = e.clientX - this.lastPanClientX;
+      const dy = e.clientY - this.lastPanClientY;
+      this.lastPanClientX = e.clientX;
+      this.lastPanClientY = e.clientY;
+      this.userPanX += dx;
+      this.userPanY += dy;
+      this.applyViewTransform();
+      return;
+    }
 
     const pt = this.screenToWorld(e.clientX, e.clientY);
     this.pointerWorldX = pt.x;
@@ -897,17 +1028,27 @@ export class PointWarEngine {
   private handlePointerUp = (e: PointerEvent) => {
     this.activePointers.delete(e.pointerId);
     if (this.isPinching) {
-      if (this.activePointers.size === 0) {
+      if (this.activePointers.size < 2) {
         this.isPinching = false;
       }
       this.activePointerId = null;
       this.isDragging = false;
+      this.isPanningView = false;
       this.dragDidSweepOrLeave = false;
       this.dragStartNodeId = null;
       this.emitHudNow();
       return;
     }
 
+    if (this.isPanningView) {
+      if (this.activePointerId === null || e.pointerId === this.activePointerId) {
+        this.isPanningView = false;
+        this.activePointerId = null;
+      }
+      return;
+    }
+
+    if (this.isTouchPinching) return;
     if (!this.isDragging) return;
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
     this.activePointerId = null;
@@ -997,6 +1138,8 @@ export class PointWarEngine {
     this.userPanY = 0;
     this.activePointers.clear();
     this.isPinching = false;
+    this.isTouchPinching = false;
+    this.isPanningView = false;
     this.terrain = undefined;
     this.playerUpgrades = { ...DEFAULT_UPGRADES };
     this.loadNodes(generateTitleDemoMap(), true);
@@ -1020,6 +1163,8 @@ export class PointWarEngine {
     this.userPanY = 0;
     this.activePointers.clear();
     this.isPinching = false;
+    this.isTouchPinching = false;
+    this.isPanningView = false;
     this.selectedIds.clear();
     this.isDragging = false;
     this.hitstop = 0;
@@ -1152,13 +1297,17 @@ export class PointWarEngine {
         : 1;
     const speed = BASE_UNIT_SPEED * stats.speedMult * speedMult;
 
+    const intervalBase = src.kind === 'arsenal' ? (count > 20 ? 0.024 : 0.033) : count > 24 ? 0.032 : 0.045;
+
     this.pendingDispatches.push({
       owner: src.owner,
       fromId: src.id,
       targetId: target.id,
       remainingUnits: count,
       speed,
-      interval: count > 24 ? 0.032 : 0.045,
+      power: stats.powerMult,
+      shape: stats.unitShape,
+      interval: intervalBase,
       timer: 0,
       laneOffset: ((laneIndex % 3) - 1) * 7,
     });
@@ -1421,7 +1570,8 @@ export class PointWarEngine {
             alive: true,
             trailX: startX,
             trailY: startY,
-            power: 1,
+            power: pd.power,
+            shape: pd.shape,
           });
           pd.remainingUnits -= 1;
         }
@@ -2714,13 +2864,13 @@ export class PointWarEngine {
   private drawUnits(ctx: CanvasRenderingContext2D) {
     const unitScale =
       !this.isDemo && this.isCompactViewport()
-        ? Math.max(this.mobileVisualBoost, Math.min(1.7, 0.65 / Math.max(0.24, this.scale)))
+        ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.72 / Math.max(0.24, this.scale)))
         : this.mobileVisualBoost;
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
       const vis = FACTION_VISUALS[u.owner];
-      const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.3 : 7.6) * unitScale;
+      const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.6 : 8.0) * unitScale;
 
       // Hand-inked water ripple wake when wading across rivers or sea straits
       if (this.terrain && this.isPointInWater(u.x, u.y)) {
@@ -2741,7 +2891,7 @@ export class PointWarEngine {
       ctx.save();
       ctx.strokeStyle = vis.color;
       ctx.globalAlpha = 0.28;
-      ctx.lineWidth = dotR * 1.05;
+      ctx.lineWidth = dotR * 1.02;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
@@ -2749,37 +2899,132 @@ export class PointWarEngine {
       ctx.stroke();
       ctx.restore();
 
-      // Subtle paper drop shadow
-      ctx.fillStyle = 'rgba(31, 36, 41, 0.26)';
-      ctx.beginPath();
-      ctx.arc(u.x + 1, u.y + 2.5, dotR + 0.4, 0, Math.PI * 2);
-      ctx.fill();
+      const shape = u.shape ?? 'circle';
+      ctx.save();
+      ctx.translate(u.x, u.y);
 
-      // Large vivid colored circular dot
-      ctx.fillStyle = vis.color;
-      ctx.beginPath();
-      ctx.arc(u.x, u.y, dotR, 0, Math.PI * 2);
-      ctx.fill();
+      if (shape === 'circle') {
+        // Drop shadow
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.26)';
+        ctx.beginPath();
+        ctx.arc(1, 2.5, dotR + 0.4, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Crisp bright inner accent ring
-      ctx.strokeStyle = vis.bright;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(u.x, u.y, dotR - 1.5, 0, Math.PI * 2);
-      ctx.stroke();
+        // Circle infantry token
+        ctx.fillStyle = vis.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, dotR, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Bold charcoal fountain-pen separation outline
-      ctx.strokeStyle = '#1f2429';
-      ctx.lineWidth = 1.75;
-      ctx.beginPath();
-      ctx.arc(u.x, u.y, dotR, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = vis.bright;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, dotR - 1.5, 0, Math.PI * 2);
+        ctx.stroke();
 
-      // Clean specular highlight dot
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.beginPath();
-      ctx.arc(u.x - dotR * 0.3, u.y - dotR * 0.32, dotR * 0.24, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.arc(0, 0, dotR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.arc(-dotR * 0.3, -dotR * 0.32, dotR * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (shape === 'triangle') {
+        // Swift Triangle Raider pointed along travel heading
+        ctx.rotate(u.angle);
+        const traceTriangle = (ox: number, oy: number, s: number) => {
+          ctx.beginPath();
+          ctx.moveTo(dotR * 1.32 * s + ox, oy);
+          ctx.lineTo(-dotR * 0.96 * s + ox, -dotR * 1.02 * s + oy);
+          ctx.lineTo(-dotR * 0.56 * s + ox, oy);
+          ctx.lineTo(-dotR * 0.96 * s + ox, dotR * 1.02 * s + oy);
+          ctx.closePath();
+        };
+
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.28)';
+        traceTriangle(1, 2.2, 1.03);
+        ctx.fill();
+
+        ctx.fillStyle = vis.color;
+        traceTriangle(0, 0, 1);
+        ctx.fill();
+
+        ctx.strokeStyle = vis.bright;
+        ctx.lineWidth = 1.3;
+        traceTriangle(0, 0, 0.74);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.85;
+        ctx.lineJoin = 'round';
+        traceTriangle(0, 0, 1);
+        ctx.stroke();
+      } else if (shape === 'diamond') {
+        // Heavy Armored Diamond Vanguard
+        ctx.rotate(u.angle);
+        const traceDiamond = (ox: number, oy: number, s: number) => {
+          ctx.beginPath();
+          ctx.moveTo(dotR * 1.28 * s + ox, oy);
+          ctx.lineTo(ox, -dotR * 0.94 * s + oy);
+          ctx.lineTo(-dotR * 1.28 * s + ox, oy);
+          ctx.lineTo(ox, dotR * 0.94 * s + oy);
+          ctx.closePath();
+        };
+
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.28)';
+        traceDiamond(1, 2.2, 1.03);
+        ctx.fill();
+
+        ctx.fillStyle = vis.color;
+        traceDiamond(0, 0, 1);
+        ctx.fill();
+
+        ctx.fillStyle = vis.bright;
+        traceDiamond(0, 0, 0.48);
+        ctx.fill();
+
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.85;
+        ctx.lineJoin = 'round';
+        traceDiamond(0, 0, 1);
+        ctx.stroke();
+      } else {
+        // Crescent / Semicircle (Hình bán nguyệt) Moon Blade
+        ctx.rotate(u.angle);
+        const cr = dotR * 1.15;
+        const traceCrescent = (ox: number, oy: number, s: number) => {
+          const R = cr * s;
+          ctx.beginPath();
+          ctx.arc(ox, oy, R, -Math.PI * 0.58, Math.PI * 0.58, false);
+          ctx.quadraticCurveTo(ox - R * 0.12, oy, ox + Math.cos(-Math.PI * 0.58) * R, oy + Math.sin(-Math.PI * 0.58) * R);
+          ctx.closePath();
+        };
+
+        ctx.fillStyle = 'rgba(31, 36, 41, 0.28)';
+        traceCrescent(1, 2.2, 1.04);
+        ctx.fill();
+
+        ctx.fillStyle = vis.color;
+        traceCrescent(0, 0, 1);
+        ctx.fill();
+
+        ctx.strokeStyle = vis.bright;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, cr * 0.78, -Math.PI * 0.45, Math.PI * 0.45, false);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.85;
+        ctx.lineJoin = 'round';
+        traceCrescent(0, 0, 1);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
   }
 
@@ -3218,6 +3463,151 @@ export class PointWarEngine {
       ctx.beginPath();
       ctx.arc(0, turretY, 3 * d, 0, Math.PI * 2);
       ctx.fill();
+    } else if (node.kind === 'bastion') {
+      // Bastion: Heavy Geometric Fortress-House with Diamond Crest Roof (spawns Diamond troops)
+      const w = r * 1.16;
+      const wallTop = -r * 0.1;
+      const wallBottom = r * 0.44;
+      const lw = Math.min(1.38, d);
+
+      // Sloped stone armored walls
+      ctx.fillStyle = wallLight;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.54, wallBottom);
+      ctx.lineTo(-w * 0.46, wallTop);
+      ctx.lineTo(0, wallTop);
+      ctx.lineTo(0, wallBottom);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = wallShade;
+      ctx.beginPath();
+      ctx.moveTo(0, wallTop);
+      ctx.lineTo(w * 0.46, wallTop);
+      ctx.lineTo(w * 0.54, wallBottom);
+      ctx.lineTo(0, wallBottom);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#0e1726';
+      ctx.lineWidth = 1.5 * lw;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.54, wallBottom);
+      ctx.lineTo(-w * 0.46, wallTop);
+      ctx.lineTo(w * 0.46, wallTop);
+      ctx.lineTo(w * 0.54, wallBottom);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Reinforced iron gate
+      ctx.fillStyle = doorFill;
+      ctx.fillRect(-5 * d, wallBottom - 11 * d, 10 * d, 11 * d);
+
+      // Diamond crest crown roof
+      ctx.fillStyle = roofMain;
+      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
+      ctx.lineWidth = (goldTrim ? 2.3 : 1.75) * lw;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.88);
+      ctx.lineTo(w * 0.54, wallTop - 1 * d);
+      ctx.lineTo(0, wallTop + 9 * d);
+      ctx.lineTo(-w * 0.54, wallTop - 1 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing inner diamond gem
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.62);
+      ctx.lineTo(5.5 * d, -r * 0.36);
+      ctx.lineTo(0, -r * 0.1);
+      ctx.lineTo(-5.5 * d, -r * 0.36);
+      ctx.closePath();
+      ctx.fill();
+    } else if (node.kind === 'sanctuary') {
+      // Sanctuary / Moon Hall: Curved Dome Pavilion with Golden Crescent Finial (spawns Crescent troops)
+      const w = r * 1.08;
+      const wallTop = -r * 0.08;
+      const wallBottom = r * 0.44;
+      const lw = Math.min(1.38, d);
+
+      // Pavilion pillars & walls
+      ctx.fillStyle = wallLight;
+      ctx.fillRect(-w * 0.44, wallTop, w * 0.44, wallBottom - wallTop);
+      ctx.fillStyle = wallShade;
+      ctx.fillRect(0, wallTop, w * 0.44, wallBottom - wallTop);
+      ctx.strokeStyle = '#0e1726';
+      ctx.lineWidth = 1.45 * lw;
+      ctx.strokeRect(-w * 0.44, wallTop, w * 0.88, wallBottom - wallTop);
+
+      // Arched moonlit portal
+      ctx.fillStyle = isNeutral ? '#475569' : '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-4.5 * d, wallBottom - 11.5 * d, 9 * d, 11.5 * d, [4.5 * d, 4.5 * d, 0, 0]);
+      ctx.fill();
+
+      // Sweeping curved dome roof
+      ctx.fillStyle = roofMain;
+      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
+      ctx.lineWidth = (goldTrim ? 2.3 : 1.7) * lw;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.58, wallTop + 2 * d);
+      ctx.quadraticCurveTo(0, -r * 0.92, w * 0.58, wallTop + 2 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Crescent Moon Emblem above roof
+      const moonY = -r * 0.7;
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.2 * lw;
+      ctx.beginPath();
+      ctx.arc(0, moonY, 6.2 * d, -Math.PI * 0.6, Math.PI * 0.6, false);
+      ctx.quadraticCurveTo(-1.2 * d, moonY, Math.cos(-Math.PI * 0.6) * 6.2 * d, moonY + Math.sin(-Math.PI * 0.6) * 6.2 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (node.kind === 'arsenal') {
+      // Shock Arsenal: Twin-Gable Assault Depot with Triangle Chevron (spawns Triangle shock squads)
+      const w = r * 1.1;
+      const wallTop = -r * 0.1;
+      const wallBottom = r * 0.44;
+      const lw = Math.min(1.38, d);
+
+      ctx.fillStyle = wallLight;
+      ctx.fillRect(-w * 0.48, wallTop, w * 0.48, wallBottom - wallTop);
+      ctx.fillStyle = wallShade;
+      ctx.fillRect(0, wallTop, w * 0.48, wallBottom - wallTop);
+      ctx.strokeStyle = '#0e1726';
+      ctx.lineWidth = 1.45 * lw;
+      ctx.strokeRect(-w * 0.48, wallTop, w * 0.96, wallBottom - wallTop);
+
+      // Triangle emblem on gate
+      ctx.fillStyle = windowGlow;
+      ctx.beginPath();
+      ctx.moveTo(0, wallTop + 3.5 * d);
+      ctx.lineTo(5.5 * d, wallBottom - 3 * d);
+      ctx.lineTo(-5.5 * d, wallBottom - 3 * d);
+      ctx.closePath();
+      ctx.fill();
+
+      // Twin sharp triangular gables
+      ctx.fillStyle = roofMain;
+      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
+      ctx.lineWidth = (goldTrim ? 2.2 : 1.65) * lw;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.56, wallTop + 2 * d);
+      ctx.lineTo(-w * 0.24, -r * 0.72);
+      ctx.lineTo(0, wallTop - 2 * d);
+      ctx.lineTo(w * 0.24, -r * 0.72);
+      ctx.lineTo(w * 0.56, wallTop + 2 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else {
       // Spire: Tall Sleek Watchtower House with steep pointed roof & waving flag
       const w = r * 0.84;
