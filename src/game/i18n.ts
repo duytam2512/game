@@ -99,10 +99,15 @@ export interface Translations {
   tabClassic: string;
   tabRiver: string;
   tabWorld: string;
+  tabConquest: string;
   riverToggle: string;
   riverOn: string;
   riverOff: string;
   riverHint: string;
+  weaponSelectHint: string;
+  weaponNeedEnergy: string;
+  weaponsSectionTitle: string;
+  buildingsSectionTitle: string;
   installApp: string;
   installMobileGuideTitle: string;
   installIOSLine1: string;
@@ -221,16 +226,24 @@ export const I18N: Record<Language, Translations> = {
       bastion: 'Lũy Thép (Hình Thoi)',
       sanctuary: 'Nguyệt Các (Bán Nguyệt)',
       arsenal: 'Trại Đột Kích (Tam Giác)',
+      laser: 'Tháp Laser (Tam Giác)',
+      mortar: 'Pháo Cối (Hình Thoi)',
+      radar: 'Đài Chỉ Huy (Bán Nguyệt)',
+      bunker: 'Hầm Ngầm (Hình Thoi)',
     },
     nodeDescs: {
       outpost: 'Quân hình tròn cân bằng công thủ',
-      citadel: 'Quân hình thoi (+15% sát thương), giáp dày +38%',
+      citadel: 'Quân hình thoi (+15% sức đánh), giáp dày +38%',
       forge: 'Sinh quân hình tròn cực nhanh gấp 1.6 lần',
       spire: 'Quân tam giác siêu tốc (+42% tốc độ)',
       artillery: 'Tự bắn pháo nổ lan tầm xa + quân tròn',
       bastion: 'Quân hình thoi hạng nặng (+32% sức đánh)',
-      sanctuary: 'Quân bán nguyệt cơ động (+18% tốc độ & sức đánh)',
+      sanctuary: 'Quân bán nguyệt cơ động (+18% tốc & sức đánh)',
       arsenal: 'Quân tam giác xung kích nhanh (+32% tốc, sinh nhanh)',
+      laser: 'Bắn tia laser diệt quân địch áp sát + quân tam giác',
+      mortar: 'Bắn đạn pháo cối hạng nặng nổ lan rộng + quân thoi',
+      radar: 'Tăng +25% tốc sinh quân đồng minh xung quanh + bán nguyệt',
+      bunker: 'Siêu phòng thủ (+55% giáp, chứa 100 quân) + quân thoi',
     },
     difficulties: {
       easy: 'Dễ',
@@ -260,13 +273,18 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Nâng cấp',
     maxLevel: 'Tối đa',
     levelLabel: 'Cấp',
-    tabClassic: 'Chiến Dịch (20)',
-    tabRiver: 'Map Sông & Cầu (12)',
-    tabWorld: 'Bản Đồ Thế Giới (16)',
+    tabClassic: 'Chiến Dịch (50)',
+    tabRiver: 'Sông & Cầu (50)',
+    tabWorld: 'Thế Giới (50)',
+    tabConquest: '1000 Map (850)',
     riverToggle: 'Địa hình sông & cầu',
     riverOn: 'Có sông & cầu',
     riverOff: 'Đồng bằng',
     riverHint: 'Đi qua cầu giữ nguyên tốc độ · Lội sông/biển sẽ chậm hơn',
+    weaponSelectHint: 'Chạm lên bản đồ để khai hỏa vũ khí! Bấm lại nút vũ khí để hủy',
+    weaponNeedEnergy: 'Chưa đủ năng lượng',
+    weaponsSectionTitle: 'Vũ Khí Chiến Thuật (Dùng trong trận)',
+    buildingsSectionTitle: 'Nâng Cấp Nhà & Binh Chủng',
     installApp: 'Tải về điện thoại',
     installMobileGuideTitle: 'Cài đặt Point War về điện thoại',
     installIOSLine1: 'Trên iPhone / iPad (Safari): Nhấn nút Chia sẻ (biểu tượng mũi tên lên) ở thanh dưới.',
@@ -383,6 +401,10 @@ export const I18N: Record<Language, Translations> = {
       bastion: 'Bastion (Diamond)',
       sanctuary: 'Moon Hall (Crescent)',
       arsenal: 'Shock Depot (Triangle)',
+      laser: 'Laser Prism (Triangle)',
+      mortar: 'Heavy Mortar (Diamond)',
+      radar: 'War Beacon (Crescent)',
+      bunker: 'Iron Bunker (Diamond)',
     },
     nodeDescs: {
       outpost: 'Balanced Circle infantry for attack & garrison',
@@ -393,6 +415,10 @@ export const I18N: Record<Language, Translations> = {
       bastion: 'Heavy Diamond shock troops (+32% power)',
       sanctuary: 'Agile Crescent moon blades (+18% speed & power)',
       arsenal: 'Rapid Triangle storm squads (+32% speed, fast rate)',
+      laser: 'Auto-zaps nearby enemy troops with precision laser + Triangle',
+      mortar: 'Lobs high-arc siege shells with wide blast + Diamond',
+      radar: 'Boosts nearby allied bases (+25% rate) + Crescent elites',
+      bunker: 'Ultra-armored bunker (+55% defense, 100 cap) + Diamond',
     },
     difficulties: {
       easy: 'Easy',
@@ -422,13 +448,18 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Upgrade',
     maxLevel: 'Maxed',
     levelLabel: 'Lv',
-    tabClassic: 'Campaign (20)',
-    tabRiver: 'River Maps (12)',
-    tabWorld: 'World Countries (16)',
+    tabClassic: 'Campaign (50)',
+    tabRiver: 'River Maps (50)',
+    tabWorld: 'World Countries (50)',
+    tabConquest: '1000 Maps (850)',
     riverToggle: 'River & Bridges',
     riverOn: 'River & Bridges',
     riverOff: 'Open Plains',
     riverHint: 'Cross bridges at full speed · Wading across rivers or sea slows squads',
+    weaponSelectHint: 'Tap anywhere on the battlefield to fire! Tap weapon again to cancel',
+    weaponNeedEnergy: 'Not enough energy',
+    weaponsSectionTitle: 'Tactical Weapons (Active in Battle)',
+    buildingsSectionTitle: 'Army & Building Upgrades',
     installApp: 'Install on Phone',
     installMobileGuideTitle: 'Install Point War on Your Phone',
     installIOSLine1: 'On iPhone / iPad (Safari): Tap the Share button on the bottom toolbar.',

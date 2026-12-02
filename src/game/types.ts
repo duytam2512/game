@@ -8,9 +8,15 @@ export type NodeKind =
   | 'artillery'
   | 'bastion'
   | 'sanctuary'
-  | 'arsenal';
+  | 'arsenal'
+  | 'laser'
+  | 'mortar'
+  | 'radar'
+  | 'bunker';
 
 export type UnitShape = 'circle' | 'triangle' | 'diamond' | 'crescent';
+
+export type WeaponId = 'airstrike' | 'emp' | 'orbital' | 'paratroop';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'grandmaster';
 
@@ -134,7 +140,7 @@ export interface MapTerrain {
   countryCode?: string;
 }
 
-export type MapCategory = 'campaign' | 'river' | 'world';
+export type MapCategory = 'campaign' | 'river' | 'world' | 'conquest';
 
 export type UpgradeKey =
   | 'speed'
@@ -143,7 +149,9 @@ export type UpgradeKey =
   | 'armor'
   | 'capacity'
   | 'discount'
-  | 'artillery';
+  | 'artillery'
+  | 'weapons'
+  | 'laserTech';
 
 export type PlayerUpgrades = Record<UpgradeKey, number>;
 
@@ -155,6 +163,8 @@ export const DEFAULT_UPGRADES: PlayerUpgrades = {
   capacity: 0,
   discount: 0,
   artillery: 0,
+  weapons: 0,
+  laserTech: 0,
 };
 
 export interface UpgradeDefinition {
@@ -242,10 +252,101 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
     costs: [130, 230, 360, 520, 750],
     bonusPerLevel: 12,
     unitSuffix: '%',
-    nameEn: 'Heavy Artillery',
-    nameVi: 'Pháo Binh Tầm Xa',
-    descEn: 'Boosts artillery fire rate, range, and explosive shell damage.',
-    descVi: 'Tăng tốc độ bắn, tầm bắn và sát thương nổ lan của pháo tầm xa.',
+    nameEn: 'Heavy Artillery & Mortar',
+    nameVi: 'Pháo Tầm Xa & Pháo Cối',
+    descEn: 'Boosts artillery & mortar fire rate, range, and explosive shell damage.',
+    descVi: 'Tăng tốc bắn, tầm bắn và sát thương nổ lan cho Pháo & Pháo Cối.',
+  },
+  {
+    key: 'weapons',
+    maxLevel: 5,
+    costs: [140, 250, 390, 560, 800],
+    bonusPerLevel: 15,
+    unitSuffix: '%',
+    nameEn: 'Tactical Ordnance',
+    nameVi: 'Kho Vũ Khí Chiến Thuật',
+    descEn: 'Boosts Airstrike, EMP, Orbital Laser, Paratroops power & energy recharge.',
+    descVi: 'Tăng sức mạnh & tốc độ hồi năng lượng cho Không kích, EMP, Tia Laser, Nhảy dù.',
+  },
+  {
+    key: 'laserTech',
+    maxLevel: 5,
+    costs: [135, 240, 370, 530, 760],
+    bonusPerLevel: 14,
+    unitSuffix: '%',
+    nameEn: 'Prism & Radar Tech',
+    nameVi: 'Công Nghệ Laser & Radar',
+    descEn: 'Enhances Laser Prism beam power and War Beacon allied production aura.',
+    descVi: 'Tăng sát thương Tháp Laser và hiệu ứng tăng tốc của Đài Chỉ Huy.',
+  },
+];
+
+export interface WeaponDefinition {
+  id: WeaponId;
+  energyCost: number;
+  cooldownSec: number;
+  radius: number;
+  nameEn: string;
+  nameVi: string;
+  shortEn: string;
+  shortVi: string;
+  descEn: string;
+  descVi: string;
+  accent: string;
+}
+
+export const WEAPON_DEFS: WeaponDefinition[] = [
+  {
+    id: 'airstrike',
+    energyCost: 35,
+    cooldownSec: 7,
+    radius: 95,
+    nameEn: 'Artillery Airstrike',
+    nameVi: 'Không Kích Pháo',
+    shortEn: 'Strike',
+    shortVi: 'Không kích',
+    descEn: 'Rains 4 heavy shells on the target zone, shattering enemy squads and garrisons.',
+    descVi: 'Trút 4 quả đạn pháo hạng nặng xuống vùng chọn, tiêu diệt quân địch.',
+    accent: '#ef4444',
+  },
+  {
+    id: 'emp',
+    energyCost: 30,
+    cooldownSec: 8,
+    radius: 120,
+    nameEn: 'EMP Freeze Pulse',
+    nameVi: 'Xung EMP Đóng Băng',
+    shortEn: 'EMP',
+    shortVi: 'EMP',
+    descEn: 'Freezes enemy squads and disables enemy turrets in the blast zone for 5s.',
+    descVi: 'Đóng băng quân địch & vô hiệu hóa tháp pháo trong 5 giây.',
+    accent: '#06b6d4',
+  },
+  {
+    id: 'orbital',
+    energyCost: 50,
+    cooldownSec: 11,
+    radius: 65,
+    nameEn: 'Orbital Laser',
+    nameVi: 'Tia Laser Quỹ Đạo',
+    shortEn: 'Laser',
+    shortVi: 'Laser',
+    descEn: 'Concentrated high-energy beam dealing massive precision damage to any node.',
+    descVi: 'Chiếu tia laser hủy diệt trực diện vào căn cứ hoặc cụm quân địch.',
+    accent: '#8b5cf6',
+  },
+  {
+    id: 'paratroop',
+    energyCost: 40,
+    cooldownSec: 9,
+    radius: 60,
+    nameEn: 'Paratroop Drop',
+    nameVi: 'Chi Viện Nhảy Dù',
+    shortEn: 'Drop',
+    shortVi: 'Nhảy dù',
+    descEn: 'Deploys elite blue paratroopers straight onto any friendly or target node.',
+    descVi: 'Thả ngay biệt đội lính dù xanh xuống tiếp viện hoặc đánh úp mục tiêu.',
+    accent: '#2563eb',
   },
 ];
 
@@ -421,6 +522,10 @@ export interface HudSnapshot {
   playerNodesCaptured: number;
   firstMoveMade: boolean;
   zoom: number;
+  weaponEnergy: number;
+  maxWeaponEnergy: number;
+  activeWeapon: WeaponId | null;
+  weaponCooldowns: Record<WeaponId, number>;
 }
 
 export interface MatchOutcome {
@@ -611,6 +716,42 @@ export const NODE_STATS: Record<
     speedMult: 1.32,
     powerMult: 1.08,
     unitShape: 'triangle',
+  },
+  laser: {
+    baseRadius: 33,
+    baseCap: 62,
+    baseRate: 1.25,
+    defenseMult: 1.12,
+    speedMult: 1.26,
+    powerMult: 1.12,
+    unitShape: 'triangle',
+  },
+  mortar: {
+    baseRadius: 35,
+    baseCap: 74,
+    baseRate: 1.12,
+    defenseMult: 1.24,
+    speedMult: 0.9,
+    powerMult: 1.26,
+    unitShape: 'diamond',
+  },
+  radar: {
+    baseRadius: 33,
+    baseCap: 68,
+    baseRate: 1.6,
+    defenseMult: 1.06,
+    speedMult: 1.24,
+    powerMult: 1.22,
+    unitShape: 'crescent',
+  },
+  bunker: {
+    baseRadius: 35,
+    baseCap: 100,
+    baseRate: 1.22,
+    defenseMult: 1.55,
+    speedMult: 0.86,
+    powerMult: 1.28,
+    unitShape: 'diamond',
   },
 };
 

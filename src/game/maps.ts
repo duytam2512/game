@@ -6,6 +6,12 @@ import {
   NodeKind,
   SkirmishConfig,
 } from './types';
+import {
+  generateConquestSectors,
+  generateExtraCampaignSectors,
+  generateExtraRiverSectors,
+  generateExtraWorldSectors,
+} from './mapGenerator';
 
 export const WORLD_WIDTH = 1200;
 export const WORLD_HEIGHT = 680;
@@ -578,6 +584,7 @@ export const CAMPAIGN_SECTORS: CampaignSector[] = [
       { x: 1035, y: 340, owner: 'neutral', units: 16, kind: 'forge' },
     ],
   },
+  ...generateExtraCampaignSectors(),
 ];
 
 // ==================== SPECIAL RIVER & BRIDGE MAPS ====================
@@ -1209,6 +1216,7 @@ export const RIVER_SECTORS: CampaignSector[] = [
       { x: 715, y: 445, owner: 'neutral', units: 14, kind: 'forge' },
     ],
   },
+  ...generateExtraRiverSectors(),
 ];
 
 // ==================== WORLD COUNTRY-SHAPED MAPS ====================
@@ -2390,12 +2398,16 @@ export const WORLD_SECTORS: CampaignSector[] = [
       { x: 815, y: 345, owner: 'neutral', units: 15, kind: 'spire' },
     ],
   },
+  ...generateExtraWorldSectors(),
 ];
+
+export const CONQUEST_SECTORS: CampaignSector[] = generateConquestSectors(850);
 
 export const ALL_SECTORS: CampaignSector[] = [
   ...CAMPAIGN_SECTORS,
   ...RIVER_SECTORS,
   ...WORLD_SECTORS,
+  ...CONQUEST_SECTORS,
 ];
 
 function pointToSegmentDistSq(
@@ -2529,27 +2541,33 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const pickNeutralKind = (): NodeKind => {
     const r = Math.random();
     if (config.mapStyle === 'fortress') {
-      if (r < 0.22) return 'bastion';
-      if (r < 0.40) return 'citadel';
-      if (r < 0.58) return 'artillery';
-      if (r < 0.74) return 'sanctuary';
-      if (r < 0.88) return 'forge';
-      return 'outpost';
+      if (r < 0.16) return 'bunker';
+      if (r < 0.30) return 'bastion';
+      if (r < 0.44) return 'citadel';
+      if (r < 0.58) return 'mortar';
+      if (r < 0.72) return 'artillery';
+      if (r < 0.84) return 'laser';
+      return 'radar';
     }
     if (config.mapStyle === 'blitz') {
-      if (r < 0.28) return 'arsenal';
-      if (r < 0.52) return 'spire';
-      if (r < 0.72) return 'sanctuary';
-      if (r < 0.86) return 'forge';
-      return 'artillery';
+      if (r < 0.24) return 'arsenal';
+      if (r < 0.44) return 'spire';
+      if (r < 0.62) return 'sanctuary';
+      if (r < 0.78) return 'radar';
+      if (r < 0.90) return 'laser';
+      return 'forge';
     }
-    if (r < 0.16) return 'outpost';
-    if (r < 0.30) return 'forge';
-    if (r < 0.44) return 'spire';
-    if (r < 0.58) return 'sanctuary';
-    if (r < 0.72) return 'arsenal';
-    if (r < 0.84) return 'bastion';
-    if (r < 0.93) return 'artillery';
+    if (r < 0.10) return 'outpost';
+    if (r < 0.20) return 'forge';
+    if (r < 0.30) return 'spire';
+    if (r < 0.40) return 'sanctuary';
+    if (r < 0.50) return 'arsenal';
+    if (r < 0.60) return 'bastion';
+    if (r < 0.68) return 'laser';
+    if (r < 0.76) return 'mortar';
+    if (r < 0.84) return 'radar';
+    if (r < 0.92) return 'bunker';
+    if (r < 0.96) return 'artillery';
     return 'citadel';
   };
 
@@ -2576,9 +2594,9 @@ export function generateSkirmishMap(config: SkirmishConfig): {
 
     const kind = pickNeutralKind();
     const baseUnits =
-      kind === 'citadel' || kind === 'bastion'
+      kind === 'citadel' || kind === 'bastion' || kind === 'bunker'
         ? 16 + Math.floor(Math.random() * 10)
-        : kind === 'forge' || kind === 'sanctuary'
+        : kind === 'forge' || kind === 'sanctuary' || kind === 'radar'
           ? 11 + Math.floor(Math.random() * 8)
           : 7 + Math.floor(Math.random() * 8);
 
@@ -2604,13 +2622,13 @@ export function generateTitleDemoMap(): NodeBlueprint[] {
     { x: 520, y: 150, owner: 'player', units: 32, kind: 'sanctuary' },
     { x: 1050, y: 165, owner: 'crimson', units: 32, kind: 'bastion' },
     { x: 560, y: 540, owner: 'amber', units: 32, kind: 'arsenal' },
-    { x: 1040, y: 520, owner: 'emerald', units: 32, kind: 'artillery' },
-    { x: 785, y: 340, owner: 'neutral', units: 22, kind: 'citadel' },
-    { x: 645, y: 270, owner: 'neutral', units: 10, kind: 'forge' },
+    { x: 1040, y: 520, owner: 'emerald', units: 32, kind: 'mortar' },
+    { x: 785, y: 340, owner: 'neutral', units: 22, kind: 'radar' },
+    { x: 645, y: 270, owner: 'neutral', units: 10, kind: 'laser' },
     { x: 920, y: 265, owner: 'neutral', units: 12, kind: 'sanctuary' },
     { x: 650, y: 425, owner: 'neutral', units: 12, kind: 'arsenal' },
-    { x: 920, y: 420, owner: 'neutral', units: 10, kind: 'bastion' },
-    { x: 785, y: 155, owner: 'neutral', units: 11, kind: 'outpost' },
+    { x: 920, y: 420, owner: 'neutral', units: 10, kind: 'bunker' },
+    { x: 785, y: 155, owner: 'neutral', units: 11, kind: 'artillery' },
     { x: 785, y: 525, owner: 'neutral', units: 11, kind: 'outpost' },
     { x: 1085, y: 340, owner: 'neutral', units: 14, kind: 'spire' },
   ];
