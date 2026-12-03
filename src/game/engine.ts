@@ -822,17 +822,26 @@ export class PointWarEngine {
           : isCompact
             ? safe.bottom + 54
             : 56;
-    const padSide = this.isDemo
+    const padLeft = this.isDemo
       ? isPhonePortrait
         ? Math.max(4, safe.left, safe.right)
         : Math.max(14, safe.left, safe.right)
       : isPhonePortrait
-        ? Math.max(4, safe.left, safe.right)
+        ? Math.max(58, safe.left + 54)
         : isCompact
-          ? Math.max(10, safe.left, safe.right)
-          : Math.max(28, safe.left, safe.right);
+          ? Math.max(62, safe.left + 56)
+          : Math.max(76, safe.left + 64);
+    const padRight = this.isDemo
+      ? isPhonePortrait
+        ? Math.max(4, safe.left, safe.right)
+        : Math.max(14, safe.left, safe.right)
+      : isPhonePortrait
+        ? Math.max(6, safe.right)
+        : isCompact
+          ? Math.max(12, safe.right)
+          : Math.max(28, safe.right);
 
-    const availW = Math.max(200, w - padSide * 2);
+    const availW = Math.max(200, w - padLeft - padRight);
     const availH = Math.max(180, h - padTop - padBottom);
 
     this.applyPortraitOrientation(availW, availH);
@@ -843,7 +852,7 @@ export class PointWarEngine {
 
     this.baseScale = Math.min(1.48, availW / boundsW, availH / boundsH);
     this.baseOffsetX =
-      padSide + (availW - boundsW * this.baseScale) * 0.5 - bounds.minX * this.baseScale;
+      padLeft + (availW - boundsW * this.baseScale) * 0.5 - bounds.minX * this.baseScale;
     this.baseOffsetY =
       padTop + (availH - boundsH * this.baseScale) * 0.5 - bounds.minY * this.baseScale;
     this.applyViewTransform();

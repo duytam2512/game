@@ -262,73 +262,79 @@ export function GameHud({
         )}
       </div>
 
-      {/* Bottom Perimeter Thumb Dock + Tactical Weapons Bar */}
-      <div className="flex flex-col gap-1.5 sm:gap-2">
-        {/* Compact Tactical Weapons Strip */}
-        <div className="flex items-center justify-between sm:justify-start gap-2 pointer-events-auto">
-          <div className="surface-hud rounded-xl sm:rounded-lg px-2 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none max-w-full">
-            {/* Weapon Energy Meter */}
-            <div className="flex flex-col justify-center pr-1.5 sm:pr-2 border-r border-[#1f2429]/20 shrink-0 min-w-[52px] sm:min-w-[64px]">
-              <div className="flex items-center justify-between gap-1 text-[10px] font-mono-num font-bold text-[#1f2429]">
-                <Zap className="w-3 h-3 text-[#d97706] fill-[#f59e0b]" />
-                <span>{Math.floor(hud.weaponEnergy)}</span>
-              </div>
-              <div className="mt-1 h-1.5 w-full bg-[#dcdcd2] rounded-sm overflow-hidden border border-[#1f2429]/60">
-                <div
-                  className="h-full bg-[#f59e0b] transition-[width] duration-150"
-                  style={{ width: `${energyPct}%` }}
-                />
-              </div>
+      {/* Middle Perimeter: Slim Vertical Tactical Weapons Rail (Left Edge) */}
+      <div className="flex-1 min-h-0 flex items-center justify-start py-1.5">
+        <div
+          className="surface-hud pointer-events-auto rounded-xl sm:rounded-lg p-1 flex flex-col items-center gap-1 w-[44px] sm:w-[48px] max-h-full overflow-y-auto scrollbar-none"
+          aria-label={t.weaponsSectionTitle}
+        >
+          {/* Compact Weapon Energy Meter */}
+          <div
+            className="w-full flex flex-col items-center pb-1 border-b border-[#1f2429]/15 shrink-0"
+            title={`${language === 'vi' ? 'Năng lượng' : 'Energy'}: ${Math.floor(hud.weaponEnergy)}/${hud.maxWeaponEnergy}`}
+          >
+            <div className="flex items-center justify-center gap-0.5 text-[9px] font-mono-num font-bold text-[#1f2429] leading-none">
+              <Zap className="w-2.5 h-2.5 text-[#d97706] fill-[#f59e0b] shrink-0" />
+              <span>{Math.floor(hud.weaponEnergy)}</span>
             </div>
+            <div className="mt-1 h-1 w-full bg-[#dcdcd2] rounded-xs overflow-hidden border border-[#1f2429]/60">
+              <div
+                className="h-full bg-[#f59e0b] transition-[width] duration-150"
+                style={{ width: `${energyPct}%` }}
+              />
+            </div>
+          </div>
 
-            {/* 4 Tactical Weapons */}
-            {WEAPON_DEFS.map((w, idx) => {
-              const Icon = WEAPON_ICON[w.id];
-              const cd = hud.weaponCooldowns[w.id] ?? 0;
-              const isArmed = hud.activeWeapon === w.id;
-              const ready = cd <= 0.05 && hud.weaponEnergy >= w.energyCost;
-              const label = language === 'vi' ? w.shortVi : w.shortEn;
+          {/* 4 Compact Tactical Weapons */}
+          {WEAPON_DEFS.map((w, idx) => {
+            const Icon = WEAPON_ICON[w.id];
+            const cd = hud.weaponCooldowns[w.id] ?? 0;
+            const isArmed = hud.activeWeapon === w.id;
+            const ready = cd <= 0.05 && hud.weaponEnergy >= w.energyCost;
+            const fullName = language === 'vi' ? w.nameVi : w.nameEn;
+            const desc = language === 'vi' ? w.descVi : w.descEn;
 
-              return (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => onSelectWeapon(w.id)}
-                  disabled={!ready && !isArmed}
-                  title={`${language === 'vi' ? w.nameVi : w.nameEn} (${w.energyCost}) — ${language === 'vi' ? w.descVi : w.descEn}`}
-                  className={`relative min-h-[38px] sm:min-h-[40px] px-2 sm:px-2.5 rounded-lg border-[1.5px] text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 touch-manipulation ${
+            return (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => onSelectWeapon(w.id)}
+                disabled={!ready && !isArmed}
+                aria-label={`${fullName} (${w.energyCost})`}
+                title={`${fullName} [${idx + 4}] (${w.energyCost}) — ${desc}`}
+                className={`relative w-full min-h-[34px] sm:min-h-[36px] py-1 px-0.5 rounded-lg border-[1.5px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all shrink-0 touch-manipulation ${
+                  isArmed
+                    ? 'bg-[#1f2429] text-white border-[#f59e0b] ring-2 ring-[#f59e0b]/70 scale-[1.03] cursor-pointer'
+                    : ready
+                      ? 'bg-[#f7f6f0] hover:bg-[#efeee6] text-[#1f2429] border-[#1f2429] shadow-[1.5px_1.5px_0_#1f2429] cursor-pointer'
+                      : 'bg-[#e6e7df] text-[#7a848e] border-[#1f2429]/30 opacity-65 cursor-not-allowed'
+                }`}
+              >
+                <Icon
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: isArmed ? '#fde047' : ready ? w.accent : '#7a848e' }}
+                />
+                <span
+                  className={`font-mono-num text-[9px] leading-none px-0.5 rounded ${
                     isArmed
-                      ? 'bg-[#1f2429] text-white border-[#f59e0b] ring-2 ring-[#f59e0b]/70 scale-[1.03] cursor-pointer'
-                      : ready
-                        ? 'bg-[#f7f6f0] hover:bg-[#efeee6] text-[#1f2429] border-[#1f2429] shadow-[1.5px_1.5px_0_#1f2429] cursor-pointer'
-                        : 'bg-[#e6e7df] text-[#7a848e] border-[#1f2429]/30 opacity-65 cursor-not-allowed'
+                      ? 'text-[#fde047]'
+                      : cd > 0.05
+                        ? 'text-[#b45309]'
+                        : ready
+                          ? 'text-[#4f5963]'
+                          : 'text-[#7a848e]'
                   }`}
                 >
-                  <Icon
-                    className="w-3.5 h-3.5 shrink-0"
-                    style={{ color: isArmed ? '#fde047' : ready ? w.accent : '#7a848e' }}
-                  />
-                  <span>{label}</span>
-                  <span
-                    className={`font-mono-num text-[10px] px-1 rounded ${
-                      isArmed
-                        ? 'bg-[#f59e0b] text-[#1f2429]'
-                        : ready
-                          ? 'bg-[#ecebe3] text-[#4f5963]'
-                          : 'text-[#7a848e]'
-                    }`}
-                  >
-                    {cd > 0.05 ? `${Math.ceil(cd)}s` : w.energyCost}
-                  </span>
-                  <span className="hidden lg:inline text-[9px] text-[#7a848e] font-mono-num">
-                    ({idx + 4})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {cd > 0.05 ? `${Math.ceil(cd)}s` : w.energyCost}
+                </span>
+              </button>
+            );
+          })}
         </div>
+      </div>
 
+      {/* Bottom Perimeter Thumb Dock */}
+      <div className="flex flex-col gap-1.5 sm:gap-2">
         {/* Standard Action & Context Bar */}
         <div className="flex items-end justify-between gap-2 sm:gap-3">
           <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-1.5 sm:gap-2 pointer-events-auto">
