@@ -252,14 +252,35 @@ export function GameHud({
         </div>
 
         {/* Armed Tactical Weapon Targeting Banner */}
-        {hud.activeWeapon && (
-          <div className="flex justify-center pointer-events-none">
-            <div className="pointer-events-auto bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#f59e0b] shadow-[2px_2px_0_#1f2429] rounded-lg px-3 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#f59e0b] animate-pulse shrink-0" />
-              <span>{t.weaponSelectHint}</span>
+        {hud.activeWeapon && (() => {
+          const armedDef = WEAPON_DEFS.find((w) => w.id === hud.activeWeapon);
+          const ArmedIcon = armedDef ? WEAPON_ICON[armedDef.id] : Crosshair;
+          const armedName = armedDef
+            ? language === 'vi'
+              ? armedDef.nameVi
+              : armedDef.nameEn
+            : '';
+          return (
+            <div className="flex justify-center pointer-events-none">
+              <div className="pointer-events-auto bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#f59e0b] shadow-[2px_2px_0_#1f2429] rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-2 max-w-[92vw]">
+                <ArmedIcon
+                  className="w-3.5 h-3.5 shrink-0 animate-pulse"
+                  style={{ color: armedDef?.accent ?? '#f59e0b' }}
+                />
+                <span className="truncate">
+                  <span className="text-[#fde047]">{armedName}:</span> {t.weaponSelectHint}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectWeapon(hud.activeWeapon!)}
+                  className="ml-1 px-2 py-0.5 rounded bg-[#f59e0b] hover:bg-[#fbbf24] text-[#1f2429] text-[10px] sm:text-[11px] font-bold shrink-0 cursor-pointer touch-manipulation"
+                >
+                  {language === 'vi' ? 'Hủy' : 'Cancel'}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Middle Perimeter: Slim Vertical Tactical Weapons Rail (Left Edge) */}
@@ -301,15 +322,19 @@ export function GameHud({
                 onClick={() => onSelectWeapon(w.id)}
                 disabled={!ready && !isArmed}
                 aria-label={`${fullName} (${w.energyCost})`}
+                aria-pressed={isArmed}
                 title={`${fullName} [${idx + 4}] (${w.energyCost}) — ${desc}`}
                 className={`relative w-full min-h-[34px] sm:min-h-[36px] py-1 px-0.5 rounded-lg border-[1.5px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all shrink-0 touch-manipulation ${
                   isArmed
-                    ? 'bg-[#1f2429] text-white border-[#f59e0b] ring-2 ring-[#f59e0b]/70 scale-[1.03] cursor-pointer'
+                    ? 'bg-[#1f2429] text-white border-[#f59e0b] ring-2 ring-[#f59e0b] scale-[1.04] cursor-pointer'
                     : ready
                       ? 'bg-[#f7f6f0] hover:bg-[#efeee6] text-[#1f2429] border-[#1f2429] shadow-[1.5px_1.5px_0_#1f2429] cursor-pointer'
                       : 'bg-[#e6e7df] text-[#7a848e] border-[#1f2429]/30 opacity-65 cursor-not-allowed'
                 }`}
               >
+                {isArmed && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#f59e0b] border border-[#1f2429] animate-ping" />
+                )}
                 <Icon
                   className="w-3.5 h-3.5 shrink-0"
                   style={{ color: isArmed ? '#fde047' : ready ? w.accent : '#7a848e' }}

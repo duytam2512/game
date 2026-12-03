@@ -164,6 +164,8 @@ export class PointWarEngine {
   private weaponEnergy = 45;
   private readonly maxWeaponEnergy = 100;
   private activeWeapon: WeaponId | null = null;
+  private isAimingWeapon = false;
+  private hasPointerHover = false;
   private weaponCooldowns: Record<WeaponId, number> = {
     airstrike: 0,
     emp: 0,
@@ -439,6 +441,7 @@ export class PointWarEngine {
     if (this.isDemo || this.paused || this.matchEnded) return;
     if (this.activeWeapon) {
       this.activeWeapon = null;
+      this.isAimingWeapon = false;
       this.emitHudNow();
       return;
     }
@@ -936,6 +939,7 @@ export class PointWarEngine {
       this.isTouchPinching = true;
       this.isDragging = false;
       this.isPanningView = false;
+      this.isAimingWeapon = false;
       this.dragDidSweepOrLeave = false;
       this.dragStartNodeId = null;
       this.activePointerId = null;
@@ -1023,6 +1027,7 @@ export class PointWarEngine {
         this.isPinching = true;
         this.isDragging = false;
         this.isPanningView = false;
+        this.isAimingWeapon = false;
         this.dragDidSweepOrLeave = false;
         this.dragStartNodeId = null;
         this.activePointerId = null;
@@ -1039,11 +1044,16 @@ export class PointWarEngine {
     const pt = this.screenToWorld(e.clientX, e.clientY);
     this.pointerWorldX = pt.x;
     this.pointerWorldY = pt.y;
+    this.hasPointerHover = true;
 
-    // If a tactical weapon is armed, fire at tapped world coordinates
+    // If a tactical weapon is armed, enter smooth aim mode and fire on release at the chosen area
     if (this.activeWeapon) {
-      this.triggerWeaponAt(this.activeWeapon, pt.x, pt.y);
-      this.activePointerId = null;
+      this.isAimingWeapon = true;
+      this.isDragging = false;
+      this.isPanningView = false;
+      this.dragDidSweepOrLeave = false;
+      this.dragStartNodeId = null;
+      this.selectedIds.clear();
       return;
     }
 
@@ -1132,6 +1142,11 @@ export class PointWarEngine {
     const pt = this.screenToWorld(e.clientX, e.clientY);
     this.pointerWorldX = pt.x;
     this.pointerWorldY = pt.y;
+    this.hasPointerHover = true;
+
+    if (this.isAimingWeapon && this.activeWeapon) {
+      return;
+    }
 
     const hit = this.findNodeAt(pt.x, pt.y, 20);
     this.hoveredNodeId = hit ? hit.id : null;
@@ -1177,9 +1192,23 @@ export class PointWarEngine {
       this.activePointerId = null;
       this.isDragging = false;
       this.isPanningView = false;
+      this.isAimingWeapon = false;
       this.dragDidSweepOrLeave = false;
       this.dragStartNodeId = null;
       this.emitHudNow();
+      return;
+    }
+
+    if (this.isAimingWeapon) {
+      if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+      this.isAimingWeapon = false;
+      this.activePointerId = null;
+      if (!this.paused && !this.matchEnded && this.activeWeapon) {
+        const aimPt = this.screenToWorld(e.clientX, e.clientY);
+        this.pointerWorldX = aimPt.x;
+        this.pointerWorldY = aimPt.y;
+        this.triggerWeaponAt(this.activeWeapon, aimPt.x, aimPt.y);
+      }
       return;
     }
 
@@ -1241,6 +1270,7 @@ export class PointWarEngine {
 
   setActiveWeapon(weapon: WeaponId | null) {
     if (this.isDemo || this.paused || this.matchEnded) return;
+    this.isAimingWeapon = false;
     if (!weapon || this.activeWeapon === weapon) {
       this.activeWeapon = null;
       this.emitHudNow();
@@ -1254,7 +1284,16 @@ export class PointWarEngine {
     }
     this.activeWeapon = weapon;
     this.isDragging = false;
+    this.isPanningView = false;
     this.selectedIds.clear();
+
+    // Place initial reticle visibly inside the battlefield so mobile/sidebar clicks immediately show blast radius
+    const screenX = this.pointerWorldX * this.scale + this.offsetX;
+    if (!this.hasPointerHover || screenX < 92) {
+      const centerWorld = this.screenToWorld(this.viewWidth * 0.54, this.viewHeight * 0.5);
+      this.pointerWorldX = centerWorld.x;
+      this.pointerWorldY = centerWorld.y;
+    }
     this.emitHudNow();
   }
 
@@ -2942,34 +2981,93 @@ export class PointWarEngine {
     // 9.5 Dynamic Weather Precipitation Layer (persists across all nodes)
     this.drawWeatherPrecipitation(ctx);
 
-    // 10. Armed tactical weapon targeting reticle
+    // 10. Armed tactical weapon targeting zone & affected-node preview
     if (!this.isDemo && !this.paused && this.activeWeapon) {
       const def = WEAPON_DEFS.find((w) => w.id === this.activeWeapon);
       if (def) {
+        const tx = this.pointerWorldX;
+        const ty = this.pointerWorldY;
+        const pulse = 0.5 + 0.5 * Math.sin(this.ambientTime * 6.5);
+
+        // Highlight nodes inside the target zone
+        if (def.id === 'paratroop') {
+          const dropNode =
+            this.findNodeAt(tx, ty, 65) ??
+            this.nodes
+              .slice()
+              .sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0];
+          if (dropNode) {
+            const nr = this.getVisualRadius(dropNode) + 8 + pulse * 4;
+            ctx.save();
+            ctx.strokeStyle = def.accent;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(dropNode.x, dropNode.y, nr, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          const hitRangeExtra = def.id === 'emp' ? def.radius : def.id === 'orbital' ? 74 : def.radius + 14;
+          for (const node of this.nodes) {
+            if (node.owner === 'player') continue;
+            const d = Math.hypot(node.x - tx, node.y - ty);
+            if (d <= hitRangeExtra + node.radius * 0.55) {
+              const nr = this.getVisualRadius(node) + 8 + pulse * 3.5;
+              ctx.save();
+              ctx.strokeStyle = def.accent;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(node.x, node.y, nr, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+
         ctx.save();
-        ctx.translate(this.pointerWorldX, this.pointerWorldY);
+        ctx.translate(tx, ty);
         ctx.strokeStyle = def.accent;
         ctx.fillStyle = def.accent;
-        ctx.globalAlpha = 0.14;
+        ctx.globalAlpha = 0.16 + pulse * 0.05;
         ctx.beginPath();
         ctx.arc(0, 0, def.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 6]);
-        ctx.lineDashOffset = -this.ambientTime * 28;
+        ctx.globalAlpha = 0.92;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([9, 6]);
+        ctx.lineDashOffset = -this.ambientTime * 34;
         ctx.beginPath();
         ctx.arc(0, 0, def.radius, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.setLineDash([]);
         ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.45;
         ctx.beginPath();
-        ctx.moveTo(-14, 0);
-        ctx.lineTo(14, 0);
-        ctx.moveTo(0, -14);
-        ctx.lineTo(0, 14);
+        ctx.arc(0, 0, def.radius * (0.45 + pulse * 0.12), 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(-5, 0);
+        ctx.moveTo(5, 0);
+        ctx.lineTo(16, 0);
+        ctx.moveTo(0, -16);
+        ctx.lineTo(0, -5);
+        ctx.moveTo(0, 5);
+        ctx.lineTo(0, 16);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#141920';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
@@ -3759,44 +3857,70 @@ export class PointWarEngine {
       ctx.save();
       ctx.translate(node.x, node.y);
 
-      // 1. Offset architectural ink shadow beneath circular base pad
-      ctx.fillStyle = 'rgba(31, 36, 41, 0.24)';
+      // 1. Offset architectural ink shadow + faction aura halo beneath circular base pad
+      ctx.fillStyle = 'rgba(20, 25, 32, 0.25)';
       ctx.beginPath();
-      ctx.ellipse(2 * boost, 6 * boost, r + 2.5 * boost, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.ellipse(2 * boost, 6 * boost, r + 3 * boost, r * 0.94, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Crisp ivory-paper circular foundation pad with dark charcoal ink rim
-      ctx.fillStyle = isNeutral ? '#ecebe3' : '#f7f6f0';
+      if (!isNeutral) {
+        ctx.fillStyle = vis.glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6.5 * boost, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. High-contrast faction-tinted foundation pad
+      if (isNeutral) {
+        const neutGrad = ctx.createRadialGradient(0, -r * 0.2, 2, 0, 0, r + 1.5 * boost);
+        neutGrad.addColorStop(0, '#eef2f6');
+        neutGrad.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = neutGrad;
+      } else {
+        const padGrad = ctx.createRadialGradient(0, -r * 0.15, 2, 0, 0, r + 1.5 * boost);
+        padGrad.addColorStop(0, '#ffffff');
+        padGrad.addColorStop(0.55, vis.bright);
+        padGrad.addColorStop(1, vis.color);
+        ctx.fillStyle = padGrad;
+      }
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5 * boost, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#1f2429';
+      // Bold solid faction perimeter band + crisp dark ink outline
+      ctx.strokeStyle = node.hitFlash > 0.15 ? '#ffffff' : isNeutral ? '#64748b' : vis.color;
+      ctx.lineWidth = (node.kind === 'citadel' ? 4.8 : 4.1) * Math.min(1.4, boost);
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 0.8 * boost, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#141920';
       ctx.lineWidth = 2.2 * Math.min(1.4, boost);
       ctx.beginPath();
-      ctx.arc(0, 0, r + 1.5 * boost, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 1.8 * boost, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Inner colored faction perimeter band
-      ctx.strokeStyle = node.hitFlash > 0.15 ? '#ffffff' : vis.color;
-      ctx.lineWidth = (node.kind === 'citadel' ? 3.5 : 2.8) * Math.min(1.4, boost);
-      ctx.beginPath();
-      ctx.arc(0, 0, r - 1.6 * boost, 0, Math.PI * 2);
-      ctx.stroke();
+      if (!isNeutral) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 1.4 * Math.min(1.3, boost);
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 3.6 * boost, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Production capacity progress arc around inner pad
       if (!isNeutral) {
         const cap = this.getNodeCap(node);
         const fillFrac = Math.min(1, node.units / cap);
         ctx.strokeStyle = vis.dark;
-        ctx.lineWidth = 2.5 * Math.min(1.35, boost);
+        ctx.lineWidth = 2.6 * Math.min(1.35, boost);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, r - 5.2 * boost, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
+        ctx.arc(0, 0, r - 5.8 * boost, -Math.PI * 0.5, -Math.PI * 0.5 + fillFrac * Math.PI * 2);
         ctx.stroke();
       }
 
-      // 3. Architectural Pen-and-Ink House Structure
+      // 3. Architectural Pen-and-Ink House Structure / Crest
       this.drawHouseStructure(ctx, node, r, vis);
 
       // Hit flash overlay across pad
@@ -3809,16 +3933,16 @@ export class PointWarEngine {
 
       // 4. High-contrast Charcoal Ink Unit Count Plaque anchored cleanly at the foot of each house
       const countText = String(Math.floor(node.units));
-      const fontSize = Math.round((node.kind === 'citadel' ? 15 : 14.5) * textBoost * 10) / 10;
+      const fontSize = Math.round((node.kind === 'citadel' ? 14.5 : 14) * textBoost * 10) / 10;
       ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
       const textW = ctx.measureText(countText).width;
-      const plaqueW = Math.max(34 * textBoost, textW + 16 * textBoost);
-      const plaqueH = 22 * textBoost;
-      const plaqueY = r * 0.74;
+      const plaqueW = Math.max(32 * textBoost, textW + 14 * textBoost);
+      const plaqueH = 19.5 * textBoost;
+      const plaqueY = r * 0.77;
 
-      ctx.fillStyle = isNeutral ? '#2b333b' : '#181d22';
-      ctx.strokeStyle = isNeutral ? '#f7f6f0' : vis.color;
-      ctx.lineWidth = 2.1 * Math.min(1.4, textBoost);
+      ctx.fillStyle = isNeutral ? '#334155' : '#141920';
+      ctx.strokeStyle = isNeutral ? '#e2e8f0' : vis.color;
+      ctx.lineWidth = 2.4 * Math.min(1.4, textBoost);
       ctx.beginPath();
       ctx.roundRect(-plaqueW * 0.5, plaqueY - plaqueH * 0.5, plaqueW, plaqueH, 5.5 * textBoost);
       ctx.fill();
@@ -3835,7 +3959,7 @@ export class PointWarEngine {
         const startX = -((node.level - 1) * starGap) * 0.5;
         const starY = plaqueY + plaqueH * 0.5 + 6.5 * starBoost;
         for (let l = 0; l < node.level; l++) {
-          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.9 * starBoost, '#d97706');
+          this.drawMiniStar(ctx, startX + l * starGap, starY, 3.9 * starBoost, '#f59e0b');
         }
       }
 
@@ -3880,19 +4004,19 @@ export class PointWarEngine {
     vis: { color: string; bright: string; dark: string }
   ) {
     const isNeutral = node.owner === 'neutral';
-    const ivory = isNeutral ? '#ebeae1' : '#fbfaf5';
-    const silver = isNeutral ? '#d6d3d1' : '#e2e8f0';
-    const primary = isNeutral ? '#78716c' : vis.color;
-    const secondary = isNeutral ? '#44403c' : vis.dark;
-    const brightAccent = isNeutral ? '#d6d3d1' : vis.bright;
-    const gold = '#f59e0b';
-    const goldBright = '#fef08a';
+    const ivory = isNeutral ? '#e2e8f0' : '#ffffff';
+    const silver = isNeutral ? '#cbd5e1' : '#e2e8f0';
+    const primary = isNeutral ? '#64748b' : vis.color;
+    const secondary = isNeutral ? '#334155' : vis.dark;
+    const brightAccent = isNeutral ? '#cbd5e1' : vis.bright;
+    const gold = isNeutral ? '#94a3b8' : '#f59e0b';
+    const goldBright = isNeutral ? '#e2e8f0' : '#fef08a';
     const ink = '#141920';
-    const goldTrim = node.level >= 2;
-    const d = Math.max(0.95, r / 27);
-    const lw = Math.min(1.38, d);
+    const goldTrim = !isNeutral && node.level >= 2;
+    const d = Math.max(0.98, r / 26);
+    const lw = Math.min(1.42, d);
 
-    // Player uses their selected Football Club Logo across bases, while rivals/neutrals use building archetype logos
+    // Player uses their selected Club Logo across bases, while rivals/neutrals use building archetype logos
     const crestIdx =
       node.owner === 'player'
         ? this.playerClubLogoIndex
@@ -3901,12 +4025,13 @@ export class PointWarEngine {
     const makeTeamGrad = (span: number) => {
       const g = ctx.createLinearGradient(-span, -span, span, span);
       g.addColorStop(0, brightAccent);
-      g.addColorStop(0.28, primary);
+      g.addColorStop(0.24, primary);
       g.addColorStop(1, secondary);
       return g;
     };
 
     const makeGoldGrad = (span: number) => {
+      if (isNeutral) return '#cbd5e1';
       const g = ctx.createLinearGradient(-span, -span, span, span);
       g.addColorStop(0, goldBright);
       g.addColorStop(0.5, gold);
@@ -3914,10 +4039,16 @@ export class PointWarEngine {
       return g;
     };
 
+    const makeCrestRim = (span: number) => {
+      if (isNeutral) return '#e2e8f0';
+      if (goldTrim) return makeGoldGrad(span);
+      return '#ffffff';
+    };
+
     const drawGlossOverlay = (span: number) => {
       const gloss = ctx.createLinearGradient(-span, -span, span * 0.4, span * 0.4);
-      gloss.addColorStop(0, 'rgba(255,255,255,0.42)');
-      gloss.addColorStop(0.6, 'rgba(255,255,255,0.06)');
+      gloss.addColorStop(0, 'rgba(255,255,255,0.34)');
+      gloss.addColorStop(0.55, 'rgba(255,255,255,0.05)');
       gloss.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = gloss;
       ctx.beginPath();
@@ -3942,19 +4073,18 @@ export class PointWarEngine {
     const drawBallIcon = (cx: number, cy: number, br: number) => {
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.beginPath();
       ctx.arc(cx, cy, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Classic soccer ball center pentagon + panel seams
       ctx.fillStyle = ink;
       ctx.beginPath();
       for (let i = 0; i < 5; i++) {
         const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
-        const px = cx + Math.cos(a) * br * 0.44;
-        const py = cy + Math.sin(a) * br * 0.44;
+        const px = cx + Math.cos(a) * br * 0.46;
+        const py = cy + Math.sin(a) * br * 0.46;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -3962,7 +4092,7 @@ export class PointWarEngine {
       ctx.fill();
 
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 0.9 * lw;
+      ctx.lineWidth = 0.95 * lw;
       for (let i = 0; i < 5; i++) {
         const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
         ctx.beginPath();
@@ -3975,7 +4105,7 @@ export class PointWarEngine {
     const drawCrown = (cx: number, cy: number, cw: number, ch: number) => {
       ctx.fillStyle = makeGoldGrad(cw * 0.6);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(cx - cw * 0.5, cy);
@@ -3994,7 +4124,7 @@ export class PointWarEngine {
       if (isNeutral || node.level < 2) return;
       ctx.save();
       ctx.strokeStyle = goldBright;
-      ctx.lineWidth = 2.1 * lw;
+      ctx.lineWidth = 2.2 * lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 1 * d, span, Math.PI * 0.68, Math.PI * 1.22);
@@ -4006,13 +4136,13 @@ export class PointWarEngine {
     };
 
     ctx.save();
-    ctx.translate(0, -5.5 * d);
-    drawLaurelSprigs(r * 0.72);
+    ctx.translate(0, -6.5 * d);
+    drawLaurelSprigs(r * 0.74);
 
     if (crestIdx === 0) {
-      // 0: Striped Royal Heater Shield + Gold Banner + Star
-      const sw = r * 1.14;
-      const sh = r * 1.26;
+      // 0: Striped Royal Heater Shield + Banner + Crown Star
+      const sw = r * 1.18;
+      const sh = r * 1.28;
       drawShieldShape(sw, sh);
       ctx.fillStyle = makeTeamGrad(sw * 0.6);
       ctx.fill();
@@ -4021,36 +4151,36 @@ export class PointWarEngine {
       drawShieldShape(sw, sh);
       ctx.clip();
       ctx.fillStyle = ivory;
-      ctx.fillRect(-sw * 0.17, -sh * 0.6, sw * 0.34, sh * 1.3);
+      ctx.fillRect(-sw * 0.13, -sh * 0.6, sw * 0.26, sh * 1.3);
       ctx.fillStyle = secondary;
-      ctx.fillRect(sw * 0.17, -sh * 0.6, sw * 0.38, sh * 1.3);
+      ctx.fillRect(sw * 0.13, -sh * 0.6, sw * 0.4, sh * 1.3);
       ctx.fillStyle = ink;
-      ctx.fillRect(-sw * 0.5, -3.5 * d, sw, 7 * d);
+      ctx.fillRect(-sw * 0.5, -3.2 * d, sw, 6.4 * d);
       ctx.fillStyle = gold;
-      ctx.fillRect(-sw * 0.5, -3.5 * d, sw, 1.4 * d);
-      ctx.fillRect(-sw * 0.5, 2.2 * d, sw, 1.4 * d);
+      ctx.fillRect(-sw * 0.5, -3.2 * d, sw, 1.3 * d);
+      ctx.fillRect(-sw * 0.5, 2.0 * d, sw, 1.3 * d);
       drawGlossOverlay(sw * 0.6);
       ctx.restore();
 
       drawShieldShape(sw, sh);
-      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
-      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.strokeStyle = makeCrestRim(sw * 0.6);
+      ctx.lineWidth = 2.8 * lw;
       ctx.stroke();
       drawShieldShape(sw, sh);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.4 * lw;
       ctx.stroke();
 
-      drawBallIcon(0, 0.2 * d, 5.4 * d);
-      this.drawMiniStar(ctx, 0, -sh * 0.58, 4.6 * d, goldBright);
+      drawBallIcon(0, 0.2 * d, 5.5 * d);
+      this.drawMiniStar(ctx, 0, -sh * 0.58, 4.7 * d, goldBright);
     } else if (crestIdx === 1) {
-      // 1: Imperial Crowned Club Medallion
-      const cr = r * 0.64;
-      drawCrown(0, -cr * 0.88, r * 0.74, r * 0.38);
+      // 1: Imperial Crowned Medallion (Team Color Field + Crisp White Sash)
+      const cr = r * 0.66;
+      drawCrown(0, -cr * 0.88, r * 0.78, r * 0.4);
 
-      ctx.fillStyle = ivory;
-      ctx.strokeStyle = makeGoldGrad(cr);
-      ctx.lineWidth = 3.2 * lw;
+      ctx.fillStyle = makeTeamGrad(cr);
+      ctx.strokeStyle = makeCrestRim(cr);
+      ctx.lineWidth = 3.1 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
@@ -4058,10 +4188,10 @@ export class PointWarEngine {
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(0, 0, cr - 2.6 * d, 0, Math.PI * 2);
+      ctx.arc(0, 0, cr - 2.4 * d, 0, Math.PI * 2);
       ctx.clip();
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 6 * d;
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 6.5 * d;
       ctx.beginPath();
       ctx.moveTo(-cr, cr);
       ctx.lineTo(cr, -cr);
@@ -4074,100 +4204,92 @@ export class PointWarEngine {
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 1.3 * lw;
-      ctx.beginPath();
-      ctx.arc(0, 0, cr - 3.4 * d, 0, Math.PI * 2);
-      ctx.stroke();
 
-      drawBallIcon(0, 0, cr * 0.43);
+      drawBallIcon(0, 0, cr * 0.44);
     } else if (crestIdx === 2) {
-      // 2: Bavaria Diamond-Checkered Medallion
-      const cr = r * 0.63;
+      // 2: Bavaria Bold Diamond Medallion
+      const cr = r * 0.65;
       ctx.fillStyle = makeTeamGrad(cr);
-      ctx.strokeStyle = makeGoldGrad(cr);
-      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.strokeStyle = makeCrestRim(cr);
+      ctx.lineWidth = 2.9 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
-      ctx.save();
+      ctx.fillStyle = secondary;
       ctx.beginPath();
       ctx.arc(0, 0, cr * 0.72, 0, Math.PI * 2);
-      ctx.fillStyle = ivory;
       ctx.fill();
-      ctx.clip();
-      ctx.fillStyle = primary;
-      for (let row = -2; row <= 2; row++) {
-        for (let col = -2; col <= 2; col++) {
-          if ((row + col) % 2 === 0) {
-            ctx.beginPath();
-            const cx = col * 5.8 * d;
-            const cy = row * 5.8 * d;
-            ctx.moveTo(cx, cy - 2.9 * d);
-            ctx.lineTo(cx + 2.9 * d, cy);
-            ctx.lineTo(cx, cy + 2.9 * d);
-            ctx.lineTo(cx - 2.9 * d, cy);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-      }
-      drawGlossOverlay(cr * 0.72);
-      ctx.restore();
 
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 1.7 * lw;
+      // 4 Crisp High-Contrast Diamonds
+      const dr = 5.0 * d;
+      const drawDia = (cx: number, cy: number, fill: string) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - dr);
+        ctx.lineTo(cx + dr, cy);
+        ctx.lineTo(cx, cy + dr);
+        ctx.lineTo(cx - dr, cy);
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawDia(0, -dr, ivory);
+      drawDia(-dr, 0, primary);
+      drawDia(dr, 0, primary);
+      drawDia(0, dr, ivory);
+
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 1.8 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr * 0.72, 0, Math.PI * 2);
       ctx.stroke();
-      this.drawMiniStar(ctx, 0, -cr * 0.87, 4.2 * d, goldBright);
+      this.drawMiniStar(ctx, 0, -cr * 0.87, 4.3 * d, goldBright);
     } else if (crestIdx === 3) {
-      // 3: Turin Oval Striped Club Crest + Twin Gold Stars
-      const rx = r * 0.5;
-      const ry = r * 0.69;
+      // 3: Turin Oval Striped Crest + Twin Gold Stars
+      const rx = r * 0.53;
+      const ry = r * 0.7;
 
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = ivory;
+      ctx.fillStyle = makeTeamGrad(ry);
       ctx.fill();
       ctx.clip();
 
-      ctx.fillStyle = primary;
-      ctx.fillRect(-rx * 0.74, -ry, rx * 0.36, ry * 2);
+      ctx.fillStyle = ivory;
+      ctx.fillRect(-rx * 0.58, -ry, rx * 0.3, ry * 2);
       ctx.fillStyle = secondary;
-      ctx.fillRect(-rx * 0.16, -ry, rx * 0.32, ry * 2);
-      ctx.fillStyle = primary;
-      ctx.fillRect(rx * 0.38, -ry, rx * 0.36, ry * 2);
+      ctx.fillRect(-rx * 0.15, -ry, rx * 0.3, ry * 2);
+      ctx.fillStyle = ivory;
+      ctx.fillRect(rx * 0.28, -ry, rx * 0.3, ry * 2);
       drawGlossOverlay(ry);
       ctx.restore();
 
-      ctx.strokeStyle = makeGoldGrad(ry);
-      ctx.lineWidth = (goldTrim ? 2.9 : 2.5) * lw;
+      ctx.strokeStyle = makeCrestRim(ry);
+      ctx.lineWidth = 2.9 * lw;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.4 * lw;
       ctx.stroke();
 
       ctx.fillStyle = makeGoldGrad(rx);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.1 * lw;
+      ctx.lineWidth = 1.2 * lw;
       ctx.fillRect(-rx * 0.92, -3.2 * d, rx * 1.84, 6.4 * d);
       ctx.strokeRect(-rx * 0.92, -3.2 * d, rx * 1.84, 6.4 * d);
-      this.drawMiniStar(ctx, -5 * d, -ry * 0.9, 3.4 * d, goldBright);
-      this.drawMiniStar(ctx, 5 * d, -ry * 0.9, 3.4 * d, goldBright);
+      this.drawMiniStar(ctx, -5.2 * d, -ry * 0.9, 3.6 * d, goldBright);
+      this.drawMiniStar(ctx, 5.2 * d, -ry * 0.9, 3.6 * d, goldBright);
     } else if (crestIdx === 4) {
       // 4: Gunner Royal Cannon Club Shield
-      const sw = r * 1.15;
-      const sh = r * 1.25;
+      const sw = r * 1.18;
+      const sh = r * 1.26;
       drawShieldShape(sw, sh);
       ctx.fillStyle = makeTeamGrad(sw * 0.6);
       ctx.fill();
@@ -4175,8 +4297,8 @@ export class PointWarEngine {
       drawShieldShape(sw * 0.8, sh * 0.8);
       ctx.fillStyle = secondary;
       ctx.fill();
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
       ctx.save();
@@ -4186,15 +4308,14 @@ export class PointWarEngine {
       ctx.restore();
 
       drawShieldShape(sw, sh);
-      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
-      ctx.lineWidth = (goldTrim ? 2.9 : 2.4) * lw;
+      ctx.strokeStyle = makeCrestRim(sw * 0.6);
+      ctx.lineWidth = 2.8 * lw;
       ctx.stroke();
       drawShieldShape(sw, sh);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.4 * lw;
       ctx.stroke();
 
-      // Static decorative golden cannon when not active artillery turret
       if (node.kind !== 'artillery' && node.kind !== 'mortar') {
         ctx.save();
         ctx.rotate(-0.42);
@@ -4206,12 +4327,12 @@ export class PointWarEngine {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
-        drawBallIcon(-3 * d, 2 * d, 4.6 * d);
+        drawBallIcon(-3 * d, 2 * d, 4.7 * d);
       }
     } else if (crestIdx === 5) {
       // 5: Trident Devils Shield
-      const sw = r * 1.16;
-      const sh = r * 1.25;
+      const sw = r * 1.18;
+      const sh = r * 1.26;
       drawShieldShape(sw, sh);
       ctx.fillStyle = secondary;
       ctx.fill();
@@ -4224,25 +4345,25 @@ export class PointWarEngine {
       ctx.moveTo(-sw * 0.55, -sh * 0.25);
       ctx.lineTo(0, sh * 0.16);
       ctx.lineTo(sw * 0.55, -sh * 0.25);
-      ctx.lineTo(sw * 0.55, sh * 0.1);
-      ctx.lineTo(0, sh * 0.52);
-      ctx.lineTo(-sw * 0.55, sh * 0.1);
+      ctx.lineTo(sw * 0.55, sh * 0.12);
+      ctx.lineTo(0, sh * 0.54);
+      ctx.lineTo(-sw * 0.55, sh * 0.12);
       ctx.closePath();
       ctx.fill();
       drawGlossOverlay(sw * 0.6);
       ctx.restore();
 
       drawShieldShape(sw, sh);
-      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
-      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.strokeStyle = makeCrestRim(sw * 0.6);
+      ctx.lineWidth = 2.8 * lw;
       ctx.stroke();
       drawShieldShape(sw, sh);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.4 * lw;
       ctx.stroke();
 
       ctx.strokeStyle = goldBright;
-      ctx.lineWidth = 2.3 * lw;
+      ctx.lineWidth = 2.5 * lw;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -4254,10 +4375,10 @@ export class PointWarEngine {
       ctx.lineTo(7.2 * d, -9 * d);
       ctx.stroke();
     } else if (crestIdx === 6) {
-      // 6: Cosmic Ring & Golden Crescent Crest
-      const cr = r * 0.63;
+      // 6: Cosmic Ring & Bright Crescent Crest
+      const cr = r * 0.65;
       ctx.fillStyle = secondary;
-      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.strokeStyle = makeCrestRim(cr);
       ctx.lineWidth = 2.8 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
@@ -4265,11 +4386,11 @@ export class PointWarEngine {
       ctx.stroke();
 
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
-      ctx.strokeStyle = ivory;
-      ctx.lineWidth = 3 * d;
+      ctx.strokeStyle = brightAccent;
+      ctx.lineWidth = 2.8 * d;
       ctx.beginPath();
       ctx.arc(0, 0, cr * 0.77, 0, Math.PI * 2);
       ctx.stroke();
@@ -4279,7 +4400,7 @@ export class PointWarEngine {
       ctx.arc(0, 0, cr * 0.64, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = makeGoldGrad(8 * d);
+      ctx.fillStyle = ivory;
       ctx.beginPath();
       ctx.arc(-1.6 * d, 0.8 * d, 7.8 * d, -Math.PI * 0.65, Math.PI * 0.65, false);
       ctx.quadraticCurveTo(
@@ -4290,11 +4411,11 @@ export class PointWarEngine {
       );
       ctx.closePath();
       ctx.fill();
-      this.drawMiniStar(ctx, 4.6 * d, -3.4 * d, 3.8 * d, '#ffffff');
+      this.drawMiniStar(ctx, 4.6 * d, -3.4 * d, 4.0 * d, goldBright);
     } else if (crestIdx === 7) {
       // 7: Catalan Quarter Shield
-      const sw = r * 1.14;
-      const sh = r * 1.24;
+      const sw = r * 1.18;
+      const sh = r * 1.26;
       drawShieldShape(sw, sh);
       ctx.fillStyle = makeTeamGrad(sw * 0.6);
       ctx.fill();
@@ -4304,27 +4425,27 @@ export class PointWarEngine {
       ctx.clip();
       ctx.fillStyle = ivory;
       ctx.fillRect(-sw * 0.52, -sh * 0.55, sw * 0.52, sh * 0.48);
-      ctx.fillStyle = goldBright;
+      ctx.fillStyle = secondary;
       ctx.fillRect(0, -sh * 0.55, sw * 0.52, sh * 0.48);
       ctx.fillStyle = primary;
-      ctx.fillRect(-sw * 0.31, -sh * 0.52, 4.4 * d, sh * 0.44);
-      ctx.fillRect(-sw * 0.5, -sh * 0.34, sw * 0.46, 4.4 * d);
-      ctx.fillRect(sw * 0.08, -sh * 0.54, 3.2 * d, sh * 0.46);
-      ctx.fillRect(sw * 0.24, -sh * 0.54, 3.2 * d, sh * 0.46);
-      ctx.fillRect(sw * 0.4, -sh * 0.54, 3.2 * d, sh * 0.46);
-      ctx.fillStyle = secondary;
+      ctx.fillRect(-sw * 0.31, -sh * 0.52, 4.5 * d, sh * 0.44);
+      ctx.fillRect(-sw * 0.5, -sh * 0.34, sw * 0.46, 4.5 * d);
+      ctx.fillStyle = goldBright;
+      ctx.fillRect(sw * 0.14, -sh * 0.5, 3.2 * d, sh * 0.4);
+      ctx.fillRect(sw * 0.32, -sh * 0.5, 3.2 * d, sh * 0.4);
+      ctx.fillStyle = ivory;
       ctx.fillRect(-sw * 0.35, -sh * 0.02, sw * 0.22, sh * 0.7);
       ctx.fillRect(sw * 0.13, -sh * 0.02, sw * 0.22, sh * 0.7);
       drawGlossOverlay(sw * 0.6);
       ctx.restore();
 
       drawShieldShape(sw, sh);
-      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
-      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.strokeStyle = makeCrestRim(sw * 0.6);
+      ctx.lineWidth = 2.8 * lw;
       ctx.stroke();
       drawShieldShape(sw, sh);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.4 * lw;
       ctx.stroke();
 
       ctx.fillStyle = makeGoldGrad(sw * 0.5);
@@ -4332,66 +4453,64 @@ export class PointWarEngine {
       drawBallIcon(0, 6.6 * d, 4.9 * d);
     } else if (crestIdx === 8) {
       // 8: Interlocked Star Ring
-      const cr = r * 0.63;
+      const cr = r * 0.65;
       ctx.fillStyle = makeTeamGrad(cr);
-      ctx.strokeStyle = makeGoldGrad(cr);
-      ctx.lineWidth = 2.8 * lw;
+      ctx.strokeStyle = makeCrestRim(cr);
+      ctx.lineWidth = 2.9 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = brightAccent;
       ctx.lineWidth = 1.9 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr * 0.74, 0, Math.PI * 2);
       ctx.stroke();
 
-      const pulse = 0.82 + Math.sin(this.ambientTime * 5 + node.id) * 0.18;
-      ctx.fillStyle = isNeutral ? '#e2e8f0' : `rgba(253, 224, 71, ${pulse})`;
+      const pulse = 0.86 + Math.sin(this.ambientTime * 5 + node.id) * 0.14;
+      ctx.fillStyle = isNeutral ? '#e2e8f0' : `rgba(255, 255, 255, ${pulse})`;
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.beginPath();
-      ctx.moveTo(0, -cr * 0.68);
-      ctx.lineTo(4.2 * d, -4.2 * d);
-      ctx.lineTo(cr * 0.68, 0);
-      ctx.lineTo(4.2 * d, 4.2 * d);
-      ctx.lineTo(0, cr * 0.68);
-      ctx.lineTo(-4.2 * d, 4.2 * d);
-      ctx.lineTo(-cr * 0.68, 0);
-      ctx.lineTo(-4.2 * d, -4.2 * d);
+      ctx.moveTo(0, -cr * 0.7);
+      ctx.lineTo(4.4 * d, -4.4 * d);
+      ctx.lineTo(cr * 0.7, 0);
+      ctx.lineTo(4.4 * d, 4.4 * d);
+      ctx.lineTo(0, cr * 0.7);
+      ctx.lineTo(-4.4 * d, 4.4 * d);
+      ctx.lineTo(-cr * 0.7, 0);
+      ctx.lineTo(-4.4 * d, -4.4 * d);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     } else if (crestIdx === 9) {
-      // 9: Siege Sash Medallion
-      const cr = r * 0.64;
-      ctx.fillStyle = ivory;
-      ctx.strokeStyle = makeGoldGrad(cr);
-      ctx.lineWidth = 2.8 * lw;
+      // 9: Siege Sash Medallion (Rich Team Color Base + Contrasting Sash)
+      const cr = r * 0.65;
+      ctx.fillStyle = makeTeamGrad(cr);
+      ctx.strokeStyle = makeCrestRim(cr);
+      ctx.lineWidth = 2.9 * lw;
       ctx.beginPath();
       ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = 3 * lw;
-      ctx.beginPath();
-      ctx.arc(0, 0, cr * 0.82, 0, Math.PI * 2);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
       drawShieldShape(r * 0.76, r * 0.84);
-      ctx.fillStyle = makeTeamGrad(r * 0.45);
+      ctx.fillStyle = secondary;
       ctx.fill();
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4 * lw;
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 1.5 * lw;
       ctx.stroke();
 
       ctx.strokeStyle = goldBright;
-      ctx.lineWidth = 3.2 * lw;
+      ctx.lineWidth = 3.4 * lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-7 * d, 6 * d);
@@ -4399,12 +4518,12 @@ export class PointWarEngine {
       ctx.stroke();
 
       if (node.kind !== 'mortar' && node.kind !== 'artillery') {
-        drawBallIcon(0, 0, 4.5 * d);
+        drawBallIcon(0, 0, 4.6 * d);
       }
     } else if (crestIdx === 10) {
       // 10: Winged Golden Eagle Club Crest
-      const sw = r * 0.96;
-      const sh = r * 1.14;
+      const sw = r * 1.0;
+      const sh = r * 1.18;
 
       ctx.fillStyle = makeGoldGrad(r);
       ctx.strokeStyle = ink;
@@ -4440,24 +4559,24 @@ export class PointWarEngine {
       drawGlossOverlay(sw * 0.6);
       ctx.restore();
       drawShieldShape(sw, sh);
-      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
-      ctx.lineWidth = (goldTrim ? 2.7 : 2.2) * lw;
+      ctx.strokeStyle = makeCrestRim(sw * 0.6);
+      ctx.lineWidth = 2.7 * lw;
       ctx.stroke();
       drawShieldShape(sw, sh);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
       if (node.kind !== 'radar') {
-        this.drawMiniStar(ctx, 0, -2 * d, 5.2 * d, goldBright);
+        this.drawMiniStar(ctx, 0, -2 * d, 5.2 * d, ivory);
         drawBallIcon(0, 6.5 * d, 4.2 * d);
       }
     } else {
       // 11: Hexagonal Armored Crown Fortress
-      const br = r * 0.65;
+      const br = r * 0.67;
       ctx.fillStyle = secondary;
-      ctx.strokeStyle = makeGoldGrad(br);
-      ctx.lineWidth = (goldTrim ? 3.0 : 2.6) * lw;
+      ctx.strokeStyle = makeCrestRim(br);
+      ctx.lineWidth = 3.0 * lw;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 - Math.PI * 0.5;
@@ -4470,17 +4589,17 @@ export class PointWarEngine {
       ctx.fill();
       ctx.stroke();
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.2 * lw;
+      ctx.lineWidth = 1.3 * lw;
       ctx.stroke();
 
       drawShieldShape(br * 1.15, br * 1.2);
       ctx.fillStyle = makeTeamGrad(br);
       ctx.fill();
       ctx.strokeStyle = silver;
-      ctx.lineWidth = 1.4 * lw;
+      ctx.lineWidth = 1.5 * lw;
       ctx.stroke();
       drawCrown(0, -1 * d, br * 0.82, br * 0.46);
-      this.drawMiniStar(ctx, 0, 7 * d, 3.8 * d, '#ffffff');
+      this.drawMiniStar(ctx, 0, 7 * d, 3.9 * d, '#ffffff');
     }
 
     // Live Tactical Weapon / Aura Role Overlay (ensures artillery, mortar, radar & laser remain readable regardless of chosen player crest)

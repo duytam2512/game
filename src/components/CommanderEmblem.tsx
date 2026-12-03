@@ -147,36 +147,36 @@ export function ClubCrestBadge({
       {/* 0: Royal Striped Heater Shield */}
       {idx === 0 && (
         <>
-          <polygon points="32,3 33.8,7.2 38.4,7.6 34.8,10.5 36,15 32,12.5 28,15 29.2,10.5 25.6,7.6 30.2,7.2" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.4" />
+          <polygon points="32,3 33.8,7.2 38.4,7.6 34.8,10.5 36,15 32,12.5 28,15 29.2,10.5 25.6,7.6 30.2,7.2" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.5" />
           <path d={shieldPath} fill={`url(#${gradTeamId})`} />
           <g clipPath={`url(#${clipCrestId})`}>
-            <rect x="26.5" y="10" width="11" height="50" fill="#fbfaf5" />
-            <rect x="37.5" y="10" width="14" height="50" fill={dark} />
-            <rect x="12" y="29" width="40" height="10" fill="#141920" />
-            <rect x="12" y="29" width="40" height="2" fill={`url(#${gradGoldId})`} />
-            <rect x="12" y="37" width="40" height="2" fill={`url(#${gradGoldId})`} />
+            <rect x="28" y="10" width="8" height="50" fill="#ffffff" />
+            <rect x="36" y="10" width="16" height="50" fill={dark} />
+            <rect x="12" y="29" width="40" height="9" fill="#141920" />
+            <rect x="12" y="29" width="40" height="1.8" fill={`url(#${gradGoldId})`} />
+            <rect x="12" y="36.2" width="40" height="1.8" fill={`url(#${gradGoldId})`} />
             <polygon points="12,10 38,10 18,46 12,46" fill={`url(#${gradGlossId})`} />
           </g>
-          <path d={shieldPath} stroke={`url(#${gradGoldId})`} strokeWidth="3.2" strokeLinejoin="round" />
-          <path d={shieldPath} stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
-          <circle cx="32" cy="34" r="7.4" fill="#ffffff" stroke="#141920" strokeWidth="1.6" />
-          <polygon points="32,29.6 35.8,32.4 34.3,36.8 29.7,36.8 28.2,32.4" fill="#141920" />
+          <path d={shieldPath} stroke="#ffffff" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d={shieldPath} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="32" cy="33.5" r="7.4" fill="#ffffff" stroke="#141920" strokeWidth="1.7" />
+          <polygon points="32,29.1 35.8,31.9 34.3,36.3 29.7,36.3 28.2,31.9" fill="#141920" />
         </>
       )}
 
       {/* 1: Imperial Crown Medallion */}
       {idx === 1 && (
         <>
-          <path d="M21 15 L19 7 L26 11 L32 4 L38 11 L45 7 L43 15 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
-          <circle cx="32" cy="34" r="20.5" fill="#fbfaf5" stroke={`url(#${gradGoldId})`} strokeWidth="4" />
-          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.5" />
+          <path d="M20 15 L18 6 L26 11 L32 3.5 L38 11 L46 6 L44 15 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="32" cy="34" r="20.5" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="3.8" />
+          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.6" />
           <g clipPath={`url(#${clipCrestId})`}>
-            <path d="M12 52 L52 16" stroke={color} strokeWidth="12" />
+            <path d="M12 52 L52 16" stroke="#ffffff" strokeWidth="11" strokeOpacity="0.92" />
             <path d="M12 52 L52 16" stroke={dark} strokeWidth="4" />
             <polygon points="10,12 42,12 18,48 10,48" fill={`url(#${gradGlossId})`} />
           </g>
           <circle cx="32" cy="34" r="15.5" stroke={`url(#${gradGoldId})`} strokeWidth="1.8" />
-          <circle cx="32" cy="34" r="8.2" fill="#ffffff" stroke="#141920" strokeWidth="1.6" />
+          <circle cx="32" cy="34" r="8.2" fill="#ffffff" stroke="#141920" strokeWidth="1.7" />
           <polygon points="32,29.2 36.2,32.2 34.6,37 29.4,37 27.8,32.2" fill="#141920" />
         </>
       )}
@@ -184,33 +184,33 @@ export function ClubCrestBadge({
       {/* 2: Bavaria Checkered Diamond Crest */}
       {idx === 2 && (
         <>
-          <polygon points="32,3 33.8,7.2 38.4,7.6 34.8,10.5 36,15 32,12.5 28,15 29.2,10.5 25.6,7.6 30.2,7.2" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.4" />
-          <circle cx="32" cy="34" r="20" fill={`url(#${gradTeamId})`} stroke={`url(#${gradGoldId})`} strokeWidth="3.2" />
-          <circle cx="32" cy="34" r="20" stroke="#141920" strokeWidth="1.4" />
-          <circle cx="32" cy="34" r="14.5" fill="#fbfaf5" stroke={`url(#${gradGoldId})`} strokeWidth="2.2" />
+          <polygon points="32,3 33.8,7.2 38.4,7.6 34.8,10.5 36,15 32,12.5 28,15 29.2,10.5 25.6,7.6 30.2,7.2" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.5" />
+          <circle cx="32" cy="34" r="20.2" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="3.2" />
+          <circle cx="32" cy="34" r="20.2" stroke="#141920" strokeWidth="1.5" />
+          <circle cx="32" cy="34" r="14" fill={dark} stroke="#ffffff" strokeWidth="2" />
           <g>
-            <polygon points="32,22 37.5,27.5 32,33 26.5,27.5" fill={color} />
-            <polygon points="26.5,27.5 32,33 26.5,38.5 21,33" fill={dark} />
-            <polygon points="37.5,27.5 43,33 37.5,38.5 32,33" fill={dark} />
-            <polygon points="32,33 37.5,38.5 32,44 26.5,38.5" fill={color} />
+            <polygon points="32,21.5 38.5,28 32,34.5 25.5,28" fill="#ffffff" />
+            <polygon points="25.5,28 32,34.5 25.5,41 19,34.5" fill={color} stroke="#ffffff" strokeWidth="0.9" />
+            <polygon points="38.5,28 45,34.5 38.5,41 32,34.5" fill={color} stroke="#ffffff" strokeWidth="0.9" />
+            <polygon points="32,34.5 38.5,41 32,47.5 25.5,41" fill="#ffffff" />
           </g>
-          <circle cx="32" cy="34" r="14.5" stroke="#141920" strokeWidth="1.2" />
+          <circle cx="32" cy="34" r="14" stroke="#141920" strokeWidth="1.3" />
         </>
       )}
 
       {/* 3: Turin Oval Striped Crest */}
       {idx === 3 && (
         <>
-          <ellipse cx="32" cy="33" rx="16" ry="22" fill="#fbfaf5" />
+          <ellipse cx="32" cy="33" rx="16.5" ry="22" fill={`url(#${gradTeamId})`} />
           <g clipPath={`url(#${clipCrestId})`}>
-            <rect x="18" y="10" width="6.5" height="48" fill={color} />
-            <rect x="28.75" y="10" width="6.5" height="48" fill={dark} />
-            <rect x="39.5" y="10" width="6.5" height="48" fill={color} />
-            <rect x="14" y="28" width="36" height="9" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.4" />
+            <rect x="21" y="10" width="5.5" height="48" fill="#ffffff" />
+            <rect x="29.25" y="10" width="5.5" height="48" fill={dark} />
+            <rect x="37.5" y="10" width="5.5" height="48" fill="#ffffff" />
+            <rect x="14" y="28.5" width="36" height="8.5" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.5" />
             <polygon points="12,10 38,10 18,46 12,46" fill={`url(#${gradGlossId})`} />
           </g>
-          <ellipse cx="32" cy="33" rx="16" ry="22" stroke={`url(#${gradGoldId})`} strokeWidth="3.4" />
-          <ellipse cx="32" cy="33" rx="16" ry="22" stroke="#141920" strokeWidth="1.5" />
+          <ellipse cx="32" cy="33" rx="16.5" ry="22" stroke="#ffffff" strokeWidth="3.2" />
+          <ellipse cx="32" cy="33" rx="16.5" ry="22" stroke="#141920" strokeWidth="1.6" />
           <polygon points="24,5 25.2,7.6 28,7.9 25.9,9.8 26.5,12.5 24,11 21.5,12.5 22.1,9.8 20,7.9 22.8,7.6" fill="#fde047" stroke="#141920" strokeWidth="1" />
           <polygon points="40,5 41.2,7.6 44,7.9 41.9,9.8 42.5,12.5 40,11 37.5,12.5 38.1,9.8 36,7.9 38.8,7.6" fill="#fde047" stroke="#141920" strokeWidth="1" />
         </>
@@ -220,18 +220,17 @@ export function ClubCrestBadge({
       {idx === 4 && (
         <>
           <path d={shieldPath} fill={`url(#${gradTeamId})`} />
-          <path d="M18 18 Q32 13 46 18 L44.5 34.5 Q42 46 32 52 Q22 46 19.5 34.5 Z" fill={dark} stroke={`url(#${gradGoldId})`} strokeWidth="1.5" />
+          <path d="M18 18 Q32 13 46 18 L44.5 34.5 Q42 46 32 52 Q22 46 19.5 34.5 Z" fill={dark} stroke="#ffffff" strokeWidth="1.5" />
           <g clipPath={`url(#${clipCrestId})`}>
             <polygon points="12,10 38,10 18,46 12,46" fill={`url(#${gradGlossId})`} />
           </g>
-          <path d={shieldPath} stroke={`url(#${gradGoldId})`} strokeWidth="3.4" strokeLinejoin="round" />
-          <path d={shieldPath} stroke="#141920" strokeWidth="1.5" strokeLinejoin="round" />
-          {/* Golden Royal Cannon */}
+          <path d={shieldPath} stroke="#ffffff" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d={shieldPath} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
           <g transform="rotate(-22 32 34)">
             <rect x="20" y="29" width="24" height="8" rx="3" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.5" />
             <rect x="41" y="27.5" width="5" height="11" rx="1.5" fill="#fde047" stroke="#141920" strokeWidth="1.3" />
           </g>
-          <circle cx="29" cy="36" r="6.2" fill="#fbfaf5" stroke="#141920" strokeWidth="1.6" />
+          <circle cx="29" cy="36" r="6.2" fill="#ffffff" stroke="#141920" strokeWidth="1.6" />
           <circle cx="29" cy="36" r="2.4" fill={`url(#${gradGoldId})`} />
         </>
       )}
@@ -244,10 +243,9 @@ export function ClubCrestBadge({
             <path d="M10 22 L32 35 L54 22 L54 34 L32 47 L10 34 Z" fill={color} />
             <polygon points="12,10 38,10 18,46 12,46" fill={`url(#${gradGlossId})`} />
           </g>
-          <path d={shieldPath} stroke={`url(#${gradGoldId})`} strokeWidth="3.4" strokeLinejoin="round" />
-          <path d={shieldPath} stroke="#141920" strokeWidth="1.5" strokeLinejoin="round" />
-          {/* Ornate Golden Trident */}
-          <path d="M32 46 V20 M22 23 L25 30 H39 L42 23 M28.5 23 L32 18 L35.5 23" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={shieldPath} stroke="#ffffff" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d={shieldPath} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M32 46 V20 M22 23 L25 30 H39 L42 23 M28.5 23 L32 18 L35.5 23" stroke="#fde047" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M32 46 V20 M22 23 L25 30 H39 L42 23" stroke="#141920" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
@@ -255,12 +253,12 @@ export function ClubCrestBadge({
       {/* 6: Lunar Crescent & Star Ring */}
       {idx === 6 && (
         <>
-          <circle cx="32" cy="34" r="20.5" fill={dark} stroke={`url(#${gradGoldId})`} strokeWidth="3.4" />
-          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.4" />
+          <circle cx="32" cy="34" r="20.5" fill={dark} stroke="#ffffff" strokeWidth="3.2" />
+          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.6" />
           <circle cx="32" cy="34" r="15.5" stroke={bright} strokeWidth="2.8" />
           <circle cx="32" cy="34" r="12" fill={color} />
-          <path d="M35.5 23 A9.5 9.5 0 1 0 35.5 45 A7.4 7.4 0 1 1 35.5 23 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.2" />
-          <polygon points="40,26 41.4,29.3 45,29.6 42.2,32 43.1,35.5 40,33.6 36.9,35.5 37.8,32 35,29.6 38.6,29.3" fill="#ffffff" stroke="#141920" strokeWidth="1" />
+          <path d="M35.5 23 A9.5 9.5 0 1 0 35.5 45 A7.4 7.4 0 1 1 35.5 23 Z" fill="#ffffff" stroke="#141920" strokeWidth="1.3" />
+          <polygon points="40,26 41.4,29.3 45,29.6 42.2,32 43.1,35.5 40,33.6 36.9,35.5 37.8,32 35,29.6 38.6,29.3" fill="#fde047" stroke="#141920" strokeWidth="1" />
         </>
       )}
 
@@ -269,25 +267,21 @@ export function ClubCrestBadge({
         <>
           <path d={shieldPath} fill={`url(#${gradTeamId})`} />
           <g clipPath={`url(#${clipCrestId})`}>
-            <rect x="12" y="10" width="20" height="18" fill="#fbfaf5" />
-            <rect x="32" y="10" width="20" height="18" fill="#fde047" />
-            {/* Cross & Quarter Stripes in Team Color */}
+            <rect x="12" y="10" width="20" height="18" fill="#ffffff" />
+            <rect x="32" y="10" width="20" height="18" fill={dark} />
             <rect x="20" y="10" width="4.5" height="18" fill={color} />
             <rect x="12" y="17" width="20" height="4.5" fill={color} />
-            <rect x="35" y="10" width="3" height="18" fill={color} />
-            <rect x="41" y="10" width="3" height="18" fill={color} />
-            <rect x="47" y="10" width="3" height="18" fill={color} />
-            {/* Lower Stripes */}
-            <rect x="18" y="33" width="6" height="24" fill={dark} />
+            <rect x="36" y="12" width="3" height="14" fill="#fde047" />
+            <rect x="42" y="12" width="3" height="14" fill="#fde047" />
+            <rect x="18" y="33" width="6" height="24" fill="#ffffff" fillOpacity="0.88" />
             <rect x="29" y="33" width="6" height="24" fill={dark} />
-            <rect x="40" y="33" width="6" height="24" fill={dark} />
-            {/* Golden Sash */}
-            <rect x="12" y="28" width="40" height="6" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.2" />
+            <rect x="40" y="33" width="6" height="24" fill="#ffffff" fillOpacity="0.88" />
+            <rect x="12" y="28" width="40" height="6" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.3" />
             <polygon points="12,10 38,10 18,46 12,46" fill={`url(#${gradGlossId})`} />
           </g>
-          <path d={shieldPath} stroke={`url(#${gradGoldId})`} strokeWidth="3.2" strokeLinejoin="round" />
-          <path d={shieldPath} stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
-          <circle cx="32" cy="43" r="6.4" fill="#ffffff" stroke="#141920" strokeWidth="1.5" />
+          <path d={shieldPath} stroke="#ffffff" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d={shieldPath} stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="32" cy="43" r="6.4" fill="#ffffff" stroke="#141920" strokeWidth="1.6" />
           <polygon points="32,39.2 35.3,41.6 34,45.5 30,45.5 28.7,41.6" fill="#141920" />
         </>
       )}
@@ -295,51 +289,50 @@ export function ClubCrestBadge({
       {/* 8: Interlocked Star Ring */}
       {idx === 8 && (
         <>
-          <circle cx="32" cy="34" r="20.5" fill={`url(#${gradTeamId})`} stroke={`url(#${gradGoldId})`} strokeWidth="3.6" />
-          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.4" />
-          <circle cx="32" cy="34" r="15" stroke="#ffffff" strokeWidth="2.4" />
+          <circle cx="32" cy="34" r="20.5" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="3.4" />
+          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.6" />
+          <circle cx="32" cy="34" r="15" stroke={bright} strokeWidth="2.2" />
           <polygon
-            points="32,19 35.8,30.2 47,34 35.8,37.8 32,49 28.2,37.8 17,34 28.2,30.2"
-            fill={`url(#${gradGoldId})`}
+            points="32,18 36,30 48,34 36,38 32,50 28,38 16,34 28,30"
+            fill="#ffffff"
             stroke="#141920"
-            strokeWidth="1.5"
+            strokeWidth="1.6"
             strokeLinejoin="round"
           />
-          <circle cx="32" cy="34" r="4" fill="#ffffff" stroke="#141920" strokeWidth="1.2" />
+          <circle cx="32" cy="34" r="4.5" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.2" />
         </>
       )}
 
       {/* 9: Siege Sash Medallion */}
       {idx === 9 && (
         <>
-          <circle cx="32" cy="34" r="20.5" fill="#fbfaf5" stroke={`url(#${gradGoldId})`} strokeWidth="3.4" />
-          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.4" />
-          <circle cx="32" cy="34" r="15.5" stroke={color} strokeWidth="3.5" />
-          <path d="M21 23 H43 L41.5 36.5 Q39.5 45 32 49 Q24.5 45 22.5 36.5 Z" fill={`url(#${gradTeamId})`} stroke="#141920" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M22 40 L42 26" stroke={`url(#${gradGoldId})`} strokeWidth="4.2" strokeLinecap="round" />
-          <circle cx="32" cy="35" r="5" fill="#ffffff" stroke="#141920" strokeWidth="1.4" />
+          <circle cx="32" cy="34" r="20.5" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="3.2" />
+          <circle cx="32" cy="34" r="20.5" stroke="#141920" strokeWidth="1.6" />
+          <circle cx="32" cy="34" r="15.5" stroke="#ffffff" strokeWidth="2.4" strokeOpacity="0.9" />
+          <path d="M21 23 H43 L41.5 36.5 Q39.5 45 32 49 Q24.5 45 22.5 36.5 Z" fill={dark} stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M22 40 L42 26" stroke={`url(#${gradGoldId})`} strokeWidth="4.6" strokeLinecap="round" />
+          <circle cx="32" cy="35" r="5.2" fill="#ffffff" stroke="#141920" strokeWidth="1.5" />
         </>
       )}
 
       {/* 10: Golden Eagle Winged Shield */}
       {idx === 10 && (
         <>
-          {/* Outstretched Golden Wings */}
           <path d="M18 28 L5 19 L9 27 L4 29 L10 34 L7 38 L18 39 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
           <path d="M46 28 L59 19 L55 27 L60 29 L54 34 L57 38 L46 39 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M17 17 Q32 12 47 17 L45.5 36 Q43 49 32 55 Q21 49 18.5 36 Z" fill={`url(#${gradTeamId})`} stroke={`url(#${gradGoldId})`} strokeWidth="2.8" strokeLinejoin="round" />
-          <path d="M17 17 Q32 12 47 17 L45.5 36 Q43 49 32 55 Q21 49 18.5 36 Z" stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M25 27 L32 22 L39 27 L35 32 H29 Z" fill="#fde047" stroke="#141920" strokeWidth="1.3" strokeLinejoin="round" />
-          <circle cx="32" cy="40" r="5.2" fill="#ffffff" stroke="#141920" strokeWidth="1.4" />
+          <path d="M17 17 Q32 12 47 17 L45.5 36 Q43 49 32 55 Q21 49 18.5 36 Z" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M17 17 Q32 12 47 17 L45.5 36 Q43 49 32 55 Q21 49 18.5 36 Z" stroke="#141920" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M25 27 L32 21.5 L39 27 L35 32 H29 Z" fill="#ffffff" stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
+          <circle cx="32" cy="40" r="5.2" fill="#fde047" stroke="#141920" strokeWidth="1.4" />
         </>
       )}
 
       {/* 11: Hexagonal Armored Crown Fortress */}
       {idx === 11 && (
         <>
-          <polygon points="32,10 52,21.5 52,44.5 32,56 12,44.5 12,21.5" fill={dark} stroke={`url(#${gradGoldId})`} strokeWidth="3.6" strokeLinejoin="round" />
-          <polygon points="32,10 52,21.5 52,44.5 32,56 12,44.5 12,21.5" stroke="#141920" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M19 20 Q32 16 45 20 L43.5 35 Q41 45 32 50 Q23 45 20.5 35 Z" fill={`url(#${gradTeamId})`} stroke="#fbfaf5" strokeWidth="1.8" strokeLinejoin="round" />
+          <polygon points="32,10 52,21.5 52,44.5 32,56 12,44.5 12,21.5" fill={dark} stroke="#ffffff" strokeWidth="3.4" strokeLinejoin="round" />
+          <polygon points="32,10 52,21.5 52,44.5 32,56 12,44.5 12,21.5" stroke="#141920" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M19 20 Q32 16 45 20 L43.5 35 Q41 45 32 50 Q23 45 20.5 35 Z" fill={`url(#${gradTeamId})`} stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
           <path d="M23 31 L21.5 23.5 L27.5 27.5 L32 21.5 L36.5 27.5 L42.5 23.5 L41 31 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.3" strokeLinejoin="round" />
           <polygon points="32,35 33.4,38.3 37,38.6 34.2,41 35.1,44.5 32,42.6 28.9,44.5 29.8,41 27,38.6 30.6,38.3" fill="#ffffff" />
         </>
