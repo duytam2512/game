@@ -20,6 +20,8 @@ export type WeaponId = 'airstrike' | 'emp' | 'orbital' | 'paratroop';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'grandmaster';
 
+export type WeatherType = 'clear' | 'rain' | 'snow';
+
 export type MapStyle = 'balanced' | 'fortress' | 'blitz';
 
 export type MapSize = 'small' | 'medium' | 'large';
@@ -59,10 +61,10 @@ export interface FactionVisual {
 export const FACTION_VISUALS: Record<FactionId, FactionVisual> = {
   neutral: {
     id: 'neutral',
-    color: '#94a3b8',
-    bright: '#cbd5e1',
-    dark: '#334155',
-    glow: 'rgba(148, 163, 184, 0.16)',
+    color: '#a8a29e',
+    bright: '#e7e5e4',
+    dark: '#57534e',
+    glow: 'rgba(168, 162, 158, 0.16)',
     shape: 'ring',
     nameEn: 'Neutral',
     nameVi: 'Trung lập',
@@ -109,6 +111,189 @@ export const FACTION_VISUALS: Record<FactionId, FactionVisual> = {
   },
 };
 
+export interface TeamColorDef {
+  id: string;
+  nameEn: string;
+  nameVi: string;
+  color: string;
+  bright: string;
+  dark: string;
+  glow: string;
+}
+
+export const PLAYER_TEAM_COLORS: TeamColorDef[] = [
+  {
+    id: 'blue',
+    nameEn: 'Royal Blue',
+    nameVi: 'Xanh Hoàng Gia',
+    color: '#2563eb',
+    bright: '#93c5fd',
+    dark: '#1d4ed8',
+    glow: 'rgba(37, 99, 235, 0.34)',
+  },
+  {
+    id: 'crimson',
+    nameEn: 'Crimson Red',
+    nameVi: 'Đỏ Rực Lửa',
+    color: '#e11d48',
+    bright: '#fda4af',
+    dark: '#9f1239',
+    glow: 'rgba(225, 29, 72, 0.34)',
+  },
+  {
+    id: 'gold',
+    nameEn: 'Championship Gold',
+    nameVi: 'Vàng Hoàng Kim',
+    color: '#d97706',
+    bright: '#fde047',
+    dark: '#92400e',
+    glow: 'rgba(217, 119, 6, 0.34)',
+  },
+  {
+    id: 'emerald',
+    nameEn: 'Emerald Green',
+    nameVi: 'Xanh Ngọc Lục',
+    color: '#059669',
+    bright: '#6ee7b7',
+    dark: '#065f46',
+    glow: 'rgba(5, 150, 105, 0.34)',
+  },
+  {
+    id: 'violet',
+    nameEn: 'Imperial Purple',
+    nameVi: 'Tím Đế Vương',
+    color: '#7c3aed',
+    bright: '#ddd6fe',
+    dark: '#5b21b6',
+    glow: 'rgba(124, 58, 237, 0.34)',
+  },
+  {
+    id: 'cyan',
+    nameEn: 'Sky Cyan',
+    nameVi: 'Xanh Thiên Thanh',
+    color: '#0284c7',
+    bright: '#7dd3fc',
+    dark: '#075985',
+    glow: 'rgba(2, 132, 199, 0.34)',
+  },
+  {
+    id: 'orange',
+    nameEn: 'Flame Orange',
+    nameVi: 'Cam Hỏa Tiễn',
+    color: '#ea580c',
+    bright: '#fdba74',
+    dark: '#9a3412',
+    glow: 'rgba(234, 88, 12, 0.34)',
+  },
+  {
+    id: 'obsidian',
+    nameEn: 'Midnight Black',
+    nameVi: 'Đen Huyền Bí',
+    color: '#1e293b',
+    bright: '#94a3b8',
+    dark: '#0f172a',
+    glow: 'rgba(30, 41, 59, 0.34)',
+  },
+];
+
+export interface ClubLogoDef {
+  index: number;
+  kind: NodeKind;
+  nameEn: string;
+  nameVi: string;
+}
+
+export const CLUB_LOGO_DEFS: ClubLogoDef[] = [
+  { index: 0, kind: 'outpost', nameEn: 'Striped Shield', nameVi: 'Khiên Sọc Cổ Điển' },
+  { index: 1, kind: 'citadel', nameEn: 'Royal Crown', nameVi: 'Vương Miện Hoàng Gia' },
+  { index: 2, kind: 'forge', nameEn: 'Bavaria Diamonds', nameVi: 'Kim Cương Caro' },
+  { index: 3, kind: 'spire', nameEn: 'Turin Oval', nameVi: 'Bầu Dục Sọc Đứng' },
+  { index: 4, kind: 'artillery', nameEn: 'Gunner Cannon', nameVi: 'Khiên Pháo Thủ' },
+  { index: 5, kind: 'bastion', nameEn: 'Trident Devils', nameVi: 'Khiên Đinh Ba' },
+  { index: 6, kind: 'sanctuary', nameEn: 'Lunar Crescent', nameVi: 'Huy Hiệu Trăng Sao' },
+  { index: 7, kind: 'arsenal', nameEn: 'Catalan Cross', nameVi: 'Khiên Bốn Ô Hoàng Gia' },
+  { index: 8, kind: 'laser', nameEn: 'Interlocked Star', nameVi: 'Vòng Sao Ánh Kim' },
+  { index: 9, kind: 'mortar', nameEn: 'Siege Sash', nameVi: 'Huy Chương Băng Chéo' },
+  { index: 10, kind: 'radar', nameEn: 'Golden Eagle', nameVi: 'Đại Bàng Tung Cánh' },
+  { index: 11, kind: 'bunker', nameEn: 'Hex Fortress', nameVi: 'Lục Giác Vương Miện' },
+];
+
+export const NODE_KIND_TO_LOGO_INDEX: Record<NodeKind, number> = {
+  outpost: 0,
+  citadel: 1,
+  forge: 2,
+  spire: 3,
+  artillery: 4,
+  bastion: 5,
+  sanctuary: 6,
+  arsenal: 7,
+  laser: 8,
+  mortar: 9,
+  radar: 10,
+  bunker: 11,
+};
+
+export function getPlayerTeamVisual(colorId?: string): TeamColorDef {
+  return PLAYER_TEAM_COLORS.find((c) => c.id === colorId) ?? PLAYER_TEAM_COLORS[0];
+}
+
+export function resolveFactionVisual(faction: FactionId, playerColorId?: string): FactionVisual {
+  if (faction === 'neutral') return FACTION_VISUALS.neutral;
+
+  const team = getPlayerTeamVisual(playerColorId);
+  if (faction === 'player') {
+    return {
+      ...FACTION_VISUALS.player,
+      color: team.color,
+      bright: team.bright,
+      dark: team.dark,
+      glow: team.glow,
+      nameEn: team.nameEn,
+      nameVi: team.nameVi,
+    };
+  }
+
+  const royalBlueOverride = {
+    color: '#2563eb',
+    bright: '#93c5fd',
+    dark: '#1d4ed8',
+    glow: 'rgba(37, 99, 235, 0.32)',
+  };
+  const violetOverride = {
+    color: '#7c3aed',
+    bright: '#ddd6fe',
+    dark: '#5b21b6',
+    glow: 'rgba(124, 58, 237, 0.32)',
+  };
+
+  // Guarantee all 4 factions have maximally distinct, non-clashing hues in every match
+  if (faction === 'crimson') {
+    if (team.id === 'crimson' || team.id === 'orange') {
+      return { ...FACTION_VISUALS.crimson, ...royalBlueOverride };
+    }
+    return FACTION_VISUALS.crimson;
+  }
+
+  if (faction === 'amber') {
+    if (team.id === 'gold') {
+      return { ...FACTION_VISUALS.amber, ...royalBlueOverride };
+    }
+    if (team.id === 'orange') {
+      return { ...FACTION_VISUALS.amber, ...violetOverride };
+    }
+    return FACTION_VISUALS.amber;
+  }
+
+  if (faction === 'emerald') {
+    if (team.id === 'emerald') {
+      return { ...FACTION_VISUALS.emerald, ...royalBlueOverride };
+    }
+    return FACTION_VISUALS.emerald;
+  }
+
+  return FACTION_VISUALS[faction];
+}
+
 export interface Point2D {
   x: number;
   y: number;
@@ -141,6 +326,158 @@ export interface MapTerrain {
 }
 
 export type MapCategory = 'campaign' | 'river' | 'world' | 'conquest';
+
+export type BattlefieldBiomeId =
+  | 'parchment'
+  | 'meadow'
+  | 'alpine'
+  | 'desert'
+  | 'dusk'
+  | 'steel'
+  | 'ocean'
+  | 'lagoon';
+
+export interface BattlefieldBiomeDef {
+  id: BattlefieldBiomeId;
+  nameEn: string;
+  nameVi: string;
+  bgInner: string;
+  bgMid: string;
+  bgOuter: string;
+  accent: string;
+  inkTint: string;
+  landFill: string;
+  motif: 'rings' | 'contours' | 'dunes' | 'grid' | 'waves';
+}
+
+export const BATTLEFIELD_BIOMES: Record<BattlefieldBiomeId, BattlefieldBiomeDef> = {
+  parchment: {
+    id: 'parchment',
+    nameEn: 'Sunlit Atlas',
+    nameVi: 'Đồng Bằng Nắng',
+    bgInner: '#f3efe2',
+    bgMid: '#e5e0cf',
+    bgOuter: '#cec7b1',
+    accent: '#b45309',
+    inkTint: 'rgba(82, 74, 56, 0.14)',
+    landFill: '#f4f0e3',
+    motif: 'rings',
+  },
+  meadow: {
+    id: 'meadow',
+    nameEn: 'Verdant Valley',
+    nameVi: 'Thảo Nguyên Xanh',
+    bgInner: '#edf3e3',
+    bgMid: '#dae5cb',
+    bgOuter: '#bccba9',
+    accent: '#15803d',
+    inkTint: 'rgba(38, 72, 42, 0.13)',
+    landFill: '#eff4e7',
+    motif: 'contours',
+  },
+  alpine: {
+    id: 'alpine',
+    nameEn: 'Alpine Tundra',
+    nameVi: 'Cao Nguyên Tuyết',
+    bgInner: '#f1f6fb',
+    bgMid: '#dfe9f4',
+    bgOuter: '#c2d3e6',
+    accent: '#1d4ed8',
+    inkTint: 'rgba(30, 58, 102, 0.13)',
+    landFill: '#f4f8fc',
+    motif: 'contours',
+  },
+  desert: {
+    id: 'desert',
+    nameEn: 'Ochre Dunes',
+    nameVi: 'Sa Mạc Nắng Gắt',
+    bgInner: '#f8edd8',
+    bgMid: '#ebd5b2',
+    bgOuter: '#d3b588',
+    accent: '#c2410c',
+    inkTint: 'rgba(112, 68, 28, 0.14)',
+    landFill: '#f9f0df',
+    motif: 'dunes',
+  },
+  dusk: {
+    id: 'dusk',
+    nameEn: 'Crimson Mesa',
+    nameVi: 'Hẻm Núi Hoàng Hôn',
+    bgInner: '#f5e7de',
+    bgMid: '#e6cdc0',
+    bgOuter: '#cbb0a0',
+    accent: '#be123c',
+    inkTint: 'rgba(104, 42, 48, 0.13)',
+    landFill: '#f7ece5',
+    motif: 'dunes',
+  },
+  steel: {
+    id: 'steel',
+    nameEn: 'Iron Bastion',
+    nameVi: 'Thành Lũy Thép',
+    bgInner: '#eef2f6',
+    bgMid: '#dce2ea',
+    bgOuter: '#c1cbd8',
+    accent: '#334155',
+    inkTint: 'rgba(30, 41, 59, 0.14)',
+    landFill: '#f1f5f9',
+    motif: 'grid',
+  },
+  ocean: {
+    id: 'ocean',
+    nameEn: 'Cerulean Sea',
+    nameVi: 'Đại Dương Xanh',
+    bgInner: '#a3cee0',
+    bgMid: '#78aec7',
+    bgOuter: '#4e83a1',
+    accent: '#0369a1',
+    inkTint: 'rgba(19, 41, 61, 0.13)',
+    landFill: '#f3efe2',
+    motif: 'waves',
+  },
+  lagoon: {
+    id: 'lagoon',
+    nameEn: 'Emerald Strait',
+    nameVi: 'Eo Biển Ngọc',
+    bgInner: '#a8e1dc',
+    bgMid: '#70bdb7',
+    bgOuter: '#428c88',
+    accent: '#0f766e',
+    inkTint: 'rgba(17, 58, 56, 0.13)',
+    landFill: '#f4f2e8',
+    motif: 'waves',
+  },
+};
+
+export function getBattlefieldBiome(input?: {
+  sectorId?: string;
+  index?: number;
+  category?: MapCategory;
+  terrain?: MapTerrain;
+}): BattlefieldBiomeDef {
+  if (!input) return BATTLEFIELD_BIOMES.parchment;
+
+  let hash = input.index ?? 0;
+  if (input.sectorId) {
+    for (let i = 0; i < input.sectorId.length; i++) {
+      hash = (hash * 31 + input.sectorId.charCodeAt(i)) % 997;
+    }
+  }
+
+  if (input.terrain?.theme === 'ocean') {
+    return hash % 3 === 1 ? BATTLEFIELD_BIOMES.lagoon : BATTLEFIELD_BIOMES.ocean;
+  }
+
+  const landPool: BattlefieldBiomeId[] =
+    input.category === 'river'
+      ? ['meadow', 'parchment', 'alpine', 'dusk', 'desert', 'steel']
+      : input.category === 'conquest'
+        ? ['steel', 'desert', 'meadow', 'alpine', 'dusk', 'parchment']
+        : ['parchment', 'meadow', 'desert', 'alpine', 'dusk', 'steel'];
+
+  const picked = landPool[Math.abs(hash) % landPool.length];
+  return BATTLEFIELD_BIOMES[picked];
+}
 
 export type UpgradeKey =
   | 'speed'
@@ -526,6 +863,9 @@ export interface HudSnapshot {
   maxWeaponEnergy: number;
   activeWeapon: WeaponId | null;
   weaponCooldowns: Record<WeaponId, number>;
+  weatherType: WeatherType;
+  weatherIntensity: number;
+  weatherSpeedMultiplier: number;
 }
 
 export interface MatchOutcome {
@@ -591,6 +931,8 @@ export interface RivalCommander {
 export interface PlayerProfile {
   callsign: string;
   emblemIndex: number;
+  clubLogoIndex?: number;
+  playerColorId?: string;
   rating: number;
   peakRating: number;
   gold: number;

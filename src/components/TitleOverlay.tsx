@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw } from 'lucide-react';
+import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
@@ -6,11 +6,12 @@ import {
   OfflineSaveData,
   UPGRADE_DEFS,
   getDivisionForRating,
+  getPlayerTeamVisual,
 } from '../game/types';
 import { DevicePresetId, OrientationPreference } from '../game/deviceProfile';
 import { getPlayerRank } from '../game/storage';
 import { SyncCheckState } from '../hooks/useAppUpdateSync';
-import { NodeKindIcon } from './CommanderEmblem';
+import { ClubCrestBadge, NodeKindIcon } from './CommanderEmblem';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleOverlayProps {
@@ -33,6 +34,7 @@ interface TitleOverlayProps {
   onOpenSkirmish: () => void;
   onOpenUpgrades: () => void;
   onOpenLeaderboard: () => void;
+  onOpenClubCustomize: () => void;
 }
 
 export function TitleOverlay({
@@ -52,9 +54,12 @@ export function TitleOverlay({
   onOpenSkirmish,
   onOpenUpgrades,
   onOpenLeaderboard,
+  onOpenClubCustomize,
 }: TitleOverlayProps) {
   const t = I18N[language];
   const div = getDivisionForRating(save.profile.rating);
+  const teamVis = getPlayerTeamVisual(save.profile.playerColorId);
+  const clubLogoIndex = save.profile.clubLogoIndex ?? 0;
   const rank = getPlayerRank(save);
   const totalMatches = save.profile.wins + save.profile.losses;
   const winRate = totalMatches > 0 ? Math.round((save.profile.wins / totalMatches) * 100) : 0;
@@ -194,60 +199,45 @@ export function TitleOverlay({
       {/* Main Architectural Sketchbook Drafting Card */}
       <div className="relative z-10 flex-1 flex items-end sm:items-center pl-[max(0.75rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] pr-[max(0.75rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] sm:pl-[max(2.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] sm:pr-[max(2.5rem,env(safe-area-inset-right),var(--app-min-safe-side,0px))] lg:pl-[max(3.5rem,env(safe-area-inset-left),var(--app-min-safe-side,0px))] py-2 sm:py-3 [@media(max-height:500px)]:py-1">
         <div className="surface-panel max-w-[460px] w-full rounded-2xl sm:rounded-xl p-4 sm:p-6 [@media(max-height:500px)]:p-3.5 pointer-events-auto">
-          {/* Pen-and-Ink Emblem + Title Lockup */}
-          <div className="flex items-center gap-3 sm:gap-3.5">
-            <svg
-              viewBox="0 0 60 60"
-              fill="none"
-              aria-hidden="true"
-              className="w-11 h-11 sm:w-14 sm:h-14 shrink-0"
-            >
-              <rect
-                x="3"
-                y="3"
-                width="54"
-                height="54"
-                rx="10"
-                fill="#ecebe3"
-                stroke="#1f2429"
-                strokeWidth="2"
-              />
-              {/* Architectural corner ticks */}
-              <path d="M9 14V9H14M46 9H51V14M9 46V51H14M46 51H51V46" stroke="#1f2429" strokeWidth="1.2" strokeOpacity="0.45" />
-              {/* Hand-inked House Base */}
-              <rect
-                x="19"
-                y="29"
-                width="22"
-                height="15"
-                fill="#f8f7f2"
-                stroke="#1f2429"
-                strokeWidth="1.8"
-              />
-              <rect x="30" y="29" width="11" height="15" fill="#dfddd3" />
-              {/* Vertical ink hatching on shaded wall */}
-              <path d="M33 30V43M36 30V43M39 30V43" stroke="#1f2429" strokeWidth="0.9" strokeOpacity="0.45" />
-              <rect x="27" y="34" width="6" height="10" rx="2" fill="#1f2429" />
-              <polygon
-                points="30,14 45,30 15,30"
-                fill="#2563eb"
-                stroke="#1f2429"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-              {/* Colored tactical marching dots */}
-              <circle cx="12" cy="43" r="4.2" fill="#dc2626" stroke="#1f2429" strokeWidth="1.5" />
-              <circle cx="48" cy="43" r="4.2" fill="#d97706" stroke="#1f2429" strokeWidth="1.5" />
-              <circle cx="47" cy="18" r="3.6" fill="#059669" stroke="#1f2429" strokeWidth="1.4" />
-            </svg>
-            <div className="min-w-0">
-              <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#1f2429] leading-none">
-                POINT WAR
-              </h1>
-              <p className="text-[11px] sm:text-sm text-[#4e5862] mt-1 leading-snug line-clamp-2">
-                {t.subtitle}
-              </p>
+          {/* Live Football Club Crest Emblem + Title Lockup */}
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
+            <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <button
+                type="button"
+                onClick={onOpenClubCustomize}
+                title={t.customizeClub}
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#ecebe3] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] flex items-center justify-center shrink-0 hover:scale-[1.03] transition-transform cursor-pointer"
+              >
+                <ClubCrestBadge
+                  index={clubLogoIndex}
+                  size={44}
+                  color={teamVis.color}
+                  dark={teamVis.dark}
+                  bright={teamVis.bright}
+                />
+              </button>
+              <div className="min-w-0">
+                <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#1f2429] leading-none">
+                  POINT WAR
+                </h1>
+                <p className="text-[11px] sm:text-sm text-[#4e5862] mt-1 leading-snug line-clamp-2">
+                  {t.subtitle}
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onOpenClubCustomize}
+              className="btn-ink-paper min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-[#1f2429] shrink-0"
+                style={{ backgroundColor: teamVis.color }}
+              />
+              <Palette className="w-3.5 h-3.5 text-[#2563eb] shrink-0 hidden sm:inline" />
+              <span>{t.customizeClub}</span>
+            </button>
           </div>
 
           {/* Unboxed Offline Standing Metadata Line */}
@@ -334,36 +324,66 @@ export function TitleOverlay({
             </div>
           </div>
 
-          {/* Mobile & Compact Landscape 8-Base Strip */}
-          <div className="mt-3.5 pt-3 border-t border-[#1f2429]/15 grid grid-cols-4 gap-x-1.5 gap-y-2 sm:hidden [@media(max-height:500px)]:hidden">
-            {(['outpost', 'citadel', 'forge', 'spire', 'artillery', 'bastion', 'sanctuary', 'arsenal'] as const).map((kind) => (
+          {/* Mobile & Compact Landscape 12-Base Strip */}
+          <div className="mt-3 pt-2.5 border-t border-[#1f2429]/15 grid grid-cols-4 gap-x-1 gap-y-1.5 sm:hidden [@media(max-height:500px)]:hidden">
+            {(
+              [
+                'outpost',
+                'citadel',
+                'forge',
+                'spire',
+                'artillery',
+                'bastion',
+                'sanctuary',
+                'arsenal',
+                'laser',
+                'mortar',
+                'radar',
+                'bunker',
+              ] as const
+            ).map((kind) => (
               <div
                 key={kind}
                 className="flex flex-col items-center text-center gap-0.5"
                 title={t.nodeDescs[kind]}
               >
-                <div className="w-7 h-7 rounded-lg bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center">
-                  <NodeKindIcon kind={kind} size={15} />
+                <div className="w-6 h-6 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center">
+                  <NodeKindIcon kind={kind} size={14} />
                 </div>
-                <span className="text-[9.5px] font-bold text-[#1f2429] leading-tight line-clamp-1">
+                <span className="text-[9px] font-bold text-[#1f2429] leading-tight line-clamp-1">
                   {t.nodeNames[kind].split(' (')[0]}
                 </span>
               </div>
             ))}
           </div>
 
-          {/* Desktop/Tablet Full Architectural Legend */}
-          <div className="hidden sm:grid [@media(max-height:500px)]:hidden mt-4 pt-3.5 border-t border-[#1f2429]/15 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-2 text-xs">
-            {(['outpost', 'citadel', 'forge', 'spire', 'artillery', 'bastion', 'sanctuary', 'arsenal'] as const).map((kind) => (
-              <div key={kind} className="flex items-start gap-2">
-                <div className="mt-0.5 w-7 h-7 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
-                  <NodeKindIcon kind={kind} size={17} />
+          {/* Desktop/Tablet Full 12-Building Architectural Legend */}
+          <div className="hidden sm:grid [@media(max-height:500px)]:hidden mt-3.5 pt-3 border-t border-[#1f2429]/15 sm:grid-cols-3 gap-x-2.5 gap-y-2 text-xs max-h-[210px] overflow-y-auto war-scroll pr-1">
+            {(
+              [
+                'outpost',
+                'citadel',
+                'forge',
+                'spire',
+                'artillery',
+                'bastion',
+                'sanctuary',
+                'arsenal',
+                'laser',
+                'mortar',
+                'radar',
+                'bunker',
+              ] as const
+            ).map((kind) => (
+              <div key={kind} className="flex items-start gap-1.5">
+                <div className="mt-0.5 w-6 h-6 rounded-md bg-[#ecebe3] border border-[#1f2429]/60 flex items-center justify-center shrink-0">
+                  <NodeKindIcon kind={kind} size={15} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[#1f2429] font-bold leading-tight">
-                    {t.nodeNames[kind]}
+                  <div className="text-[#1f2429] font-bold leading-tight text-[11px] truncate">
+                    {t.nodeNames[kind].split(' (')[0]}
                   </div>
-                  <div className="text-[11px] text-[#525c66] leading-snug mt-0.5">
+                  <div className="text-[10px] text-[#525c66] leading-snug mt-0.5 line-clamp-2">
                     {t.nodeDescs[kind]}
                   </div>
                 </div>

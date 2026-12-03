@@ -8,18 +8,22 @@ import { WORLD_HEIGHT, WORLD_WIDTH, generateTitleDemoMap } from './maps';
 import {
   ActiveMatchMeta,
   ArtilleryShell,
+  BATTLEFIELD_BIOMES,
+  BattlefieldBiomeDef,
   DEFAULT_UPGRADES,
   DIFFICULTY_PARAMS,
   Difficulty,
   DispatchRatio,
   FACTION_VISUALS,
   FactionId,
+  FactionVisual,
   FloatingCallout,
   GameNode,
   GameSpeed,
   HudSnapshot,
   LEVEL_MULTIPLIER,
   MapTerrain,
+  NODE_KIND_TO_LOGO_INDEX,
   NODE_STATS,
   NodeBlueprint,
   Particle,
@@ -30,13 +34,42 @@ import {
   Shockwave,
   SquadUnit,
   UPGRADE_COST,
+  WEAPON_DEFS,
+  WeaponId,
+  WeatherType,
+  getBattlefieldBiome,
+  resolveFactionVisual,
 } from './types';
 
-const MAP_TEXTURE_URL = '/src/assets/images/architectural_ink_sketch_map_1796095754117.jpg';
-const BASE_UNIT_SPEED = 152;
+import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
+
+const BASE_UNIT_SPEED = 104;
+const MAP_LAYOUT_SPREAD = 1.24;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
 const MAX_CALLOUTS = 28;
+const WEATHER_DROP_COUNT = 180;
+const WEATHER_SPLASH_COUNT = 32;
+
+interface WeatherDrop {
+  x: number;
+  y: number;
+  speed: number;
+  length: number;
+  size: number;
+  swayPhase: number;
+  swayAmp: number;
+  alpha: number;
+}
+
+interface WeatherSplash {
+  active: boolean;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  maxRadius: number;
+}
 
 export interface EngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
@@ -111,7 +144,10 @@ export class PointWarEngine {
 
   // Terrain & permanent player army upgrades
   private terrain: MapTerrain | undefined = undefined;
+  private activeBiome: BattlefieldBiomeDef = BATTLEFIELD_BIOMES.parchment;
   private playerUpgrades: PlayerUpgrades = { ...DEFAULT_UPGRADES };
+  private playerClubLogoIndex = 0;
+  private playerColorId = 'blue';
 
   // Entities
   private nodes: GameNode[] = [];
@@ -124,10 +160,57 @@ export class PointWarEngine {
   private nextUnitId = 1;
   private nextShellId = 1;
 
+  // Tactical weapons & special building effects
+  private weaponEnergy = 45;
+  private readonly maxWeaponEnergy = 100;
+  private activeWeapon: WeaponId | null = null;
+  private weaponCooldowns: Record<WeaponId, number> = {
+    airstrike: 0,
+    emp: 0,
+    orbital: 0,
+    paratroop: 0,
+  };
+  private laserBeams: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    color: string;
+    life: number;
+    maxLife: number;
+    width: number;
+  }[] = [];
+  private empZones: {
+    x: number;
+    y: number;
+    radius: number;
+    remaining: number;
+    maxLife: number;
+    owner: FactionId;
+  }[] = [];
+  private airstrikeQueue: {
+    x: number;
+    y: number;
+    delay: number;
+    owner: FactionId;
+    damage: number;
+    splashRadius: number;
+  }[] = [];
+
   // Pooled FX
   private particles: Particle[] = [];
   private shockwaves: Shockwave[] = [];
   private callouts: FloatingCallout[] = [];
+
+  // Dynamic Weather Layer (persists across all nodes in the map)
+  private weatherType: WeatherType = 'clear';
+  private targetWeatherType: WeatherType = 'clear';
+  private weatherIntensity = 0;
+  private weatherEventTimer = 5;
+  private nextActiveWeather: 'rain' | 'snow' = 'rain';
+  private weatherDrops: WeatherDrop[] = [];
+  private weatherSplashes: WeatherSplash[] = [];
+  private weatherSplashCooldown = 0;
 
   // Juice
   private hitstop = 0;
@@ -204,13 +287,39 @@ export class PointWarEngine {
         maxLife: 0.9,
       });
     }
+    for (let i = 0; i < WEATHER_DROP_COUNT; i++) {
+      this.weatherDrops.push({
+        x: -220 + Math.random() * (WORLD_WIDTH + 440),
+        y: -180 + Math.random() * (WORLD_HEIGHT + 360),
+        speed: 0.78 + Math.random() * 0.48,
+        length: 13 + Math.random() * 11,
+        size: 1.6 + Math.random() * 2.3,
+        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 14 + Math.random() * 20,
+        alpha: 0.42 + Math.random() * 0.45,
+      });
+    }
+    for (let i = 0; i < WEATHER_SPLASH_COUNT; i++) {
+      this.weatherSplashes.push({
+        active: false,
+        x: 0,
+        y: 0,
+        life: 0,
+        maxLife: 0.45,
+        maxRadius: 9,
+      });
+    }
 
-    // Load generated cartographic map texture
+    // Load bundled cartographic map texture (Vite-hashed for Vercel CDN)
     const img = new Image();
-    img.src = MAP_TEXTURE_URL;
+    img.decoding = 'async';
+    img.src = mapTextureUrl;
     img.onload = () => {
       this.bgImage = img;
       this.bgLoaded = true;
+    };
+    img.onerror = () => {
+      this.bgLoaded = false;
     };
 
     this.bindEvents();
@@ -328,6 +437,11 @@ export class PointWarEngine {
   private handleContextMenu = (e: MouseEvent) => {
     e.preventDefault();
     if (this.isDemo || this.paused || this.matchEnded) return;
+    if (this.activeWeapon) {
+      this.activeWeapon = null;
+      this.emitHudNow();
+      return;
+    }
     const pt = this.screenToWorld(e.clientX, e.clientY);
     const node = this.findNodeAt(pt.x, pt.y, 14);
     if (node && node.owner === 'player') {
@@ -345,17 +459,30 @@ export class PointWarEngine {
 
   private cloneTerrain(terrain?: MapTerrain): MapTerrain | undefined {
     if (!terrain) return undefined;
+    const cx = WORLD_WIDTH * 0.5;
+    const cy = WORLD_HEIGHT * 0.5;
+    const spreadX = (x: number) => cx + (x - cx) * MAP_LAYOUT_SPREAD;
+    const spreadY = (y: number) => cy + (y - cy) * MAP_LAYOUT_SPREAD;
+
     return {
       ...terrain,
       landmasses: terrain.landmasses?.map((l) => ({
         ...l,
-        points: l.points.map((p) => ({ x: p.x, y: p.y })),
+        points: l.points.map((p) => ({ x: spreadX(p.x), y: spreadY(p.y) })),
       })),
       rivers: terrain.rivers?.map((r) => ({
         ...r,
-        points: r.points.map((p) => ({ x: p.x, y: p.y })),
+        width: r.width * MAP_LAYOUT_SPREAD,
+        points: r.points.map((p) => ({ x: spreadX(p.x), y: spreadY(p.y) })),
       })),
-      bridges: terrain.bridges?.map((b) => ({ ...b })),
+      bridges: terrain.bridges?.map((b) => ({
+        ...b,
+        x1: spreadX(b.x1),
+        y1: spreadY(b.y1),
+        x2: spreadX(b.x2),
+        y2: spreadY(b.y2),
+        width: b.width ? b.width * MAP_LAYOUT_SPREAD : undefined,
+      })),
     };
   }
 
@@ -721,28 +848,28 @@ export class PointWarEngine {
       padTop + (availH - boundsH * this.baseScale) * 0.5 - bounds.minY * this.baseScale;
     this.applyViewTransform();
 
-    // Smart spacing-safe visual boost tuned by selected device compatibility profile
-    if (!this.isDemo && (isCompact || this.baseScale < 0.92) && this.nodes.length > 0) {
-      let maxBoostBySpacing = 2.42;
+    // Smart spacing-safe visual boost tuned for compact mobile viewports only
+    if (!this.isDemo && isCompact && this.nodes.length > 0) {
+      let maxBoostBySpacing = 2.05;
       for (let i = 0; i < this.nodes.length; i++) {
         for (let j = i + 1; j < this.nodes.length; j++) {
           const a = this.nodes[i];
           const b = this.nodes[j];
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          const minGap = (a.radius + b.radius) * 0.88;
+          const minGap = (a.radius + b.radius) * 1.42;
           if (minGap > 0) {
             maxBoostBySpacing = Math.min(maxBoostBySpacing, dist / minGap);
           }
         }
       }
       maxBoostBySpacing = Math.max(1, maxBoostBySpacing);
-      const targetScale = 1.12 * preset.houseScaleBias;
+      const targetScale = 0.94 * preset.houseScaleBias;
       const desiredBoost = Math.max(1, targetScale / Math.max(0.24, this.baseScale));
-      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 2.38));
-    } else if (this.isDemo && this.baseScale < 0.78) {
+      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 2.0));
+    } else if (this.isDemo && isCompact && this.baseScale < 0.72) {
       this.mobileVisualBoost = Math.min(
-        1.75,
-        Math.max(1, (0.76 * preset.houseScaleBias) / Math.max(0.24, this.baseScale))
+        1.55,
+        Math.max(1, (0.68 * preset.houseScaleBias) / Math.max(0.24, this.baseScale))
       );
     } else {
       this.mobileVisualBoost = 1;
@@ -903,6 +1030,13 @@ export class PointWarEngine {
     const pt = this.screenToWorld(e.clientX, e.clientY);
     this.pointerWorldX = pt.x;
     this.pointerWorldY = pt.y;
+
+    // If a tactical weapon is armed, fire at tapped world coordinates
+    if (this.activeWeapon) {
+      this.triggerWeaponAt(this.activeWeapon, pt.x, pt.y);
+      this.activePointerId = null;
+      return;
+    }
 
     const hit = this.findNodeAt(pt.x, pt.y, 18);
 
@@ -1096,6 +1230,161 @@ export class PointWarEngine {
     this.paused = paused;
   }
 
+  setActiveWeapon(weapon: WeaponId | null) {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    if (!weapon || this.activeWeapon === weapon) {
+      this.activeWeapon = null;
+      this.emitHudNow();
+      return;
+    }
+    const def = WEAPON_DEFS.find((w) => w.id === weapon);
+    if (!def) return;
+    if (this.weaponCooldowns[weapon] > 0.05 || this.weaponEnergy < def.energyCost) {
+      this.emitHudNow();
+      return;
+    }
+    this.activeWeapon = weapon;
+    this.isDragging = false;
+    this.selectedIds.clear();
+    this.emitHudNow();
+  }
+
+  private triggerWeaponAt(weapon: WeaponId, wx: number, wy: number) {
+    const def = WEAPON_DEFS.find((w) => w.id === weapon);
+    if (!def) {
+      this.activeWeapon = null;
+      return;
+    }
+    if (this.weaponEnergy < def.energyCost || this.weaponCooldowns[weapon] > 0.05) {
+      this.activeWeapon = null;
+      this.emitHudNow();
+      return;
+    }
+
+    const techMult = 1 + (this.playerUpgrades.weapons ?? 0) * 0.15;
+    this.weaponEnergy = Math.max(0, this.weaponEnergy - def.energyCost);
+    this.weaponCooldowns[weapon] = def.cooldownSec;
+    this.activeWeapon = null;
+    this.firstMoveMade = true;
+
+    if (weapon === 'airstrike') {
+      audio.playArtilleryFire();
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2 + Math.random() * 0.6;
+        const r = i === 0 ? 8 : 26 + Math.random() * 28;
+        this.airstrikeQueue.push({
+          x: wx + Math.cos(ang) * r,
+          y: wy + Math.sin(ang) * r,
+          delay: i * 0.14,
+          owner: 'player',
+          damage: 6.5 * techMult,
+          splashRadius: 68,
+        });
+      }
+      this.spawnShockwave(wx, wy, 92, '#ef4444', 2.4);
+    } else if (weapon === 'emp') {
+      audio.playUpgrade();
+      const empRadius = def.radius * (1 + (this.playerUpgrades.weapons ?? 0) * 0.05);
+      this.empZones.push({
+        x: wx,
+        y: wy,
+        radius: empRadius,
+        remaining: 5.0 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08),
+        maxLife: 5.0 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08),
+        owner: 'player',
+      });
+      this.spawnShockwave(wx, wy, empRadius, '#06b6d4', 3.5);
+      this.spawnBurst(wx, wy, 18, '#67e8f9', 120);
+      this.spawnCallout(wx, wy - 16, 'EMP 5s', '#06b6d4');
+    } else if (weapon === 'orbital') {
+      audio.playArtilleryImpact();
+      this.shakeIntensity = Math.min(10, this.shakeIntensity + 7.5);
+      this.laserBeams.push({
+        x1: wx,
+        y1: wy - 560,
+        x2: wx,
+        y2: wy,
+        color: '#a855f7',
+        life: 0,
+        maxLife: 0.65,
+        width: 14,
+      });
+      this.scorches.push({ x: wx, y: wy, radius: 48, life: 0, maxLife: 8.5 });
+      this.spawnShockwave(wx, wy, 82, '#a855f7', 3.4);
+      this.spawnBurst(wx, wy, 24, '#e9d5ff', 145);
+
+      const hitSq = 72 * 72;
+      for (const u of this.units) {
+        if (!u.alive || u.owner === 'player') continue;
+        const dx = u.x - wx;
+        const dy = u.y - wy;
+        if (dx * dx + dy * dy <= hitSq) {
+          u.alive = false;
+        }
+      }
+      const orbitalDmg = 24 * techMult;
+      for (const node of this.nodes) {
+        if (node.owner === 'player') continue;
+        const d = Math.hypot(node.x - wx, node.y - wy);
+        if (d <= 74 + node.radius * 0.65) {
+          const defMult = NODE_STATS[node.kind].defenseMult;
+          const dealt = Math.max(4, orbitalDmg / defMult);
+          const before = Math.floor(node.units);
+          node.units = Math.max(1, node.units - dealt);
+          node.hitFlash = 1;
+          node.pulseScale = 0.85;
+          this.spawnCallout(
+            node.x,
+            node.y - node.radius - 12,
+            `-${Math.max(1, before - Math.floor(node.units))}`,
+            '#d8b4fe'
+          );
+        }
+      }
+    } else if (weapon === 'paratroop') {
+      audio.playCapture(true, true);
+      const targetNode =
+        this.findNodeAt(wx, wy, 65) ??
+        this.nodes
+          .slice()
+          .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+
+      const dropCount = Math.round(16 * techMult);
+      const pVis = this.getFactionVisual('player');
+      this.spawnShockwave(wx, wy, 62, pVis.color, 2.8);
+      this.spawnBurst(wx, wy, 14, pVis.bright, 95);
+      this.spawnCallout(wx, wy - 18, `+${dropCount}`, pVis.bright);
+
+      if (targetNode) {
+        for (let i = 0; i < dropCount; i++) {
+          const ang = (i / dropCount) * Math.PI * 2;
+          const sx = wx + Math.cos(ang) * (10 + (i % 3) * 8);
+          const sy = wy + Math.sin(ang) * (10 + (i % 3) * 8);
+          const flyAng = Math.atan2(targetNode.y - sy, targetNode.x - sx);
+          this.units.push({
+            id: this.nextUnitId++,
+            owner: 'player',
+            fromId: targetNode.id,
+            targetId: targetNode.id,
+            x: sx,
+            y: sy,
+            vx: Math.cos(flyAng) * BASE_UNIT_SPEED * 1.35,
+            vy: Math.sin(flyAng) * BASE_UNIT_SPEED * 1.35,
+            speed: BASE_UNIT_SPEED * 1.35,
+            angle: flyAng,
+            alive: true,
+            trailX: sx,
+            trailY: sy,
+            power: 1.25,
+            shape: 'crescent',
+          });
+        }
+      }
+    }
+
+    this.emitHudNow();
+  }
+
   selectAllPlayerNodes() {
     if (this.isDemo || this.paused || this.matchEnded) return;
     this.selectedIds.clear();
@@ -1127,6 +1416,16 @@ export class PointWarEngine {
     }
   }
 
+  setPlayerCustomization(clubLogoIndex: number, playerColorId: string) {
+    this.playerClubLogoIndex = ((Math.floor(clubLogoIndex) % 12) + 12) % 12;
+    this.playerColorId = playerColorId || 'blue';
+    this.render();
+  }
+
+  private getFactionVisual(faction: FactionId): FactionVisual {
+    return resolveFactionVisual(faction, this.playerColorId);
+  }
+
   startDemo() {
     this.isDemo = true;
     this.paused = false;
@@ -1141,8 +1440,16 @@ export class PointWarEngine {
     this.isTouchPinching = false;
     this.isPanningView = false;
     this.terrain = undefined;
+    this.activeBiome = BATTLEFIELD_BIOMES.parchment;
     this.playerUpgrades = { ...DEFAULT_UPGRADES };
     this.loadNodes(generateTitleDemoMap(), true);
+    this.weaponEnergy = 45;
+    this.activeWeapon = null;
+    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 };
+    this.laserBeams = [];
+    this.empZones = [];
+    this.airstrikeQueue = [];
+    this.initWeatherForMatch(undefined);
     this.resize();
   }
 
@@ -1152,6 +1459,12 @@ export class PointWarEngine {
     this.matchEnded = false;
     this.difficulty = meta.difficulty;
     this.terrain = this.cloneTerrain(meta.terrain);
+    this.activeBiome = getBattlefieldBiome({
+      sectorId: meta.sectorId,
+      index: meta.sectorIndex,
+      category: meta.category,
+      terrain: meta.terrain,
+    });
     this.playerUpgrades = upgrades ? { ...upgrades } : { ...DEFAULT_UPGRADES };
     this.elapsedSec = 0;
     this.playerUnitsSent = 0;
@@ -1169,8 +1482,15 @@ export class PointWarEngine {
     this.isDragging = false;
     this.hitstop = 0;
     this.shakeIntensity = 0;
+    this.weaponEnergy = 45 + (this.playerUpgrades.weapons ?? 0) * 6;
+    this.activeWeapon = null;
+    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 };
+    this.laserBeams = [];
+    this.empZones = [];
+    this.airstrikeQueue = [];
 
     this.loadNodes(blueprints, false);
+    this.initWeatherForMatch(meta);
     this.resize();
     this.emitHudNow();
   }
@@ -1178,12 +1498,18 @@ export class PointWarEngine {
   private loadNodes(blueprints: NodeBlueprint[], demoMode: boolean) {
     this.isPortraitRotated = false;
     const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 3 : 0;
+    const cx = WORLD_WIDTH * 0.5;
+    const cy = WORLD_HEIGHT * 0.5;
+    const spread = demoMode ? 1.12 : MAP_LAYOUT_SPREAD;
+
     this.nodes = blueprints.map((bp, idx) => {
       const stats = NODE_STATS[bp.kind];
+      const sx = cx + (bp.x - cx) * spread;
+      const sy = cy + (bp.y - cy) * spread;
       return {
         id: idx + 1,
-        x: bp.x,
-        y: bp.y,
+        x: sx,
+        y: sy,
         radius: stats.baseRadius,
         owner: bp.owner,
         units: bp.units + (bp.owner === 'player' ? garrisonBonus : 0),
@@ -1193,12 +1519,85 @@ export class PointWarEngine {
         pulseScale: 1,
         hitFlash: 0,
         captureRing: 0,
-        turretAngle: bp.x > WORLD_WIDTH * 0.5 ? Math.PI : 0,
+        turretAngle: sx > cx ? Math.PI : 0,
         fireCooldown: 1.1 + Math.random() * 1.1,
         recoil: 0,
         muzzleFlash: 0,
       };
     });
+
+    // Safe pair-repulsion pass to pull apart tight clusters while preserving landmass & river clearance
+    const minPairDist = demoMode ? 164 : 184;
+    const boundMinX = cx - (WORLD_WIDTH * 0.5 - 52) * spread;
+    const boundMaxX = cx + (WORLD_WIDTH * 0.5 - 52) * spread;
+    const boundMinY = cy - (WORLD_HEIGHT * 0.5 - 48) * spread;
+    const boundMaxY = cy + (WORLD_HEIGHT * 0.5 - 48) * spread;
+
+    const canPlaceSafely = (nx: number, ny: number): boolean => {
+      if (nx < boundMinX || nx > boundMaxX || ny < boundMinY || ny > boundMaxY) {
+        return false;
+      }
+      if (!this.terrain) return true;
+      if (this.terrain.rivers && this.terrain.rivers.length > 0) {
+        for (const river of this.terrain.rivers) {
+          const safe = river.width * 0.5 + 42;
+          const safeSq = safe * safe;
+          for (let k = 0; k < river.points.length - 1; k++) {
+            const a = river.points[k];
+            const b = river.points[k + 1];
+            if (this.pointToSegDistSq(nx, ny, a.x, a.y, b.x, b.y) < safeSq) {
+              return false;
+            }
+          }
+        }
+      }
+      if (this.terrain.landmasses && this.terrain.landmasses.length > 0) {
+        let onLand = false;
+        for (const land of this.terrain.landmasses) {
+          if (this.pointInPolygon(nx, ny, land.points)) {
+            onLand = true;
+            break;
+          }
+        }
+        if (!onLand) return false;
+      }
+      return true;
+    };
+
+    for (let iter = 0; iter < 18; iter++) {
+      let moved = false;
+      for (let i = 0; i < this.nodes.length; i++) {
+        for (let j = i + 1; j < this.nodes.length; j++) {
+          const a = this.nodes[i];
+          const b = this.nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy) || 0.01;
+          if (dist >= minPairDist) continue;
+
+          const push = Math.min(8, (minPairDist - dist) * 0.35);
+          const ux = dx / dist;
+          const uy = dy / dist;
+
+          const ax = a.x - ux * push;
+          const ay = a.y - uy * push;
+          if (canPlaceSafely(ax, ay)) {
+            a.x = ax;
+            a.y = ay;
+            moved = true;
+          }
+
+          const bx = b.x + ux * push;
+          const by = b.y + uy * push;
+          if (canPlaceSafely(bx, by)) {
+            b.x = bx;
+            b.y = by;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
 
     this.units = [];
     this.shells = [];
@@ -1210,12 +1609,13 @@ export class PointWarEngine {
 
     // Build visual topology lanes between nearby nodes
     this.lanes = [];
+    const laneMaxDist = 315 * spread;
     for (let i = 0; i < this.nodes.length; i++) {
       for (let j = i + 1; j < this.nodes.length; j++) {
         const a = this.nodes[i];
         const b = this.nodes[j];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (dist <= 315) {
+        if (dist <= laneMaxDist) {
           this.lanes.push([a.id, b.id]);
         }
       }
@@ -1333,7 +1733,7 @@ export class PointWarEngine {
     node.pulseScale = 1.28;
     node.hitFlash = 0.7;
 
-    const visual = FACTION_VISUALS[node.owner];
+    const visual = this.getFactionVisual(node.owner);
     this.spawnShockwave(node.x, node.y, node.radius + 36, visual.bright, 2.5);
     this.spawnBurst(node.x, node.y, 14, visual.bright, 95);
     this.spawnCallout(node.x, node.y - node.radius - 8, `LV ${node.level}`, '#fcd34d');
@@ -1355,16 +1755,43 @@ export class PointWarEngine {
     return Math.round(base * capMult);
   }
 
+  private getRadarProdMultiplier(node: GameNode): number {
+    if (node.owner === 'neutral') return 1;
+    let boost = 1;
+    for (const other of this.nodes) {
+      if (other.id === node.id || other.kind !== 'radar' || other.owner !== node.owner) continue;
+      const dist = Math.hypot(other.x - node.x, other.y - node.y);
+      const auraRange = 285 + (other.level - 1) * 45;
+      if (dist <= auraRange) {
+        const techBonus = !this.isDemo && node.owner === 'player' ? (this.playerUpgrades.laserTech ?? 0) * 0.04 : 0;
+        boost = Math.max(boost, 1.25 + (other.level - 1) * 0.1 + techBonus);
+      }
+    }
+    return boost;
+  }
+
+  private isPointInEmpZone(x: number, y: number, faction: FactionId): boolean {
+    if (this.empZones.length === 0) return false;
+    for (const z of this.empZones) {
+      if (z.owner === faction) continue;
+      const dx = x - z.x;
+      const dy = y - z.y;
+      if (dx * dx + dy * dy <= z.radius * z.radius) return true;
+    }
+    return false;
+  }
+
   private getNodeRate(node: GameNode): number {
     const base = NODE_STATS[node.kind].baseRate * LEVEL_MULTIPLIER[node.level].rate;
+    const radarMult = this.getRadarProdMultiplier(node);
     if (node.owner === 'neutral') {
       return base;
     }
     if (node.owner === 'player') {
       const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
-      return base * prodMult;
+      return base * prodMult * radarMult;
     }
-    return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult;
+    return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult;
   }
 
   private pointToSegDistSq(
@@ -1607,9 +2034,12 @@ export class PointWarEngine {
 
       const desiredAngle = Math.atan2(dy, dx);
       const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
+      const weatherFactor = this.getWeatherSpeedMultiplier();
+      const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
+      const speedFactor = empFrozen ? 0.12 : waterFactor * weatherFactor;
       u.angle = desiredAngle;
-      u.vx = Math.cos(desiredAngle) * u.speed * waterFactor;
-      u.vy = Math.sin(desiredAngle) * u.speed * waterFactor;
+      u.vx = Math.cos(desiredAngle) * u.speed * speedFactor;
+      u.vy = Math.sin(desiredAngle) * u.speed * speedFactor;
       u.x += u.vx * dt;
       u.y += u.vy * dt;
     }
@@ -1631,8 +2061,8 @@ export class PointWarEngine {
             b.alive = false;
             const mx = (a.x + b.x) * 0.5;
             const my = (a.y + b.y) * 0.5;
-            this.spawnBurst(mx, my, 5, FACTION_VISUALS[a.owner].bright, 78);
-            this.spawnBurst(mx, my, 4, FACTION_VISUALS[b.owner].bright, 78);
+            this.spawnBurst(mx, my, 5, this.getFactionVisual(a.owner).bright, 78);
+            this.spawnBurst(mx, my, 4, this.getFactionVisual(b.owner).bright, 78);
             if (!this.isDemo) {
               audio.playSkirmishTick();
             }
@@ -1653,9 +2083,11 @@ export class PointWarEngine {
       this.units.length = write;
     }
 
-    // 4.5 Long-range Artillery Turrets, Parabolic Shells & Blast Scorches
+    // 4.5 Long-range Artillery, Heavy Mortars, Laser Prisms & Tactical Weapons
     if (!this.matchEnded) {
       this.updateArtilleryNodes(dt, realDt);
+      this.updateLaserTowers(dt);
+      this.updateWeapons(dt, realDt);
     }
     this.updateArtilleryShells(dt);
     for (let i = this.scorches.length - 1; i >= 0; i--) {
@@ -1705,6 +2137,9 @@ export class PointWarEngine {
       c.y += c.vy * realDt;
     }
 
+    // 6.5 Dynamic weather simulation across map
+    this.updateWeather(dt, realDt);
+
     // 7. Win/loss check
     if (!this.matchEnded) {
       this.checkWinCondition(realDt);
@@ -1743,7 +2178,7 @@ export class PointWarEngine {
       target.hitFlash = Math.min(1, target.hitFlash + 0.35);
       target.pulseScale = Math.max(0.9, target.pulseScale - 0.025);
 
-      const attackerColor = FACTION_VISUALS[unit.owner].bright;
+      const attackerColor = this.getFactionVisual(unit.owner).bright;
       this.spawnBurst(unit.x, unit.y, 3, attackerColor, 55);
 
       if (target.units <= 0) {
@@ -1762,7 +2197,7 @@ export class PointWarEngine {
         }
 
         const isHeavy = target.kind === 'citadel' || target.level >= 2;
-        const vis = FACTION_VISUALS[unit.owner];
+        const vis = this.getFactionVisual(unit.owner);
         this.spawnShockwave(target.x, target.y, target.radius + (isHeavy ? 54 : 38), vis.bright, isHeavy ? 3 : 2);
         this.spawnBurst(target.x, target.y, isHeavy ? 20 : 12, vis.bright, isHeavy ? 125 : 90);
 
@@ -2030,6 +2465,13 @@ export class PointWarEngine {
       playerNodesCaptured: this.playerNodesCaptured,
       firstMoveMade: this.firstMoveMade,
       zoom: this.userZoom,
+      weaponEnergy: Math.floor(this.weaponEnergy),
+      maxWeaponEnergy: this.maxWeaponEnergy,
+      activeWeapon: this.activeWeapon,
+      weaponCooldowns: { ...this.weaponCooldowns },
+      weatherType: this.weatherType,
+      weatherIntensity: this.weatherIntensity,
+      weatherSpeedMultiplier: this.getWeatherSpeedMultiplier(),
     });
   }
 
@@ -2085,16 +2527,133 @@ export class PointWarEngine {
   }
 
   private getArtilleryRange(node: GameNode): number {
-    const base = 405 + (node.level - 1) * 40;
+    const base =
+      (node.kind === 'mortar'
+        ? 455 + (node.level - 1) * 48
+        : node.kind === 'laser'
+          ? 200 + (node.level - 1) * 28
+          : node.kind === 'radar'
+            ? 285 + (node.level - 1) * 45
+            : 405 + (node.level - 1) * 40) * MAP_LAYOUT_SPREAD;
     if (!this.isDemo && node.owner === 'player') {
-      return base * (1 + this.playerUpgrades.artillery * 0.05);
+      const bonus =
+        node.kind === 'laser' || node.kind === 'radar'
+          ? (this.playerUpgrades.laserTech ?? 0) * 0.05
+          : this.playerUpgrades.artillery * 0.05;
+      return base * (1 + bonus);
     }
     return base;
   }
 
+  private updateWeapons(dt: number, realDt: number) {
+    if (!this.isDemo) {
+      const playerCount = this.nodes.filter((n) => n.owner === 'player').length;
+      const regen =
+        (3.8 + Math.min(4, playerCount * 0.38)) *
+        (1 + (this.playerUpgrades.weapons ?? 0) * 0.14);
+      this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
+
+      (['airstrike', 'emp', 'orbital', 'paratroop'] as WeaponId[]).forEach((k) => {
+        if (this.weaponCooldowns[k] > 0) {
+          this.weaponCooldowns[k] = Math.max(0, this.weaponCooldowns[k] - dt);
+        }
+      });
+    }
+
+    for (let i = this.laserBeams.length - 1; i >= 0; i--) {
+      this.laserBeams[i].life += realDt;
+      if (this.laserBeams[i].life >= this.laserBeams[i].maxLife) {
+        this.laserBeams.splice(i, 1);
+      }
+    }
+
+    for (let i = this.empZones.length - 1; i >= 0; i--) {
+      this.empZones[i].remaining -= dt;
+      if (this.empZones[i].remaining <= 0) {
+        this.empZones.splice(i, 1);
+      }
+    }
+
+    for (let i = this.airstrikeQueue.length - 1; i >= 0; i--) {
+      const item = this.airstrikeQueue[i];
+      item.delay -= dt;
+      if (item.delay <= 0) {
+        this.shells.push({
+          id: this.nextShellId++,
+          owner: item.owner,
+          startX: item.x - 160,
+          startY: item.y - 340,
+          targetX: item.x,
+          targetY: item.y,
+          targetNodeId: null,
+          progress: 0.45,
+          duration: 0.55,
+          arcHeight: 40,
+          damage: item.damage,
+          splashRadius: item.splashRadius,
+          alive: true,
+          trail: [{ x: item.x - 80, y: item.y - 170 }],
+        });
+        this.airstrikeQueue.splice(i, 1);
+      }
+    }
+  }
+
+  private updateLaserTowers(dt: number) {
+    for (const node of this.nodes) {
+      if (node.kind !== 'laser' || node.owner === 'neutral') continue;
+      if (this.isPointInEmpZone(node.x, node.y, node.owner)) continue;
+      if (node.units < 4) continue;
+
+      node.fireCooldown = (node.fireCooldown ?? 0.35) - dt;
+      if (node.fireCooldown > 0) continue;
+
+      const range = this.getArtilleryRange(node);
+      const rangeSq = range * range;
+      let targetUnit: SquadUnit | null = null;
+      let bestDistSq = rangeSq;
+
+      for (const u of this.units) {
+        if (!u.alive || u.owner === node.owner || u.owner === 'neutral') continue;
+        const dx = u.x - node.x;
+        const dy = u.y - node.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          targetUnit = u;
+        }
+      }
+
+      if (targetUnit) {
+        const techLvl = !this.isDemo && node.owner === 'player' ? this.playerUpgrades.laserTech ?? 0 : 0;
+        const cd = Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.08));
+        node.fireCooldown = cd;
+        node.muzzleFlash = 0.85;
+        targetUnit.alive = false;
+
+        const vis = this.getFactionVisual(node.owner);
+        this.laserBeams.push({
+          x1: node.x,
+          y1: node.y - node.radius * 0.72,
+          x2: targetUnit.x,
+          y2: targetUnit.y,
+          color: vis.color,
+          life: 0,
+          maxLife: 0.18,
+          width: 3.2,
+        });
+        this.spawnBurst(targetUnit.x, targetUnit.y, 4, vis.bright, 68);
+        if (!this.isDemo) {
+          audio.playSkirmishTick();
+        }
+      }
+    }
+  }
+
   private updateArtilleryNodes(dt: number, realDt: number) {
     for (const node of this.nodes) {
-      if (node.kind !== 'artillery' || node.owner === 'neutral') continue;
+      if ((node.kind !== 'artillery' && node.kind !== 'mortar') || node.owner === 'neutral') continue;
+      if (this.isPointInEmpZone(node.x, node.y, node.owner)) continue;
 
       const range = this.getArtilleryRange(node);
       const rangeSq = range * range;
@@ -2157,27 +2716,28 @@ export class PointWarEngine {
 
       node.fireCooldown = (node.fireCooldown ?? 1.5) - dt;
       if (node.fireCooldown <= 0 && Math.abs(diff) < 0.42) {
+        const isMortar = node.kind === 'mortar';
         const isPlayerBoost = !this.isDemo && node.owner === 'player';
         const artLvl = isPlayerBoost ? this.playerUpgrades.artillery : 0;
-        const baseCd = 2.65 - (node.level - 1) * 0.34;
+        const baseCd = (isMortar ? 3.15 : 2.65) - (node.level - 1) * 0.34;
         node.fireCooldown = baseCd / (1 + artLvl * 0.08);
         node.recoil = 1;
         node.muzzleFlash = 1;
 
-        const muzzleDist = node.radius * 0.82;
+        const muzzleDist = node.radius * (isMortar ? 0.65 : 0.82);
         const turretOriginY = node.y - 8;
         const startX = node.x + Math.cos(node.turretAngle) * muzzleDist;
         const startY = turretOriginY + Math.sin(node.turretAngle) * muzzleDist;
 
-        const scatterX = (Math.random() - 0.5) * 14;
-        const scatterY = (Math.random() - 0.5) * 14;
+        const scatterX = (Math.random() - 0.5) * (isMortar ? 18 : 14);
+        const scatterY = (Math.random() - 0.5) * (isMortar ? 18 : 14);
         const tx = targetX + scatterX;
         const ty = targetY + scatterY;
         const dist = Math.hypot(tx - startX, ty - startY);
-        const duration = Math.max(0.58, Math.min(1.25, dist / 335));
-        const arcHeight = Math.max(62, Math.min(148, dist * 0.36));
-        const damage = (3.4 + (node.level - 1) * 1.45) * (1 + artLvl * 0.12);
-        const splashRadius = 46 + (node.level - 1) * 8;
+        const duration = Math.max(0.62, Math.min(1.42, dist / (isMortar ? 295 : 335)));
+        const arcHeight = Math.max(isMortar ? 92 : 62, Math.min(185, dist * (isMortar ? 0.48 : 0.36)));
+        const damage = ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) * (1 + artLvl * 0.12);
+        const splashRadius = (isMortar ? 66 : 46) + (node.level - 1) * 9;
 
         this.shells.push({
           id: this.nextShellId++,
@@ -2274,7 +2834,7 @@ export class PointWarEngine {
       const dy = u.y - sh.targetY;
       if (dx * dx + dy * dy <= splashSq) {
         u.alive = false;
-        this.spawnBurst(u.x, u.y, 3, FACTION_VISUALS[u.owner].bright, 64);
+        this.spawnBurst(u.x, u.y, 3, this.getFactionVisual(u.owner).bright, 64);
       }
     }
 
@@ -2331,8 +2891,9 @@ export class PointWarEngine {
       this.drawTerrain(ctx);
     }
 
-    // 1.7 Artillery blast craters / scorch marks
+    // 1.7 Artillery blast craters / scorch marks & weather ground effects
     this.drawScorches(ctx);
+    this.drawWeatherGroundEffects(ctx);
 
     // 2. Territory influence halos
     this.drawTerritoryAuras(ctx);
@@ -2340,7 +2901,8 @@ export class PointWarEngine {
     // 3. Tactical network lanes
     this.drawLanes(ctx);
 
-    // 3.5 Tactical firing range rings for hovered/selected artillery forts
+    // 3.5 Tactical firing range rings & radar/EMP zones
+    this.drawRadarAndEmpZones(ctx);
     this.drawArtilleryRangeRings(ctx);
 
     // 4. AI attack telegraphs
@@ -2354,41 +2916,95 @@ export class PointWarEngine {
     // 6. Shockwaves
     this.drawShockwaves(ctx);
 
-    // 7. Flying squad units (big colored circular dots)
+    // 7. Flying squad units (Circle / Triangle / Diamond / Crescent)
     this.drawUnits(ctx);
 
-    // 8. Nodes (houses & rotating artillery bunkers)
+    // 8. Nodes (12 distinct building classes)
     this.drawNodes(ctx);
 
-    // 8.5 High-arcing parabolic artillery shells (fly overhead with shadows & fiery trails!)
+    // 8.5 High-arcing parabolic artillery shells & laser beams
     this.drawArtilleryShells(ctx);
+    this.drawLaserBeams(ctx);
 
     // 9. Particles & callouts
     this.drawParticles(ctx);
     this.drawCallouts(ctx);
 
+    // 9.5 Dynamic Weather Precipitation Layer (persists across all nodes)
+    this.drawWeatherPrecipitation(ctx);
+
+    // 10. Armed tactical weapon targeting reticle
+    if (!this.isDemo && !this.paused && this.activeWeapon) {
+      const def = WEAPON_DEFS.find((w) => w.id === this.activeWeapon);
+      if (def) {
+        ctx.save();
+        ctx.translate(this.pointerWorldX, this.pointerWorldY);
+        ctx.strokeStyle = def.accent;
+        ctx.fillStyle = def.accent;
+        ctx.globalAlpha = 0.14;
+        ctx.beginPath();
+        ctx.arc(0, 0, def.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -this.ambientTime * 28;
+        ctx.beginPath();
+        ctx.arc(0, 0, def.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(14, 0);
+        ctx.moveTo(0, -14);
+        ctx.lineTo(0, 14);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
   private drawBackground(ctx: CanvasRenderingContext2D) {
-    if (this.terrain?.theme === 'ocean') {
-      // Pale archival ink-wash sea matching architectural sketchbook cartography
+    const biome = this.activeBiome;
+    const isOcean = this.terrain?.theme === 'ocean' || biome.motif === 'waves';
+
+    if (isOcean) {
+      // Vivid cartographic ocean/lagoon palette driven by active biome
       const oceanGrad = ctx.createRadialGradient(
         this.viewWidth * 0.5,
         this.viewHeight * 0.45,
         40,
         this.viewWidth * 0.5,
         this.viewHeight * 0.5,
-        Math.max(this.viewWidth, this.viewHeight) * 0.8
+        Math.max(this.viewWidth, this.viewHeight) * 0.85
       );
-      oceanGrad.addColorStop(0, '#d2dce0');
-      oceanGrad.addColorStop(0.6, '#c4d1d8');
-      oceanGrad.addColorStop(1, '#b3c2cb');
+      oceanGrad.addColorStop(0, biome.bgInner);
+      oceanGrad.addColorStop(0.55, biome.bgMid);
+      oceanGrad.addColorStop(1, biome.bgOuter);
       ctx.fillStyle = oceanGrad;
       ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-      // Subtle architectural notebook dot-grid across sea chart
-      ctx.fillStyle = 'rgba(31, 36, 41, 0.14)';
+      // Subtle nautical latitude/longitude grid + dot chart
+      ctx.strokeStyle = biome.inkTint;
+      ctx.lineWidth = 1;
+      const gridStep = 112;
+      ctx.beginPath();
+      for (let x = (this.offsetX % gridStep + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.viewHeight);
+      }
+      for (let y = (this.offsetY % gridStep + gridStep) % gridStep; y < this.viewHeight; y += gridStep) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(this.viewWidth, y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = biome.inkTint;
       const dotStep = 28;
       for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
         for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
@@ -2396,30 +3012,41 @@ export class PointWarEngine {
         }
       }
 
-      // Hand-sketched ink wave ripples (~ ~ ~) matching the Pinterest drawing
-      ctx.strokeStyle = 'rgba(31, 36, 41, 0.24)';
-      ctx.lineWidth = 1.25;
+      // Hand-sketched sunlit ocean wave crests
+      ctx.strokeStyle = 'rgba(235, 248, 255, 0.36)';
+      ctx.lineWidth = 1.4;
       ctx.lineCap = 'round';
-      const drift = (this.ambientTime * 10) % 96;
+      const drift = (this.ambientTime * 11) % 96;
       ctx.beginPath();
       for (let y = 26; y < this.viewHeight; y += 52) {
         for (let x = -96 + drift; x < this.viewWidth + 96; x += 96) {
           const wy = y + ((Math.floor(x / 96) % 2) * 14);
           ctx.moveTo(x, wy);
-          ctx.quadraticCurveTo(x + 7, wy - 2.6, x + 14, wy);
-          ctx.quadraticCurveTo(x + 21, wy + 2.6, x + 28, wy);
+          ctx.quadraticCurveTo(x + 7, wy - 2.8, x + 14, wy);
+          ctx.quadraticCurveTo(x + 21, wy + 2.8, x + 28, wy);
         }
       }
       ctx.stroke();
       return;
     }
 
-    // Warm ivory-sage architectural sketchbook dot-grid paper (#E5E6DF)
-    ctx.fillStyle = '#e5e6df';
+    // Theater-specific biome ground gradient
+    const baseGrad = ctx.createRadialGradient(
+      this.viewWidth * 0.5,
+      this.viewHeight * 0.46,
+      30,
+      this.viewWidth * 0.5,
+      this.viewHeight * 0.5,
+      Math.max(this.viewWidth, this.viewHeight) * 0.84
+    );
+    baseGrad.addColorStop(0, biome.bgInner);
+    baseGrad.addColorStop(0.58, biome.bgMid);
+    baseGrad.addColorStop(1, biome.bgOuter);
+    ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
     if (this.bgLoaded && this.bgImage) {
-      // Cover-fit generated pen-and-ink sketchbook map cleanly across full viewport
+      // Blend architectural pen-and-ink sketchbook grain delicately into the biome
       const imgRatio = this.bgImage.width / this.bgImage.height;
       const viewRatio = this.viewWidth / this.viewHeight;
       let drawW = this.viewWidth;
@@ -2433,27 +3060,94 @@ export class PointWarEngine {
         drawW = this.viewHeight * imgRatio;
         dx = (this.viewWidth - drawW) * 0.5;
       }
-      ctx.globalAlpha = 0.78;
+      ctx.globalAlpha = biome.id === 'parchment' ? 0.5 : 0.28;
       ctx.drawImage(this.bgImage, dx, dy, drawW, drawH);
       ctx.globalAlpha = 1;
     }
 
-    // Subtle sketchbook dot-grid overlay + soft warm paper center clarity wash
+    // Soft atmospheric vignette keeping center bright and edges anchored
     const cx = this.viewWidth * 0.5;
     const cy = this.viewHeight * 0.48;
-    const r = Math.max(this.viewWidth, this.viewHeight) * 0.75;
-    const wash = ctx.createRadialGradient(cx, cy, r * 0.06, cx, cy, r);
-    wash.addColorStop(0, 'rgba(236, 236, 229, 0.34)');
-    wash.addColorStop(0.65, 'rgba(229, 230, 223, 0.14)');
-    wash.addColorStop(1, 'rgba(182, 186, 178, 0.34)');
+    const r = Math.max(this.viewWidth, this.viewHeight) * 0.78;
+    const wash = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+    wash.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+    wash.addColorStop(0.66, 'rgba(255, 255, 255, 0.04)');
+    wash.addColorStop(1, 'rgba(31, 36, 41, 0.16)');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-    ctx.fillStyle = 'rgba(31, 36, 41, 0.12)';
+    // Distinctive cartographic motif per biome
+    ctx.save();
+    ctx.strokeStyle = biome.inkTint;
+    ctx.lineWidth = 1.25;
+
+    if (biome.motif === 'contours') {
+      // Sweeping topographic elevation arcs across corners & center
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.ellipse(
+          cx * 0.35,
+          cy * 0.45,
+          i * this.viewWidth * 0.12,
+          i * this.viewHeight * 0.1,
+          -0.25,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(
+          cx * 1.68,
+          cy * 1.55,
+          i * this.viewWidth * 0.11,
+          i * this.viewHeight * 0.09,
+          0.22,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+      }
+    } else if (biome.motif === 'dunes') {
+      // Wind-carved ridge contour waves
+      ctx.beginPath();
+      for (let y = 44; y < this.viewHeight; y += 72) {
+        ctx.moveTo(0, y);
+        for (let x = 0; x <= this.viewWidth + 140; x += 140) {
+          ctx.quadraticCurveTo(x + 35, y - 12, x + 70, y);
+          ctx.quadraticCurveTo(x + 105, y + 12, x + 140, y);
+        }
+      }
+      ctx.stroke();
+    } else if (biome.motif === 'grid') {
+      // Tactical steel engineering blueprint sector lines
+      const gridStep = 96;
+      ctx.beginPath();
+      for (let x = (this.offsetX % gridStep + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.viewHeight);
+      }
+      for (let y = (this.offsetY % gridStep + gridStep) % gridStep; y < this.viewHeight; y += gridStep) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(this.viewWidth, y);
+      }
+      ctx.stroke();
+    } else {
+      // Classic compass & tactical range rings
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * 0.24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = biome.inkTint;
     const dotStep = 26;
     for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
       for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
-        ctx.fillRect(x, y, 1.3, 1.3);
+        ctx.fillRect(x, y, 1.35, 1.35);
       }
     }
   }
@@ -2462,7 +3156,7 @@ export class PointWarEngine {
     const terrain = this.terrain;
     if (!terrain) return;
 
-    // 1. Country Landmasses (Architectural Sketchbook Raised Plateaus with Vertical Cliff Striations)
+    // 1. Country Landmasses (Warm Illuminated Atlas Plateaus with Sandstone Cliff Extrusions)
     if (terrain.landmasses && terrain.landmasses.length > 0) {
       for (const land of terrain.landmasses) {
         if (land.points.length < 3) continue;
@@ -2480,19 +3174,25 @@ export class PointWarEngine {
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
 
+        // Shallow turquoise coastal reef aura around island/continent
+        traceLand();
+        ctx.strokeStyle = 'rgba(186, 232, 245, 0.42)';
+        ctx.lineWidth = 18;
+        ctx.stroke();
+
         // Outer shoreline ink-hatch shadow into the sea
         ctx.save();
         ctx.translate(0, 15);
         traceLand();
-        ctx.fillStyle = 'rgba(31, 36, 41, 0.22)';
+        ctx.fillStyle = 'rgba(15, 36, 54, 0.28)';
         ctx.fill();
         ctx.restore();
 
-        // Raised architectural vertical cliff-face extrusion (inspired by the Pinterest sketch plateaus)
+        // Warm sandstone cliff-face extrusion
         ctx.save();
         ctx.translate(0, 10);
         traceLand();
-        ctx.fillStyle = '#c8cbc2';
+        ctx.fillStyle = '#b9ae95';
         ctx.fill();
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 2.2;
@@ -2501,7 +3201,7 @@ export class PointWarEngine {
 
         // Fine vertical pen-and-ink cliff striation lines connecting top plateau to cliff base
         ctx.save();
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.48)';
+        ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         for (let i = 0; i < land.points.length; i++) {
@@ -2520,9 +3220,9 @@ export class PointWarEngine {
         ctx.stroke();
         ctx.restore();
 
-        // Elevated sketchbook paper plateau top
+        // Sunlit plateau top synced with active theater biome
         traceLand();
-        ctx.fillStyle = land.fill ?? '#eaeae2';
+        ctx.fillStyle = land.fill ?? this.activeBiome.landFill;
         ctx.fill();
 
         // Crisp dark charcoal fountain-pen coastline border
@@ -2531,12 +3231,12 @@ export class PointWarEngine {
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Subtle inner inset ink contour line
+        // Soft sage-olive inner coastal tint contour
         ctx.save();
         traceLand();
         ctx.clip();
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.16)';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(130, 142, 108, 0.26)';
+        ctx.lineWidth = 8;
         ctx.stroke();
         ctx.restore();
 
@@ -2544,7 +3244,7 @@ export class PointWarEngine {
       }
     }
 
-    // 2. Hand-Inked Rivers (charcoal banks + pale slate-blue ink-wash water + sketched ripples)
+    // 2. Hand-Inked Rivers (crisp dark banks + vibrant cerulean-turquoise channel + sunlit ripples)
     if (terrain.rivers && terrain.rivers.length > 0) {
       for (const river of terrain.rivers) {
         if (river.points.length < 2) continue;
@@ -2565,43 +3265,43 @@ export class PointWarEngine {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Outer bank cross-hatch shading halo
+        // Warm alluvial riverbank border halo
         traceRiver();
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.18)';
-        ctx.lineWidth = river.width + 14;
+        ctx.strokeStyle = 'rgba(166, 150, 114, 0.28)';
+        ctx.lineWidth = river.width + 15;
         ctx.stroke();
 
-        // Crisp architectural ink riverbanks
+        // Crisp dark slate ink riverbanks
         traceRiver();
-        ctx.strokeStyle = '#1f2429';
+        ctx.strokeStyle = '#1f2933';
         ctx.lineWidth = river.width + 5;
         ctx.stroke();
 
-        // Recessed stone/cliff riverbank rim
+        // Deep coastal-blue shallow river rim
         traceRiver();
-        ctx.strokeStyle = '#b4c6d0';
+        ctx.strokeStyle = '#5c9eb8';
         ctx.lineWidth = river.width;
         ctx.stroke();
 
-        // Pale ink-wash water center
+        // Vibrant cerulean-aqua flowing water center
         traceRiver();
-        ctx.strokeStyle = '#cfe0e8';
-        ctx.lineWidth = river.width * 0.62;
+        ctx.strokeStyle = '#89c4dc';
+        ctx.lineWidth = river.width * 0.64;
         ctx.stroke();
 
-        // Animated hand-sketched flowing ink ripple dashes
+        // Shimmering animated water current dashes
         traceRiver();
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.34)';
-        ctx.lineWidth = Math.max(1.5, river.width * 0.08);
+        ctx.strokeStyle = 'rgba(235, 249, 255, 0.55)';
+        ctx.lineWidth = Math.max(1.6, river.width * 0.09);
         ctx.setLineDash([10, 18]);
-        ctx.lineDashOffset = -this.ambientTime * 26;
+        ctx.lineDashOffset = -this.ambientTime * 28;
         ctx.stroke();
 
         ctx.restore();
       }
     }
 
-    // 3. Architectural Pen-and-Ink Bridges (timber planks & stone abutments)
+    // 3. Architectural Pen-and-Ink Bridges (rich cedar timber planks & limestone abutments)
     if (terrain.bridges && terrain.bridges.length > 0) {
       for (const br of terrain.bridges) {
         const dx = br.x2 - br.x1;
@@ -2616,15 +3316,19 @@ export class PointWarEngine {
         ctx.rotate(ang);
 
         // Ink shadow on water
-        ctx.fillStyle = 'rgba(31, 36, 41, 0.28)';
+        ctx.fillStyle = 'rgba(18, 34, 48, 0.34)';
         ctx.beginPath();
         ctx.roundRect(-2, -w * 0.5 + 4, len + 4, w, 3);
         ctx.fill();
 
-        // Warm parchment-timber bridge deck with crisp ink outline
-        ctx.fillStyle = '#e0d6be';
+        // Warm cedar-amber timber bridge deck with crisp ink outline
+        const deckGrad = ctx.createLinearGradient(0, -w * 0.5, 0, w * 0.5);
+        deckGrad.addColorStop(0, '#e3b36d');
+        deckGrad.addColorStop(0.5, '#d1984d');
+        deckGrad.addColorStop(1, '#b57b34');
+        ctx.fillStyle = deckGrad;
         ctx.strokeStyle = '#1f2429';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
         ctx.roundRect(0, -w * 0.5, len, w, 2);
         ctx.fill();
@@ -2640,8 +3344,8 @@ export class PointWarEngine {
         }
         ctx.stroke();
 
-        // Inked bridge guardrails
-        ctx.fillStyle = '#c8bc9f';
+        // Twin side wooden parapet guardrails
+        ctx.fillStyle = '#c4863c';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.1;
         ctx.fillRect(0, -w * 0.5 - 1.5, len, 3.2);
@@ -2650,7 +3354,7 @@ export class PointWarEngine {
         ctx.strokeRect(0, w * 0.5 - 1.7, len, 3.2);
 
         // Stone bridgehead posts on both ends
-        ctx.fillStyle = '#d4d5cd';
+        ctx.fillStyle = '#e7e1d0';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.4;
         ctx.fillRect(-5, -w * 0.56, 8, w * 1.12);
@@ -2666,7 +3370,7 @@ export class PointWarEngine {
   private drawTerritoryAuras(ctx: CanvasRenderingContext2D) {
     for (const node of this.nodes) {
       if (node.owner === 'neutral') continue;
-      const vis = FACTION_VISUALS[node.owner];
+      const vis = this.getFactionVisual(node.owner);
       const nr = this.getVisualRadius(node);
       const haloR = nr * (2.6 + node.level * 0.28);
       ctx.save();
@@ -2691,7 +3395,7 @@ export class PointWarEngine {
       if (!a || !b) continue;
 
       if (a.owner !== 'neutral' && a.owner === b.owner) {
-        const vis = FACTION_VISUALS[a.owner];
+        const vis = this.getFactionVisual(a.owner);
         ctx.strokeStyle = vis.color;
         ctx.lineWidth = 2.2;
         ctx.globalAlpha = 0.38;
@@ -2719,7 +3423,7 @@ export class PointWarEngine {
       if (!tgt) continue;
       const progress = 1 - node.telegraph.remaining / node.telegraph.duration;
       const angle = Math.atan2(tgt.y - node.y, tgt.x - node.x);
-      const vis = FACTION_VISUALS[node.owner];
+      const vis = this.getFactionVisual(node.owner);
       const nr = this.getVisualRadius(node);
 
       ctx.save();
@@ -2758,9 +3462,11 @@ export class PointWarEngine {
       if (!src || src.owner !== 'player') continue;
       const sr = this.getVisualRadius(src);
 
-      // Active crisp blue-ink selection ring
+      const playerVis = this.getFactionVisual('player');
+
+      // Active crisp team selection ring
       ctx.save();
-      ctx.strokeStyle = '#1d4ed8';
+      ctx.strokeStyle = playerVis.dark;
       ctx.lineWidth = 2.4 * Math.min(1.4, this.mobileVisualBoost);
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -2790,7 +3496,7 @@ export class PointWarEngine {
           const ty = hoveredTarget ? endY - Math.sin(ang) * (tr + 8) : endY;
 
           const isReinforce = hoveredTarget && hoveredTarget.owner === 'player';
-          const lineColor = isReinforce ? '#1d4ed8' : hoveredTarget ? '#dc2626' : '#1f2429';
+          const lineColor = isReinforce ? playerVis.dark : hoveredTarget ? '#dc2626' : '#1f2429';
 
           ctx.save();
           ctx.strokeStyle = lineColor;
@@ -2824,7 +3530,7 @@ export class PointWarEngine {
     if (this.isDragging && this.dragDidSweepOrLeave && totalPreviewSend > 0) {
       const tr = hoveredTarget ? this.getVisualRadius(hoveredTarget) : 0;
       if (hoveredTarget) {
-        const ringColor = hoveredTarget.owner === 'player' ? '#1d4ed8' : '#dc2626';
+        const ringColor = hoveredTarget.owner === 'player' ? this.getFactionVisual('player').dark : '#dc2626';
         ctx.save();
         ctx.strokeStyle = ringColor;
         ctx.lineWidth = 2.8 * Math.min(1.4, this.mobileVisualBoost);
@@ -2869,7 +3575,7 @@ export class PointWarEngine {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
-      const vis = FACTION_VISUALS[u.owner];
+      const vis = this.getFactionVisual(u.owner);
       const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.6 : 8.0) * unitScale;
 
       // Hand-inked water ripple wake when wading across rivers or sea straits
@@ -3037,7 +3743,7 @@ export class PointWarEngine {
     const textBoost = Math.max(boost, minReadableTextBoost);
     const starBoost = Math.min(1.6, textBoost);
     for (const node of this.nodes) {
-      const vis = FACTION_VISUALS[node.owner];
+      const vis = this.getFactionVisual(node.owner);
       const r = node.radius * node.pulseScale * boost;
       const isNeutral = node.owner === 'neutral';
 
@@ -3165,281 +3871,636 @@ export class PointWarEngine {
     vis: { color: string; bright: string; dark: string }
   ) {
     const isNeutral = node.owner === 'neutral';
-    const wallLight = isNeutral ? '#e6e5dc' : '#faf9f4';
-    const wallShade = isNeutral ? '#cfcec3' : '#dfddd2';
-    const roofMain = vis.color;
-    const roofHighlight = '#1f2429';
-    const windowGlow = isNeutral ? '#475569' : '#f59e0b';
-    const doorFill = isNeutral ? '#475569' : '#1f2429';
+    const ivory = isNeutral ? '#ebeae1' : '#fbfaf5';
+    const silver = isNeutral ? '#d6d3d1' : '#e2e8f0';
+    const primary = isNeutral ? '#78716c' : vis.color;
+    const secondary = isNeutral ? '#44403c' : vis.dark;
+    const brightAccent = isNeutral ? '#d6d3d1' : vis.bright;
+    const gold = '#f59e0b';
+    const goldBright = '#fef08a';
+    const ink = '#141920';
     const goldTrim = node.level >= 2;
     const d = Math.max(0.95, r / 27);
+    const lw = Math.min(1.38, d);
+
+    // Player uses their selected Football Club Logo across bases, while rivals/neutrals use building archetype logos
+    const crestIdx =
+      node.owner === 'player'
+        ? this.playerClubLogoIndex
+        : NODE_KIND_TO_LOGO_INDEX[node.kind];
+
+    const makeTeamGrad = (span: number) => {
+      const g = ctx.createLinearGradient(-span, -span, span, span);
+      g.addColorStop(0, brightAccent);
+      g.addColorStop(0.28, primary);
+      g.addColorStop(1, secondary);
+      return g;
+    };
+
+    const makeGoldGrad = (span: number) => {
+      const g = ctx.createLinearGradient(-span, -span, span, span);
+      g.addColorStop(0, goldBright);
+      g.addColorStop(0.5, gold);
+      g.addColorStop(1, '#b45309');
+      return g;
+    };
+
+    const drawGlossOverlay = (span: number) => {
+      const gloss = ctx.createLinearGradient(-span, -span, span * 0.4, span * 0.4);
+      gloss.addColorStop(0, 'rgba(255,255,255,0.42)');
+      gloss.addColorStop(0.6, 'rgba(255,255,255,0.06)');
+      gloss.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gloss;
+      ctx.beginPath();
+      ctx.moveTo(-span, -span);
+      ctx.lineTo(span * 0.25, -span);
+      ctx.lineTo(-span * 0.45, span);
+      ctx.lineTo(-span, span);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const drawShieldShape = (w: number, h: number) => {
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.5, -h * 0.48);
+      ctx.quadraticCurveTo(0, -h * 0.58, w * 0.5, -h * 0.48);
+      ctx.lineTo(w * 0.48, h * 0.06);
+      ctx.quadraticCurveTo(w * 0.42, h * 0.42, 0, h * 0.58);
+      ctx.quadraticCurveTo(-w * 0.42, h * 0.42, -w * 0.48, h * 0.06);
+      ctx.closePath();
+    };
+
+    const drawBallIcon = (cx: number, cy: number, br: number) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.beginPath();
+      ctx.arc(cx, cy, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Classic soccer ball center pentagon + panel seams
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
+        const px = cx + Math.cos(a) * br * 0.44;
+        const py = cy + Math.sin(a) * br * 0.44;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.9 * lw;
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * br * 0.42, cy + Math.sin(a) * br * 0.42);
+        ctx.lineTo(cx + Math.cos(a) * br * 0.96, cy + Math.sin(a) * br * 0.96);
+        ctx.stroke();
+      }
+    };
+
+    const drawCrown = (cx: number, cy: number, cw: number, ch: number) => {
+      ctx.fillStyle = makeGoldGrad(cw * 0.6);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - cw * 0.5, cy);
+      ctx.lineTo(cx - cw * 0.56, cy - ch * 0.85);
+      ctx.lineTo(cx - cw * 0.22, cy - ch * 0.42);
+      ctx.lineTo(cx, cy - ch);
+      ctx.lineTo(cx + cw * 0.22, cy - ch * 0.42);
+      ctx.lineTo(cx + cw * 0.56, cy - ch * 0.85);
+      ctx.lineTo(cx + cw * 0.5, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    const drawLaurelSprigs = (span: number) => {
+      if (isNeutral || node.level < 2) return;
+      ctx.save();
+      ctx.strokeStyle = goldBright;
+      ctx.lineWidth = 2.1 * lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 1 * d, span, Math.PI * 0.68, Math.PI * 1.22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 1 * d, span, -Math.PI * 0.22, Math.PI * 0.32);
+      ctx.stroke();
+      ctx.restore();
+    };
 
     ctx.save();
-    // Vertical shift so the enlarged house sits proudly above the foot unit plaque
-    ctx.translate(0, -6.5 * d);
+    ctx.translate(0, -5.5 * d);
+    drawLaurelSprigs(r * 0.72);
 
-    if (node.kind === 'outpost') {
-      const w = r * 1.06;
-      const wallTop = -r * 0.14;
-      const wallBottom = r * 0.44;
-      const roofPeak = -r * 0.78;
-
-      // Chimney on right slope
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(w * 0.16, roofPeak + 4 * d, w * 0.16, r * 0.34);
-
-      // House front walls (split light/shade for crisp 2.5D feel)
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.46, wallTop, w * 0.46, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.46, wallBottom - wallTop);
-
-      // Crisp wall outline
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.5 * Math.min(1.38, d);
-      ctx.strokeRect(-w * 0.46, wallTop, w * 0.92, wallBottom - wallTop);
-
-      // Door + warm windows
-      ctx.fillStyle = doorFill;
-      ctx.beginPath();
-      ctx.roundRect(-3.8 * d, wallBottom - 10.5 * d, 7.6 * d, 10.5 * d, [3 * d, 3 * d, 0, 0]);
+    if (crestIdx === 0) {
+      // 0: Striped Royal Heater Shield + Gold Banner + Star
+      const sw = r * 1.14;
+      const sh = r * 1.26;
+      drawShieldShape(sw, sh);
+      ctx.fillStyle = makeTeamGrad(sw * 0.6);
       ctx.fill();
 
-      ctx.fillStyle = windowGlow;
-      ctx.fillRect(-w * 0.35, wallTop + 4 * d, 5.4 * d, 5.4 * d);
-      ctx.fillRect(w * 0.35 - 5.4 * d, wallTop + 4 * d, 5.4 * d, 5.4 * d);
+      ctx.save();
+      drawShieldShape(sw, sh);
+      ctx.clip();
+      ctx.fillStyle = ivory;
+      ctx.fillRect(-sw * 0.17, -sh * 0.6, sw * 0.34, sh * 1.3);
+      ctx.fillStyle = secondary;
+      ctx.fillRect(sw * 0.17, -sh * 0.6, sw * 0.38, sh * 1.3);
+      ctx.fillStyle = ink;
+      ctx.fillRect(-sw * 0.5, -3.5 * d, sw, 7 * d);
+      ctx.fillStyle = gold;
+      ctx.fillRect(-sw * 0.5, -3.5 * d, sw, 1.4 * d);
+      ctx.fillRect(-sw * 0.5, 2.2 * d, sw, 1.4 * d);
+      drawGlossOverlay(sw * 0.6);
+      ctx.restore();
 
-      // Pitched gabled roof
-      ctx.fillStyle = roofMain;
-      ctx.beginPath();
-      ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.62, wallTop + 2 * d);
-      ctx.lineTo(-w * 0.62, wallTop + 2 * d);
-      ctx.closePath();
-      ctx.fill();
-
-      // Roof light ridge edge
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.3 : 1.7) * Math.min(1.38, d);
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.58, wallTop + 1 * d);
-      ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.58, wallTop + 1 * d);
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
+      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
       ctx.stroke();
-    } else if (node.kind === 'citadel') {
-      // Fortified Manor / Castle-House with twin side battlements & peaked roof
-      const w = r * 1.18;
-      const wallTop = -r * 0.2;
-      const wallBottom = r * 0.44;
-      const roofPeak = -r * 0.84;
-      const lw = Math.min(1.38, d);
-
-      // Left & right stone corner turrets with crenellations
-      const turretW = w * 0.25;
-      const turretTop = wallTop - 7 * d;
-      for (const side of [-1, 1]) {
-        const tx = side === -1 ? -w * 0.52 : w * 0.52 - turretW;
-        ctx.fillStyle = side === -1 ? wallLight : wallShade;
-        ctx.fillRect(tx, turretTop, turretW, wallBottom - turretTop);
-        ctx.strokeStyle = '#0e1726';
-        ctx.lineWidth = 1.35 * lw;
-        ctx.strokeRect(tx, turretTop, turretW, wallBottom - turretTop);
-        // Battlement merlons
-        ctx.fillStyle = roofMain;
-        ctx.fillRect(tx - 1 * d, turretTop - 3 * d, turretW + 2 * d, 4 * d);
-      }
-
-      // Main central manor wall
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.32, wallTop, w * 0.32, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.32, wallBottom - wallTop);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.45 * lw;
-      ctx.strokeRect(-w * 0.32, wallTop, w * 0.64, wallBottom - wallTop);
-
-      // Arched keep gate
-      ctx.fillStyle = doorFill;
-      ctx.beginPath();
-      ctx.roundRect(-5.2 * d, wallBottom - 12.5 * d, 10.4 * d, 12.5 * d, [5 * d, 5 * d, 0, 0]);
-      ctx.fill();
-
-      // Lit tower windows
-      ctx.fillStyle = windowGlow;
-      ctx.fillRect(-w * 0.43, turretTop + 7 * d, 4 * d, 5.8 * d);
-      ctx.fillRect(w * 0.43 - 4 * d, turretTop + 7 * d, 4 * d, 5.8 * d);
-
-      // Grand peaked roof
-      ctx.fillStyle = roofMain;
-      ctx.beginPath();
-      ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.44, wallTop + 1 * d);
-      ctx.lineTo(-w * 0.44, wallTop + 1 * d);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.4 : 1.75) * lw;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.42, wallTop + 1 * d);
-      ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.42, wallTop + 1 * d);
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
       ctx.stroke();
-    } else if (node.kind === 'forge') {
-      // Workshop / Factory House with chimney & sawtooth roof
-      const w = r * 1.12;
-      const wallTop = -r * 0.12;
-      const wallBottom = r * 0.44;
-      const lw = Math.min(1.38, d);
 
-      // Industrial chimney on right
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(w * 0.24, -r * 0.76, w * 0.16, r * 0.72);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.25 * lw;
-      ctx.strokeRect(w * 0.24, -r * 0.76, w * 0.16, r * 0.72);
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(w * 0.23, -r * 0.78, w * 0.18, 3.2 * d);
+      drawBallIcon(0, 0.2 * d, 5.4 * d);
+      this.drawMiniStar(ctx, 0, -sh * 0.58, 4.6 * d, goldBright);
+    } else if (crestIdx === 1) {
+      // 1: Imperial Crowned Club Medallion
+      const cr = r * 0.64;
+      drawCrown(0, -cr * 0.88, r * 0.74, r * 0.38);
 
-      // Subtle rising smoke puff when owned
-      if (!isNeutral) {
-        const puffPhase = (this.ambientTime * 1.4 + node.id) % 1;
-        ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puffPhase) * 0.42})`;
-        ctx.beginPath();
-        ctx.arc(w * 0.32 + puffPhase * 5 * d, -r * 0.82 - puffPhase * 10 * d, (2.6 + puffPhase * 2.8) * d, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Workshop walls
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.48, wallTop, w * 0.48, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.48, wallBottom - wallTop);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.45 * lw;
-      ctx.strokeRect(-w * 0.48, wallTop, w * 0.96, wallBottom - wallTop);
-
-      // Warm glowing forge windows
-      ctx.fillStyle = isNeutral ? '#334155' : '#fbbf24';
-      ctx.fillRect(-w * 0.35, wallTop + 4.5 * d, 7.5 * d, 6.2 * d);
-      ctx.fillRect(w * 0.05, wallTop + 4.5 * d, 7.5 * d, 6.2 * d);
-
-      // Twin sawtooth workshop roofs
-      ctx.fillStyle = roofMain;
+      ctx.fillStyle = ivory;
+      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.lineWidth = 3.2 * lw;
       ctx.beginPath();
-      ctx.moveTo(-w * 0.54, wallTop + 2 * d);
-      ctx.lineTo(-w * 0.14, -r * 0.6);
-      ctx.lineTo(w * 0.0, wallTop + 2 * d);
-      ctx.lineTo(w * 0.34, -r * 0.54);
-      ctx.lineTo(w * 0.54, wallTop + 2 * d);
-      ctx.closePath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.2 : 1.6) * lw;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.52, wallTop + 1 * d);
-      ctx.lineTo(-w * 0.14, -r * 0.6);
-      ctx.lineTo(w * 0.0, wallTop - 1 * d);
-      ctx.lineTo(w * 0.34, -r * 0.54);
-      ctx.lineTo(w * 0.52, wallTop + 1 * d);
       ctx.stroke();
-    } else if (node.kind === 'artillery') {
-      // Heavy War-Game Artillery Bunker-House with Rotating Cannon Turret, Recoil & Muzzle Blast
-      const w = r * 1.12;
-      const wallTop = -r * 0.1;
-      const wallBottom = r * 0.44;
-      const lw = Math.min(1.38, d);
 
-      // Reinforced sloped armored bunker base walls
-      ctx.fillStyle = wallLight;
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-w * 0.52, wallBottom);
-      ctx.lineTo(-w * 0.44, wallTop);
-      ctx.lineTo(0, wallTop);
-      ctx.lineTo(0, wallBottom);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = wallShade;
+      ctx.arc(0, 0, cr - 2.6 * d, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 6 * d;
       ctx.beginPath();
-      ctx.moveTo(0, wallTop);
-      ctx.lineTo(w * 0.44, wallTop);
-      ctx.lineTo(w * 0.52, wallBottom);
-      ctx.lineTo(0, wallBottom);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-cr, cr);
+      ctx.lineTo(cr, -cr);
+      ctx.stroke();
+      drawGlossOverlay(cr);
+      ctx.restore();
 
-      ctx.strokeStyle = '#0e1726';
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 1.5 * lw;
       ctx.beginPath();
-      ctx.moveTo(-w * 0.52, wallBottom);
-      ctx.lineTo(-w * 0.44, wallTop);
-      ctx.lineTo(w * 0.44, wallTop);
-      ctx.lineTo(w * 0.52, wallBottom);
-      ctx.closePath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 1.3 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr - 3.4 * d, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Armored firing slit window
-      ctx.fillStyle = isNeutral ? '#1e293b' : '#f97316';
-      ctx.fillRect(-w * 0.24, wallTop + 5 * d, w * 0.48, 3.6 * d);
-
-      // Rotating roof cannon turret assembly
-      const turretY = wallTop - 4 * d;
-      const angle = node.turretAngle ?? -0.5;
-      const recoilPx = (node.recoil ?? 0) * 6.5 * d;
-
-      // Turret ring platform
-      ctx.fillStyle = '#334155';
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.4 * lw;
+      drawBallIcon(0, 0, cr * 0.43);
+    } else if (crestIdx === 2) {
+      // 2: Bavaria Diamond-Checkered Medallion
+      const cr = r * 0.63;
+      ctx.fillStyle = makeTeamGrad(cr);
+      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
       ctx.beginPath();
-      ctx.ellipse(0, turretY + 2 * d, r * 0.44, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Rotating Heavy Cannon Barrel
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.72, 0, Math.PI * 2);
+      ctx.fillStyle = ivory;
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = primary;
+      for (let row = -2; row <= 2; row++) {
+        for (let col = -2; col <= 2; col++) {
+          if ((row + col) % 2 === 0) {
+            ctx.beginPath();
+            const cx = col * 5.8 * d;
+            const cy = row * 5.8 * d;
+            ctx.moveTo(cx, cy - 2.9 * d);
+            ctx.lineTo(cx + 2.9 * d, cy);
+            ctx.lineTo(cx, cy + 2.9 * d);
+            ctx.lineTo(cx - 2.9 * d, cy);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+      drawGlossOverlay(cr * 0.72);
+      ctx.restore();
+
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 1.7 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      this.drawMiniStar(ctx, 0, -cr * 0.87, 4.2 * d, goldBright);
+    } else if (crestIdx === 3) {
+      // 3: Turin Oval Striped Club Crest + Twin Gold Stars
+      const rx = r * 0.5;
+      const ry = r * 0.69;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = ivory;
+      ctx.fill();
+      ctx.clip();
+
+      ctx.fillStyle = primary;
+      ctx.fillRect(-rx * 0.74, -ry, rx * 0.36, ry * 2);
+      ctx.fillStyle = secondary;
+      ctx.fillRect(-rx * 0.16, -ry, rx * 0.32, ry * 2);
+      ctx.fillStyle = primary;
+      ctx.fillRect(rx * 0.38, -ry, rx * 0.36, ry * 2);
+      drawGlossOverlay(ry);
+      ctx.restore();
+
+      ctx.strokeStyle = makeGoldGrad(ry);
+      ctx.lineWidth = (goldTrim ? 2.9 : 2.5) * lw;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.fillStyle = makeGoldGrad(rx);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.1 * lw;
+      ctx.fillRect(-rx * 0.92, -3.2 * d, rx * 1.84, 6.4 * d);
+      ctx.strokeRect(-rx * 0.92, -3.2 * d, rx * 1.84, 6.4 * d);
+      this.drawMiniStar(ctx, -5 * d, -ry * 0.9, 3.4 * d, goldBright);
+      this.drawMiniStar(ctx, 5 * d, -ry * 0.9, 3.4 * d, goldBright);
+    } else if (crestIdx === 4) {
+      // 4: Gunner Royal Cannon Club Shield
+      const sw = r * 1.15;
+      const sh = r * 1.25;
+      drawShieldShape(sw, sh);
+      ctx.fillStyle = makeTeamGrad(sw * 0.6);
+      ctx.fill();
+
+      drawShieldShape(sw * 0.8, sh * 0.8);
+      ctx.fillStyle = secondary;
+      ctx.fill();
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.save();
+      drawShieldShape(sw, sh);
+      ctx.clip();
+      drawGlossOverlay(sw * 0.6);
+      ctx.restore();
+
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
+      ctx.lineWidth = (goldTrim ? 2.9 : 2.4) * lw;
+      ctx.stroke();
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      // Static decorative golden cannon when not active artillery turret
+      if (node.kind !== 'artillery' && node.kind !== 'mortar') {
+        ctx.save();
+        ctx.rotate(-0.42);
+        ctx.fillStyle = makeGoldGrad(10 * d);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.2 * lw;
+        ctx.beginPath();
+        ctx.roundRect(-8 * d, -3.2 * d, 18 * d, 6.4 * d, 2 * d);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawBallIcon(-3 * d, 2 * d, 4.6 * d);
+      }
+    } else if (crestIdx === 5) {
+      // 5: Trident Devils Shield
+      const sw = r * 1.16;
+      const sh = r * 1.25;
+      drawShieldShape(sw, sh);
+      ctx.fillStyle = secondary;
+      ctx.fill();
+
+      ctx.save();
+      drawShieldShape(sw, sh);
+      ctx.clip();
+      ctx.fillStyle = makeTeamGrad(sw * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(-sw * 0.55, -sh * 0.25);
+      ctx.lineTo(0, sh * 0.16);
+      ctx.lineTo(sw * 0.55, -sh * 0.25);
+      ctx.lineTo(sw * 0.55, sh * 0.1);
+      ctx.lineTo(0, sh * 0.52);
+      ctx.lineTo(-sw * 0.55, sh * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      drawGlossOverlay(sw * 0.6);
+      ctx.restore();
+
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
+      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.stroke();
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.strokeStyle = goldBright;
+      ctx.lineWidth = 2.3 * lw;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 10.5 * d);
+      ctx.lineTo(0, -11.5 * d);
+      ctx.moveTo(-7.2 * d, -9 * d);
+      ctx.lineTo(-5 * d, -2 * d);
+      ctx.lineTo(5 * d, -2 * d);
+      ctx.lineTo(7.2 * d, -9 * d);
+      ctx.stroke();
+    } else if (crestIdx === 6) {
+      // 6: Cosmic Ring & Golden Crescent Crest
+      const cr = r * 0.63;
+      ctx.fillStyle = secondary;
+      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.lineWidth = 2.8 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 3 * d;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.77, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = primary;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.64, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = makeGoldGrad(8 * d);
+      ctx.beginPath();
+      ctx.arc(-1.6 * d, 0.8 * d, 7.8 * d, -Math.PI * 0.65, Math.PI * 0.65, false);
+      ctx.quadraticCurveTo(
+        -2.6 * d,
+        0.8 * d,
+        Math.cos(-Math.PI * 0.65) * 7.8 * d - 1.6 * d,
+        0.8 * d + Math.sin(-Math.PI * 0.65) * 7.8 * d
+      );
+      ctx.closePath();
+      ctx.fill();
+      this.drawMiniStar(ctx, 4.6 * d, -3.4 * d, 3.8 * d, '#ffffff');
+    } else if (crestIdx === 7) {
+      // 7: Catalan Quarter Shield
+      const sw = r * 1.14;
+      const sh = r * 1.24;
+      drawShieldShape(sw, sh);
+      ctx.fillStyle = makeTeamGrad(sw * 0.6);
+      ctx.fill();
+
+      ctx.save();
+      drawShieldShape(sw, sh);
+      ctx.clip();
+      ctx.fillStyle = ivory;
+      ctx.fillRect(-sw * 0.52, -sh * 0.55, sw * 0.52, sh * 0.48);
+      ctx.fillStyle = goldBright;
+      ctx.fillRect(0, -sh * 0.55, sw * 0.52, sh * 0.48);
+      ctx.fillStyle = primary;
+      ctx.fillRect(-sw * 0.31, -sh * 0.52, 4.4 * d, sh * 0.44);
+      ctx.fillRect(-sw * 0.5, -sh * 0.34, sw * 0.46, 4.4 * d);
+      ctx.fillRect(sw * 0.08, -sh * 0.54, 3.2 * d, sh * 0.46);
+      ctx.fillRect(sw * 0.24, -sh * 0.54, 3.2 * d, sh * 0.46);
+      ctx.fillRect(sw * 0.4, -sh * 0.54, 3.2 * d, sh * 0.46);
+      ctx.fillStyle = secondary;
+      ctx.fillRect(-sw * 0.35, -sh * 0.02, sw * 0.22, sh * 0.7);
+      ctx.fillRect(sw * 0.13, -sh * 0.02, sw * 0.22, sh * 0.7);
+      drawGlossOverlay(sw * 0.6);
+      ctx.restore();
+
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
+      ctx.lineWidth = (goldTrim ? 2.8 : 2.3) * lw;
+      ctx.stroke();
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.fillStyle = makeGoldGrad(sw * 0.5);
+      ctx.fillRect(-sw * 0.46, -2.5 * d, sw * 0.92, 5.2 * d);
+      drawBallIcon(0, 6.6 * d, 4.9 * d);
+    } else if (crestIdx === 8) {
+      // 8: Interlocked Star Ring
+      const cr = r * 0.63;
+      ctx.fillStyle = makeTeamGrad(cr);
+      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.lineWidth = 2.8 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.9 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.74, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const pulse = 0.82 + Math.sin(this.ambientTime * 5 + node.id) * 0.18;
+      ctx.fillStyle = isNeutral ? '#e2e8f0' : `rgba(253, 224, 71, ${pulse})`;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.beginPath();
+      ctx.moveTo(0, -cr * 0.68);
+      ctx.lineTo(4.2 * d, -4.2 * d);
+      ctx.lineTo(cr * 0.68, 0);
+      ctx.lineTo(4.2 * d, 4.2 * d);
+      ctx.lineTo(0, cr * 0.68);
+      ctx.lineTo(-4.2 * d, 4.2 * d);
+      ctx.lineTo(-cr * 0.68, 0);
+      ctx.lineTo(-4.2 * d, -4.2 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (crestIdx === 9) {
+      // 9: Siege Sash Medallion
+      const cr = r * 0.64;
+      ctx.fillStyle = ivory;
+      ctx.strokeStyle = makeGoldGrad(cr);
+      ctx.lineWidth = 2.8 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 3 * lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+
+      drawShieldShape(r * 0.76, r * 0.84);
+      ctx.fillStyle = makeTeamGrad(r * 0.45);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4 * lw;
+      ctx.stroke();
+
+      ctx.strokeStyle = goldBright;
+      ctx.lineWidth = 3.2 * lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-7 * d, 6 * d);
+      ctx.lineTo(7 * d, -6 * d);
+      ctx.stroke();
+
+      if (node.kind !== 'mortar' && node.kind !== 'artillery') {
+        drawBallIcon(0, 0, 4.5 * d);
+      }
+    } else if (crestIdx === 10) {
+      // 10: Winged Golden Eagle Club Crest
+      const sw = r * 0.96;
+      const sh = r * 1.14;
+
+      ctx.fillStyle = makeGoldGrad(r);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3 * lw;
+      ctx.beginPath();
+      ctx.moveTo(-sw * 0.35, -3 * d);
+      ctx.lineTo(-r * 0.94, -12 * d);
+      ctx.lineTo(-r * 0.78, -2 * d);
+      ctx.lineTo(-r * 0.9, 1 * d);
+      ctx.lineTo(-r * 0.72, 6 * d);
+      ctx.lineTo(-sw * 0.3, 6 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(sw * 0.35, -3 * d);
+      ctx.lineTo(r * 0.94, -12 * d);
+      ctx.lineTo(r * 0.78, -2 * d);
+      ctx.lineTo(r * 0.9, 1 * d);
+      ctx.lineTo(r * 0.72, 6 * d);
+      ctx.lineTo(sw * 0.3, 6 * d);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      drawShieldShape(sw, sh);
+      ctx.fillStyle = makeTeamGrad(sw * 0.6);
+      ctx.fill();
+      ctx.save();
+      drawShieldShape(sw, sh);
+      ctx.clip();
+      drawGlossOverlay(sw * 0.6);
+      ctx.restore();
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = makeGoldGrad(sw * 0.6);
+      ctx.lineWidth = (goldTrim ? 2.7 : 2.2) * lw;
+      ctx.stroke();
+      drawShieldShape(sw, sh);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      if (node.kind !== 'radar') {
+        this.drawMiniStar(ctx, 0, -2 * d, 5.2 * d, goldBright);
+        drawBallIcon(0, 6.5 * d, 4.2 * d);
+      }
+    } else {
+      // 11: Hexagonal Armored Crown Fortress
+      const br = r * 0.65;
+      ctx.fillStyle = secondary;
+      ctx.strokeStyle = makeGoldGrad(br);
+      ctx.lineWidth = (goldTrim ? 3.0 : 2.6) * lw;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 - Math.PI * 0.5;
+        const px = Math.cos(a) * br;
+        const py = Math.sin(a) * br;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.stroke();
+
+      drawShieldShape(br * 1.15, br * 1.2);
+      ctx.fillStyle = makeTeamGrad(br);
+      ctx.fill();
+      ctx.strokeStyle = silver;
+      ctx.lineWidth = 1.4 * lw;
+      ctx.stroke();
+      drawCrown(0, -1 * d, br * 0.82, br * 0.46);
+      this.drawMiniStar(ctx, 0, 7 * d, 3.8 * d, '#ffffff');
+    }
+
+    // Live Tactical Weapon / Aura Role Overlay (ensures artillery, mortar, radar & laser remain readable regardless of chosen player crest)
+    if (node.kind === 'artillery') {
+      const turretY = -1 * d;
+      const angle = node.turretAngle ?? -0.5;
+      const recoilPx = (node.recoil ?? 0) * 6.5 * d;
       ctx.save();
       ctx.translate(0, turretY);
       ctx.rotate(angle);
-
-      const barrelLen = r * 0.88 - recoilPx;
-      // Barrel shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(2 * d - recoilPx, -3.5 * d + 3 * d, barrelLen, 7 * d);
-
-      // Steel artillery cannon tube
-      ctx.fillStyle = '#475569';
-      ctx.strokeStyle = '#0f172a';
+      const barrelLen = r * 0.84 - recoilPx;
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 1.4 * lw;
       ctx.beginPath();
-      ctx.roundRect(0 - recoilPx, -4 * d, barrelLen, 8 * d, 2 * d);
+      ctx.roundRect(-3 * d - recoilPx, -3.6 * d, barrelLen, 7.2 * d, 2 * d);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = gold;
+      ctx.fillRect(barrelLen - 5.2 * d, -4.8 * d, 5.2 * d, 9.6 * d);
+      ctx.strokeRect(barrelLen - 5.2 * d, -4.8 * d, 5.2 * d, 9.6 * d);
 
-      // Metallic highlight stripe along barrel top
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(3 * d - recoilPx, -2.6 * d, Math.max(4, barrelLen - 8 * d), 2.1 * d);
-
-      // Flared heavy muzzle brake at barrel tip
-      ctx.fillStyle = goldTrim ? '#fbbf24' : '#f97316';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2 * lw;
-      ctx.fillRect(barrelLen - 5 * d, -5.5 * d, 6.5 * d, 11 * d);
-      ctx.strokeRect(barrelLen - 5 * d, -5.5 * d, 6.5 * d, 11 * d);
-
-      // Fiery muzzle flash star when firing!
       if (node.muzzleFlash && node.muzzleFlash > 0.05) {
         const mf = node.muzzleFlash;
         ctx.save();
         ctx.translate(barrelLen + 4 * d, 0);
         const flashGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 18 * mf * d);
         flashGrad.addColorStop(0, `rgba(255, 255, 255, ${mf})`);
-        flashGrad.addColorStop(0.35, `rgba(253, 224, 71, ${mf * 0.95})`);
-        flashGrad.addColorStop(0.7, `rgba(249, 115, 22, ${mf * 0.75})`);
+        flashGrad.addColorStop(0.4, `rgba(253, 224, 71, ${mf * 0.95})`);
         flashGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
         ctx.fillStyle = flashGrad;
         ctx.beginPath();
@@ -3448,223 +4509,36 @@ export class PointWarEngine {
         ctx.restore();
       }
       ctx.restore();
-
-      // Armored faction cupola dome on top of turret
-      ctx.fillStyle = roofMain;
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.2 : 1.7) * lw;
-      ctx.beginPath();
-      ctx.arc(0, turretY, r * 0.34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Center rangefinder optic bolt
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(0, turretY, 3 * d, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (node.kind === 'bastion') {
-      // Bastion: Heavy Geometric Fortress-House with Diamond Crest Roof (spawns Diamond troops)
-      const w = r * 1.16;
-      const wallTop = -r * 0.1;
-      const wallBottom = r * 0.44;
-      const lw = Math.min(1.38, d);
-
-      // Sloped stone armored walls
-      ctx.fillStyle = wallLight;
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.54, wallBottom);
-      ctx.lineTo(-w * 0.46, wallTop);
-      ctx.lineTo(0, wallTop);
-      ctx.lineTo(0, wallBottom);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = wallShade;
-      ctx.beginPath();
-      ctx.moveTo(0, wallTop);
-      ctx.lineTo(w * 0.46, wallTop);
-      ctx.lineTo(w * 0.54, wallBottom);
-      ctx.lineTo(0, wallBottom);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#0e1726';
+    } else if (node.kind === 'mortar') {
+      const angle = node.turretAngle ?? -0.7;
+      const recoil = (node.recoil ?? 0) * 5 * d;
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 1.5 * lw;
       ctx.beginPath();
-      ctx.moveTo(-w * 0.54, wallBottom);
-      ctx.lineTo(-w * 0.46, wallTop);
-      ctx.lineTo(w * 0.46, wallTop);
-      ctx.lineTo(w * 0.54, wallBottom);
-      ctx.closePath();
-      ctx.stroke();
-
-      // Reinforced iron gate
-      ctx.fillStyle = doorFill;
-      ctx.fillRect(-5 * d, wallBottom - 11 * d, 10 * d, 11 * d);
-
-      // Diamond crest crown roof
-      ctx.fillStyle = roofMain;
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.3 : 1.75) * lw;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.88);
-      ctx.lineTo(w * 0.54, wallTop - 1 * d);
-      ctx.lineTo(0, wallTop + 9 * d);
-      ctx.lineTo(-w * 0.54, wallTop - 1 * d);
-      ctx.closePath();
+      ctx.roundRect(-2 * d - recoil, -5.4 * d, r * 0.64, 10.8 * d, 2.8 * d);
       ctx.fill();
       ctx.stroke();
-
-      // Glowing inner diamond gem
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = gold;
+      ctx.fillRect(r * 0.44 - recoil, -6.2 * d, 5.2 * d, 12.4 * d);
+      ctx.strokeRect(r * 0.44 - recoil, -6.2 * d, 5.2 * d, 12.4 * d);
+      ctx.restore();
+    } else if (node.kind === 'radar') {
+      const sweep = Math.sin(this.ambientTime * 2.6 + node.id) * 0.55;
+      ctx.save();
+      ctx.rotate(sweep);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.0 * lw;
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.62);
-      ctx.lineTo(5.5 * d, -r * 0.36);
-      ctx.lineTo(0, -r * 0.1);
-      ctx.lineTo(-5.5 * d, -r * 0.36);
-      ctx.closePath();
-      ctx.fill();
-    } else if (node.kind === 'sanctuary') {
-      // Sanctuary / Moon Hall: Curved Dome Pavilion with Golden Crescent Finial (spawns Crescent troops)
-      const w = r * 1.08;
-      const wallTop = -r * 0.08;
-      const wallBottom = r * 0.44;
-      const lw = Math.min(1.38, d);
-
-      // Pavilion pillars & walls
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.44, wallTop, w * 0.44, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.44, wallBottom - wallTop);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.45 * lw;
-      ctx.strokeRect(-w * 0.44, wallTop, w * 0.88, wallBottom - wallTop);
-
-      // Arched moonlit portal
-      ctx.fillStyle = isNeutral ? '#475569' : '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(-4.5 * d, wallBottom - 11.5 * d, 9 * d, 11.5 * d, [4.5 * d, 4.5 * d, 0, 0]);
-      ctx.fill();
-
-      // Sweeping curved dome roof
-      ctx.fillStyle = roofMain;
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.3 : 1.7) * lw;
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.58, wallTop + 2 * d);
-      ctx.quadraticCurveTo(0, -r * 0.92, w * 0.58, wallTop + 2 * d);
-      ctx.closePath();
-      ctx.fill();
+      ctx.arc(0, 3 * d, 8 * d, -Math.PI * 0.85, -Math.PI * 0.15);
       ctx.stroke();
-
-      // Golden Crescent Moon Emblem above roof
-      const moonY = -r * 0.7;
-      ctx.fillStyle = '#fbbf24';
-      ctx.strokeStyle = '#1f2429';
-      ctx.lineWidth = 1.2 * lw;
+      ctx.fillStyle = goldBright;
       ctx.beginPath();
-      ctx.arc(0, moonY, 6.2 * d, -Math.PI * 0.6, Math.PI * 0.6, false);
-      ctx.quadraticCurveTo(-1.2 * d, moonY, Math.cos(-Math.PI * 0.6) * 6.2 * d, moonY + Math.sin(-Math.PI * 0.6) * 6.2 * d);
-      ctx.closePath();
+      ctx.arc(0, 3 * d, 2.8 * d, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-    } else if (node.kind === 'arsenal') {
-      // Shock Arsenal: Twin-Gable Assault Depot with Triangle Chevron (spawns Triangle shock squads)
-      const w = r * 1.1;
-      const wallTop = -r * 0.1;
-      const wallBottom = r * 0.44;
-      const lw = Math.min(1.38, d);
-
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.48, wallTop, w * 0.48, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.48, wallBottom - wallTop);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.45 * lw;
-      ctx.strokeRect(-w * 0.48, wallTop, w * 0.96, wallBottom - wallTop);
-
-      // Triangle emblem on gate
-      ctx.fillStyle = windowGlow;
-      ctx.beginPath();
-      ctx.moveTo(0, wallTop + 3.5 * d);
-      ctx.lineTo(5.5 * d, wallBottom - 3 * d);
-      ctx.lineTo(-5.5 * d, wallBottom - 3 * d);
-      ctx.closePath();
-      ctx.fill();
-
-      // Twin sharp triangular gables
-      ctx.fillStyle = roofMain;
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.2 : 1.65) * lw;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.56, wallTop + 2 * d);
-      ctx.lineTo(-w * 0.24, -r * 0.72);
-      ctx.lineTo(0, wallTop - 2 * d);
-      ctx.lineTo(w * 0.24, -r * 0.72);
-      ctx.lineTo(w * 0.56, wallTop + 2 * d);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Spire: Tall Sleek Watchtower House with steep pointed roof & waving flag
-      const w = r * 0.84;
-      const wallTop = -r * 0.16;
-      const wallBottom = r * 0.44;
-      const roofPeak = -r * 0.9;
-      const lw = Math.min(1.38, d);
-
-      // Tower house walls
-      ctx.fillStyle = wallLight;
-      ctx.fillRect(-w * 0.46, wallTop, w * 0.46, wallBottom - wallTop);
-      ctx.fillStyle = wallShade;
-      ctx.fillRect(0, wallTop, w * 0.46, wallBottom - wallTop);
-      ctx.strokeStyle = '#0e1726';
-      ctx.lineWidth = 1.45 * lw;
-      ctx.strokeRect(-w * 0.46, wallTop, w * 0.92, wallBottom - wallTop);
-
-      // Round lookout window + door
-      ctx.fillStyle = windowGlow;
-      ctx.beginPath();
-      ctx.arc(0, wallTop + 7.5 * d, 3.5 * d, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Steep spire roof
-      ctx.fillStyle = roofMain;
-      ctx.beginPath();
-      ctx.moveTo(0, roofPeak);
-      ctx.lineTo(w * 0.68, wallTop + 2 * d);
-      ctx.lineTo(-w * 0.68, wallTop + 2 * d);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = goldTrim ? '#fde047' : roofHighlight;
-      ctx.lineWidth = (goldTrim ? 2.2 : 1.6) * lw;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.64, wallTop + 1 * d);
-      ctx.lineTo(0, roofPeak);
-      ctx.lineTo(w * 0.64, wallTop + 1 * d);
-      ctx.stroke();
-
-      // Animated waving pennant flag on peak
-      const wave = Math.sin(this.ambientTime * 6 + node.id) * 2.2 * d;
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.4 * lw;
-      ctx.beginPath();
-      ctx.moveTo(0, roofPeak);
-      ctx.lineTo(0, roofPeak - 9 * d);
-      ctx.stroke();
-
-      ctx.fillStyle = roofHighlight;
-      ctx.beginPath();
-      ctx.moveTo(0, roofPeak - 9 * d);
-      ctx.lineTo(10 * d, roofPeak - 6.5 * d + wave * 0.6);
-      ctx.lineTo(0, roofPeak - 3.5 * d);
-      ctx.closePath();
-      ctx.fill();
+      ctx.restore();
     }
 
     ctx.restore();
@@ -3758,16 +4632,83 @@ export class PointWarEngine {
     }
   }
 
+  private drawRadarAndEmpZones(ctx: CanvasRenderingContext2D) {
+    // 1. Radar friendly production aura waves
+    for (const node of this.nodes) {
+      if (node.kind !== 'radar' || node.owner === 'neutral') continue;
+      const range = this.getArtilleryRange(node);
+      const vis = this.getFactionVisual(node.owner);
+      const pulse = (this.ambientTime * 0.55 + node.id * 0.2) % 1;
+      ctx.save();
+      ctx.strokeStyle = vis.color;
+      ctx.globalAlpha = (1 - pulse) * 0.22;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, range * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Active EMP Freeze Zones
+    for (const z of this.empZones) {
+      const fade = Math.min(1, z.remaining / 0.8);
+      ctx.save();
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
+      ctx.strokeStyle = '#06b6d4';
+      ctx.globalAlpha = fade * 0.85;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -this.ambientTime * 36;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawLaserBeams(ctx: CanvasRenderingContext2D) {
+    if (this.laserBeams.length === 0) return;
+    for (const b of this.laserBeams) {
+      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width * 2.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.5, b.width * 0.72);
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   private drawArtilleryRangeRings(ctx: CanvasRenderingContext2D) {
     if (this.isDemo) return;
     for (const node of this.nodes) {
-      if (node.kind !== 'artillery') continue;
+      if (
+        node.kind !== 'artillery' &&
+        node.kind !== 'mortar' &&
+        node.kind !== 'laser' &&
+        node.kind !== 'radar'
+      ) {
+        continue;
+      }
       const isFocused =
         this.selectedIds.has(node.id) || this.hoveredNodeId === node.id;
       if (!isFocused) continue;
 
       const range = this.getArtilleryRange(node);
-      const vis = FACTION_VISUALS[node.owner];
+      const vis = this.getFactionVisual(node.owner);
 
       ctx.save();
       ctx.translate(node.x, node.y);
@@ -3813,7 +4754,7 @@ export class PointWarEngine {
       const z = 4 * sh.arcHeight * p * (1 - p);
       const vx = lx;
       const vy = ly - z;
-      const vis = FACTION_VISUALS[sh.owner];
+      const vis = this.getFactionVisual(sh.owner);
 
       // 1. Pulsing ground impact reticle when shell approaches detonation
       if (p > 0.32) {
@@ -3946,5 +4887,219 @@ export class PointWarEngine {
       ctx.fillText(c.text, c.x, c.y);
     }
     ctx.globalAlpha = 1;
+  }
+
+  private initWeatherForMatch(meta?: ActiveMatchMeta) {
+    let seed = Math.floor(Math.random() * 997);
+    if (meta?.sectorId) {
+      seed = 0;
+      for (let i = 0; i < meta.sectorId.length; i++) {
+        seed = (seed * 31 + meta.sectorId.charCodeAt(i)) % 10007;
+      }
+    }
+
+    const theme = meta?.terrain?.theme ?? 'tactical';
+    const preferSnow =
+      this.activeBiome.id === 'alpine' || this.activeBiome.id === 'steel'
+        ? true
+        : theme === 'tactical'
+          ? seed % 2 === 1
+          : seed % 4 === 0;
+    this.nextActiveWeather = preferSnow ? 'snow' : 'rain';
+
+    this.weatherType = 'clear';
+    this.targetWeatherType = 'clear';
+    this.weatherIntensity = 0;
+    this.weatherEventTimer = this.isDemo ? 2.4 : 4.2 + (seed % 3);
+    this.weatherSplashCooldown = 0;
+
+    for (const s of this.weatherSplashes) {
+      s.active = false;
+    }
+  }
+
+  private getWeatherSpeedMultiplier(): number {
+    if (this.weatherType === 'clear' || this.weatherIntensity <= 0.02) {
+      return 1;
+    }
+    const maxPenalty = this.weatherType === 'snow' ? 0.18 : 0.12;
+    return 1 - maxPenalty * this.weatherIntensity;
+  }
+
+  private updateWeather(dt: number, realDt: number) {
+    this.weatherEventTimer -= dt;
+    if (this.weatherEventTimer <= 0) {
+      if (this.targetWeatherType === 'clear') {
+        this.targetWeatherType = this.nextActiveWeather;
+        this.nextActiveWeather = this.nextActiveWeather === 'rain' ? 'snow' : 'rain';
+        this.weatherEventTimer = 18 + Math.random() * 8;
+      } else {
+        this.targetWeatherType = 'clear';
+        this.weatherEventTimer = 11 + Math.random() * 6;
+      }
+    }
+
+    if (this.targetWeatherType !== 'clear') {
+      this.weatherType = this.targetWeatherType;
+      this.weatherIntensity = Math.min(1, this.weatherIntensity + realDt * 0.42);
+    } else {
+      this.weatherIntensity = Math.max(0, this.weatherIntensity - realDt * 0.42);
+      if (this.weatherIntensity <= 0.01) {
+        this.weatherType = 'clear';
+      }
+    }
+
+    if (this.weatherType === 'clear' || this.weatherIntensity <= 0.01) {
+      for (const s of this.weatherSplashes) s.active = false;
+      return;
+    }
+
+    const minX = -220;
+    const maxX = WORLD_WIDTH + 220;
+    const spanX = maxX - minX;
+    const minY = -180;
+    const maxY = WORLD_HEIGHT + 180;
+    const spanY = maxY - minY;
+
+    if (this.weatherType === 'rain') {
+      for (const d of this.weatherDrops) {
+        d.x -= 115 * d.speed * realDt;
+        d.y += 490 * d.speed * realDt;
+        if (d.y > maxY) {
+          d.y = minY + (d.y - maxY);
+          d.x = minX + Math.random() * spanX;
+        }
+        if (d.x < minX) {
+          d.x += spanX;
+        }
+      }
+
+      this.weatherSplashCooldown -= realDt;
+      if (this.weatherSplashCooldown <= 0) {
+        this.weatherSplashCooldown = 0.045 / Math.max(0.35, this.weatherIntensity);
+        for (const s of this.weatherSplashes) {
+          if (!s.active) {
+            s.active = true;
+            // Bias splashes across node neighborhoods & open terrain so rain persists across every node
+            if (this.nodes.length > 0 && Math.random() < 0.55) {
+              const node = this.nodes[Math.floor(Math.random() * this.nodes.length)];
+              const ang = Math.random() * Math.PI * 2;
+              const dist = node.radius + 4 + Math.random() * 44;
+              s.x = node.x + Math.cos(ang) * dist;
+              s.y = node.y + Math.sin(ang) * dist;
+            } else {
+              s.x = 30 + Math.random() * (WORLD_WIDTH - 60);
+              s.y = 30 + Math.random() * (WORLD_HEIGHT - 60);
+            }
+            s.life = 0;
+            s.maxLife = 0.34 + Math.random() * 0.2;
+            s.maxRadius = 6 + Math.random() * 6;
+            break;
+          }
+        }
+      }
+
+      for (const s of this.weatherSplashes) {
+        if (!s.active) continue;
+        s.life += realDt;
+        if (s.life >= s.maxLife) s.active = false;
+      }
+    } else {
+      for (const s of this.weatherSplashes) s.active = false;
+      for (const d of this.weatherDrops) {
+        const sway = Math.sin(this.ambientTime * 1.5 + d.swayPhase) * d.swayAmp;
+        d.x += (-22 + sway) * realDt;
+        d.y += 58 * d.speed * realDt;
+        if (d.y > maxY) {
+          d.y = minY;
+          d.x = minX + Math.random() * spanX;
+        }
+        if (d.x < minX) d.x += spanX;
+        else if (d.x > maxX) d.x -= spanX;
+      }
+    }
+  }
+
+  private drawWeatherGroundEffects(ctx: CanvasRenderingContext2D) {
+    if (this.weatherType === 'clear' || this.weatherIntensity <= 0.05) return;
+
+    if (this.weatherType === 'snow') {
+      // Subtle frost & snow-drift halo lingering around every node on the map
+      for (const node of this.nodes) {
+        const frostR = node.radius + 11;
+        ctx.save();
+        ctx.globalAlpha = this.weatherIntensity * 0.34;
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, frostR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = this.weatherIntensity * 0.28;
+        ctx.strokeStyle = '#60a5fa';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, frostR + 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    // Raindrop surface splashes across terrain and around nodes
+    for (const s of this.weatherSplashes) {
+      if (!s.active) continue;
+      const p = s.life / s.maxLife;
+      const r = 1.5 + s.maxRadius * p;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.42 * this.weatherIntensity;
+      ctx.strokeStyle = '#1e40af';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, r, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawWeatherPrecipitation(ctx: CanvasRenderingContext2D) {
+    if (this.weatherType === 'clear' || this.weatherIntensity <= 0.02) return;
+
+    // Atmospheric tint wash spanning the entire map & zoomed borders
+    ctx.save();
+    ctx.fillStyle =
+      this.weatherType === 'rain'
+        ? `rgba(29, 78, 137, ${(0.095 * this.weatherIntensity).toFixed(3)})`
+        : `rgba(226, 238, 249, ${(0.125 * this.weatherIntensity).toFixed(3)})`;
+    ctx.fillRect(-460, -460, WORLD_WIDTH + 920, WORLD_HEIGHT + 920);
+
+    if (this.weatherType === 'rain') {
+      ctx.lineCap = 'round';
+      for (const d of this.weatherDrops) {
+        const dx = -d.length * 0.23;
+        const dy = d.length;
+        ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.85;
+        ctx.strokeStyle = d.alpha > 0.68 ? '#60a5fa' : '#1e3a8a';
+        ctx.lineWidth = d.alpha > 0.72 ? 1.55 : 1.15;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x + dx, d.y + dy);
+        ctx.stroke();
+      }
+    } else {
+      for (const d of this.weatherDrops) {
+        ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.92;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.42)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
   }
 }

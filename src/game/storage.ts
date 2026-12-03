@@ -46,6 +46,8 @@ export function createDefaultSave(): OfflineSaveData {
   const defaultProfile: PlayerProfile = {
     callsign: 'Commander',
     emblemIndex: 0,
+    clubLogoIndex: 0,
+    playerColorId: 'blue',
     rating: 1050,
     peakRating: 1050,
     gold: 150,
@@ -82,6 +84,11 @@ export function loadOfflineSave(): OfflineSaveData {
     const mergedProfile: PlayerProfile = {
       ...defaults.profile,
       ...(parsed.profile ?? {}),
+      clubLogoIndex:
+        typeof parsed.profile?.clubLogoIndex === 'number'
+          ? Math.max(0, Math.min(11, parsed.profile.clubLogoIndex))
+          : 0,
+      playerColorId: parsed.profile?.playerColorId ?? 'blue',
       gold: typeof parsed.profile?.gold === 'number' ? parsed.profile.gold : defaults.profile.gold,
       deviceProfile: parsed.profile?.deviceProfile ?? 'auto',
       orientationPreference: parsed.profile?.orientationPreference ?? 'auto',

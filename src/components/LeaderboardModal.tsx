@@ -1,37 +1,47 @@
 import { useMemo, useState } from 'react';
-import { X, Star, Edit3, Check, RotateCcw } from 'lucide-react';
+import { X, Star, Edit3, Check, RotateCcw, Search, ChevronLeft, ChevronRight, Palette } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import { buildLeaderboard } from '../game/storage';
 import {
   DIVISIONS,
   Language,
+  MapCategory,
   OfflineSaveData,
   getDivisionForRating,
+  getPlayerTeamVisual,
 } from '../game/types';
-import { CommanderEmblem } from './CommanderEmblem';
+import { ClubCrestBadge, CommanderEmblem } from './CommanderEmblem';
 
 interface LeaderboardModalProps {
   save: OfflineSaveData;
   language: Language;
   onUpdateProfile: (callsign: string, emblemIndex: number) => void;
+  onOpenClubCustomize?: () => void;
   onResetSave: () => void;
   onClose: () => void;
 }
 
 type LeaderboardTab = 'ladder' | 'records' | 'history';
 type LadderFilter = 'all' | 'division' | 'top10';
+type RecordCategoryFilter = 'all' | MapCategory;
+
+const RECORDS_PAGE_SIZE = 25;
 
 export function LeaderboardModal({
   save,
   language,
   onUpdateProfile,
+  onOpenClubCustomize,
   onResetSave,
   onClose,
 }: LeaderboardModalProps) {
   const t = I18N[language];
   const [tab, setTab] = useState<LeaderboardTab>('ladder');
   const [filter, setFilter] = useState<LadderFilter>('all');
+  const [recordCat, setRecordCat] = useState<RecordCategoryFilter>('all');
+  const [recordSearch, setRecordSearch] = useState('');
+  const [recordPage, setRecordPage] = useState(1);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(save.profile.callsign);
   const [draftEmblem, setDraftEmblem] = useState(save.profile.emblemIndex);
@@ -40,12 +50,31 @@ export function LeaderboardModal({
   const allRows = useMemo(() => buildLeaderboard(save), [save]);
   const playerRow = allRows.find((r) => r.isPlayer)!;
   const playerDiv = getDivisionForRating(save.profile.rating);
+  const teamVis = getPlayerTeamVisual(save.profile.playerColorId);
+  const clubLogoIndex = save.profile.clubLogoIndex ?? 0;
 
   const filteredRows = useMemo(() => {
     if (filter === 'top10') return allRows.slice(0, 10);
     if (filter === 'division') return allRows.filter((r) => r.division === playerDiv.id);
     return allRows;
   }, [allRows, filter, playerDiv.id]);
+
+  const filteredRecords = useMemo(() => {
+    const q = recordSearch.trim().toLowerCase();
+    return ALL_SECTORS.filter((s) => {
+      if (recordCat !== 'all' && s.category !== recordCat) return false;
+      if (!q) return true;
+      const name = (language === 'vi' ? s.nameVi : s.nameEn).toLowerCase();
+      return String(s.index).includes(q) || name.includes(q);
+    });
+  }, [recordCat, recordSearch, language]);
+
+  const totalRecordPages = Math.max(1, Math.ceil(filteredRecords.length / RECORDS_PAGE_SIZE));
+  const safeRecordPage = Math.min(recordPage, totalRecordPages);
+  const pagedRecords = useMemo(() => {
+    const start = (safeRecordPage - 1) * RECORDS_PAGE_SIZE;
+    return filteredRecords.slice(start, start + RECORDS_PAGE_SIZE);
+  }, [filteredRecords, safeRecordPage]);
 
   const totalStars = Object.values(save.mapRecords).reduce((s, r) => s + r.stars, 0);
 
@@ -66,11 +95,13 @@ export function LeaderboardModal({
         {/* Top Profile & Header Bar */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3] flex items-start md:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0">
-              <CommanderEmblem
-                index={editing ? draftEmblem : save.profile.emblemIndex}
-                size={24}
-                color={playerDiv.color}
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0">
+              <ClubCrestBadge
+                index={clubLogoIndex}
+                size={36}
+                color={teamVis.color}
+                dark={teamVis.dark}
+                bright={teamVis.bright}
               />
             </div>
 
@@ -101,7 +132,7 @@ export function LeaderboardModal({
                             : 'bg-[#f7f6f0] border-[#1f2429]/35 hover:border-[#1f2429]'
                         }`}
                       >
-                        <CommanderEmblem index={idx} size={15} color={playerDiv.color} />
+                        <CommanderEmblem index={idx} size={15} color={teamVis.color} />
                       </button>
                     ))}
                   </div>
@@ -115,7 +146,7 @@ export function LeaderboardModal({
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1f2429] tracking-tight truncate">
                     {save.profile.callsign}
                   </h2>
@@ -131,6 +162,16 @@ export function LeaderboardModal({
                     <Edit3 className="w-3.5 h-3.5" />
                     {t.editCallsign}
                   </button>
+                  {onOpenClubCustomize && (
+                    <button
+                      type="button"
+                      onClick={onOpenClubCustomize}
+                      className="text-[11px] sm:text-xs font-semibold text-[#b45309] hover:text-[#92400e] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Palette className="w-3.5 h-3.5" />
+                      {t.customizeClub}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -218,6 +259,39 @@ export function LeaderboardModal({
               ))}
             </div>
           )}
+
+          {tab === 'records' && (
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-44">
+                <Search className="w-3.5 h-3.5 text-[#68737e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={recordSearch}
+                  onChange={(e) => {
+                    setRecordSearch(e.target.value);
+                    setRecordPage(1);
+                  }}
+                  placeholder={language === 'vi' ? 'Tìm bản đồ...' : 'Filter map...'}
+                  className="w-full min-h-[34px] pl-8 pr-2.5 rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/50 text-xs text-[#1f2429] outline-none"
+                />
+              </div>
+              <select
+                value={recordCat}
+                onChange={(e) => {
+                  setRecordCat(e.target.value as RecordCategoryFilter);
+                  setRecordPage(1);
+                }}
+                aria-label={language === 'vi' ? 'Loại bản đồ' : 'Map category'}
+                className="min-h-[34px] px-2 rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/50 text-xs font-bold text-[#1f2429] cursor-pointer"
+              >
+                <option value="all">{language === 'vi' ? 'Tất cả (1000)' : 'All (1000)'}</option>
+                <option value="campaign">{t.tabClassic}</option>
+                <option value="river">{t.tabRiver}</option>
+                <option value="world">{t.tabWorld}</option>
+                <option value="conquest">{t.tabConquest}</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Tab Body */}
@@ -264,11 +338,21 @@ export function LeaderboardModal({
                       </td>
                       <td className="py-2.5 px-2 sm:px-3">
                         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                          <CommanderEmblem
-                            index={row.emblemIndex}
-                            size={17}
-                            color={row.isPlayer ? '#2563eb' : div.color}
-                          />
+                          {row.isPlayer ? (
+                            <ClubCrestBadge
+                              index={clubLogoIndex}
+                              size={20}
+                              color={teamVis.color}
+                              dark={teamVis.dark}
+                              bright={teamVis.bright}
+                            />
+                          ) : (
+                            <CommanderEmblem
+                              index={row.emblemIndex}
+                              size={17}
+                              color={div.color}
+                            />
+                          )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span className={`truncate text-xs sm:text-sm ${row.isPlayer ? 'font-bold text-[#1f2429]' : 'font-semibold'}`}>
@@ -307,78 +391,112 @@ export function LeaderboardModal({
           )}
 
           {tab === 'records' && (
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 bg-[#ecebe3] border-b border-[#1f2429]/25 text-[10px] sm:text-[11px] font-bold text-[#4f5963]">
-                <tr>
-                  <th className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3">{t.colSector}</th>
-                  <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell">{t.difficulty}</th>
-                  <th className="py-2.5 px-2 sm:px-3 text-right hidden sm:table-cell">{t.colPar}</th>
-                  <th className="py-2.5 px-2 sm:px-3 text-right">{t.colBestTime}</th>
-                  <th className="py-2.5 px-2 sm:px-3 text-right hidden sm:table-cell">{t.colBestScore}</th>
-                  <th className="py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right">{t.colStars}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1f2429]/10 text-xs sm:text-sm">
-                {ALL_SECTORS.map((sector) => {
-                  const rec = save.mapRecords[sector.id];
-                  const beatPar = rec && rec.bestTimeSec <= sector.parTimeSec;
-                  const catTag =
-                    sector.category === 'world'
-                      ? language === 'vi'
-                        ? 'Thế giới'
-                        : 'World'
-                      : sector.category === 'river'
+            <div>
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 bg-[#ecebe3] border-b border-[#1f2429]/25 text-[10px] sm:text-[11px] font-bold text-[#4f5963]">
+                  <tr>
+                    <th className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3">{t.colSector}</th>
+                    <th className="py-2.5 px-2 sm:px-3 hidden md:table-cell">{t.difficulty}</th>
+                    <th className="py-2.5 px-2 sm:px-3 text-right hidden sm:table-cell">{t.colPar}</th>
+                    <th className="py-2.5 px-2 sm:px-3 text-right">{t.colBestTime}</th>
+                    <th className="py-2.5 px-2 sm:px-3 text-right hidden sm:table-cell">{t.colBestScore}</th>
+                    <th className="py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right">{t.colStars}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1f2429]/10 text-xs sm:text-sm">
+                  {pagedRecords.map((sector) => {
+                    const rec = save.mapRecords[sector.id];
+                    const beatPar = rec && rec.bestTimeSec <= sector.parTimeSec;
+                    const catTag =
+                      sector.category === 'conquest'
                         ? language === 'vi'
-                          ? 'Sông'
-                          : 'River'
-                        : language === 'vi'
-                          ? 'Chiến dịch'
-                          : 'Campaign';
-                  return (
-                    <tr key={sector.id} className="hover:bg-[#efeee6] text-[#2f373f]">
-                      <td className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3 font-bold text-[#1f2429]">
-                        <div>
-                          {String(sector.index).padStart(2, '0')}. {language === 'vi' ? sector.nameVi : sector.nameEn}
-                        </div>
-                        <div className="text-[10px] font-normal text-[#525c66] md:hidden mt-0.5">
+                          ? 'Chinh phục'
+                          : 'Conquest'
+                        : sector.category === 'world'
+                          ? language === 'vi'
+                            ? 'Thế giới'
+                            : 'World'
+                          : sector.category === 'river'
+                            ? language === 'vi'
+                              ? 'Sông'
+                              : 'River'
+                            : language === 'vi'
+                              ? 'Chiến dịch'
+                              : 'Campaign';
+                    const padLen = sector.category === 'conquest' ? 3 : 2;
+                    return (
+                      <tr key={sector.id} className="hover:bg-[#efeee6] text-[#2f373f]">
+                        <td className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3 font-bold text-[#1f2429]">
+                          <div>
+                            {String(sector.index).padStart(padLen, '0')}.{' '}
+                            {language === 'vi' ? sector.nameVi : sector.nameEn}
+                          </div>
+                          <div className="text-[10px] font-normal text-[#525c66] md:hidden mt-0.5">
+                            {catTag} · {t.difficulties[sector.difficulty]} · {sector.factionsCount}P
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2 sm:px-3 text-xs text-[#525c66] hidden md:table-cell">
                           {catTag} · {t.difficulties[sector.difficulty]} · {sector.factionsCount}P
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-2 sm:px-3 text-xs text-[#525c66] hidden md:table-cell">
-                        {catTag} · {t.difficulties[sector.difficulty]} · {sector.factionsCount}P
-                      </td>
-                      <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs text-[#525c66] hidden sm:table-cell">
-                        {formatTime(sector.parTimeSec)}
-                      </td>
-                      <td
-                        className={`py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs font-bold whitespace-nowrap ${
-                          beatPar ? 'text-[#047857]' : rec ? 'text-[#1f2429]' : 'text-[#8c959e]'
-                        }`}
-                      >
-                        {rec ? formatTime(rec.bestTimeSec) : t.notCleared}
-                      </td>
-                      <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs font-bold text-[#1f2429] hidden sm:table-cell">
-                        {rec ? rec.bestScore.toLocaleString() : '—'}
-                      </td>
-                      <td className="py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right">
-                        <div className="inline-flex items-center gap-0.5">
-                          {[1, 2, 3].map((s) => (
-                            <Star
-                              key={s}
-                              className={`w-3.5 h-3.5 ${
-                                rec && rec.stars >= s
-                                  ? 'text-[#d97706] fill-[#f59e0b]'
-                                  : 'text-[#c2c6be]'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs text-[#525c66] hidden sm:table-cell">
+                          {formatTime(sector.parTimeSec)}
+                        </td>
+                        <td
+                          className={`py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs font-bold whitespace-nowrap ${
+                            beatPar ? 'text-[#047857]' : rec ? 'text-[#1f2429]' : 'text-[#8c959e]'
+                          }`}
+                        >
+                          {rec ? formatTime(rec.bestTimeSec) : t.notCleared}
+                        </td>
+                        <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs font-bold text-[#1f2429] hidden sm:table-cell">
+                          {rec ? rec.bestScore.toLocaleString() : '—'}
+                        </td>
+                        <td className="py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right">
+                          <div className="inline-flex items-center gap-0.5">
+                            {[1, 2, 3].map((s) => (
+                              <Star
+                                key={s}
+                                className={`w-3.5 h-3.5 ${
+                                  rec && rec.stars >= s
+                                    ? 'text-[#d97706] fill-[#f59e0b]'
+                                    : 'text-[#c2c6be]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {totalRecordPages > 1 && (
+                <div className="py-3 px-4 border-t border-[#1f2429]/15 flex items-center justify-center gap-2 bg-[#ecebe3]/60">
+                  <button
+                    type="button"
+                    disabled={safeRecordPage <= 1}
+                    onClick={() => setRecordPage((p) => Math.max(1, p - 1))}
+                    className="btn-ink-paper min-h-[34px] px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>{language === 'vi' ? 'Trước' : 'Prev'}</span>
+                  </button>
+                  <span className="font-mono-num text-xs font-bold text-[#1f2429] px-2">
+                    {safeRecordPage}/{totalRecordPages} ({filteredRecords.length})
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeRecordPage >= totalRecordPages}
+                    onClick={() => setRecordPage((p) => Math.min(totalRecordPages, p + 1))}
+                    className="btn-ink-paper min-h-[34px] px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>{language === 'vi' ? 'Sau' : 'Next'}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {tab === 'history' && (

@@ -126,9 +126,9 @@ function buildSeededNodes(
     return pool[Math.floor(rng() * pool.length)];
   };
 
-  const pushUnique = (bp: NodeBlueprint, minDist = 118): boolean => {
-    const x = Math.max(115, Math.min(WORLD_WIDTH - 115, Math.round(bp.x)));
-    const y = Math.max(105, Math.min(WORLD_HEIGHT - 105, Math.round(bp.y)));
+  const pushUnique = (bp: NodeBlueprint, minDist = 136): boolean => {
+    const x = Math.max(92, Math.min(WORLD_WIDTH - 92, Math.round(bp.x)));
+    const y = Math.max(84, Math.min(WORLD_HEIGHT - 84, Math.round(bp.y)));
     if (isNearRivers(x, y, terrain)) return false;
     if (!isInsideAnyLandmass(x, y, terrain)) return false;
     for (const ex of nodes) {
@@ -140,13 +140,41 @@ function buildSeededNodes(
     return true;
   };
 
+  const placeFactionAnchor = (
+    owner: FactionId,
+    idealX: number,
+    idealY: number,
+    units: number,
+    kind: NodeKind
+  ): boolean => {
+    if (pushUnique({ x: idealX, y: idealY, owner, units, kind }, 122)) {
+      return true;
+    }
+    const radii = [45, 85, 130, 180, 230];
+    for (const r of radii) {
+      for (let step = 0; step < 12; step++) {
+        const ang = (step / 12) * Math.PI * 2;
+        const tx = idealX + Math.cos(ang) * r;
+        const ty = idealY + Math.sin(ang) * r;
+        if (pushUnique({ x: tx, y: ty, owner, units, kind }, 122)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   // Faction anchors
   const startUnits = 28 + Math.floor(rng() * 14);
+  const idealAnchors: { faction: FactionId; x: number; y: number }[] = [];
+
   if (factionsCount === 2) {
     const yOff = Math.round((rng() - 0.5) * 200);
     const sKind = startKinds[Math.floor(rng() * startKinds.length)];
-    pushUnique({ x: 155, y: 340 + yOff, owner: 'player', units: startUnits, kind: sKind }, 95);
-    pushUnique({ x: 1045, y: 340 - yOff, owner: 'crimson', units: startUnits, kind: sKind }, 95);
+    idealAnchors.push({ faction: 'player', x: 155, y: 340 + yOff });
+    idealAnchors.push({ faction: 'crimson', x: 1045, y: 340 - yOff });
+    placeFactionAnchor('player', 155, 340 + yOff, startUnits, sKind);
+    placeFactionAnchor('crimson', 1045, 340 - yOff, startUnits, sKind);
   } else if (factionsCount === 3) {
     const flip = rng() > 0.5;
     const pts = flip
@@ -162,7 +190,8 @@ function buildSeededNodes(
         ];
     activeFactions.forEach((f, idx) => {
       const sk = startKinds[(idx + Math.floor(rng() * startKinds.length)) % startKinds.length];
-      pushUnique({ x: pts[idx].x, y: pts[idx].y, owner: f, units: startUnits, kind: sk }, 95);
+      idealAnchors.push({ faction: f, x: pts[idx].x, y: pts[idx].y });
+      placeFactionAnchor(f, pts[idx].x, pts[idx].y, startUnits, sk);
     });
   } else {
     const pts = [
@@ -173,7 +202,8 @@ function buildSeededNodes(
     ];
     activeFactions.forEach((f, idx) => {
       const sk = startKinds[idx % startKinds.length];
-      pushUnique({ x: pts[idx].x, y: pts[idx].y, owner: f, units: startUnits, kind: sk }, 95);
+      idealAnchors.push({ faction: f, x: pts[idx].x, y: pts[idx].y });
+      placeFactionAnchor(f, pts[idx].x, pts[idx].y, startUnits, sk);
     });
   }
 
@@ -194,12 +224,21 @@ function buildSeededNodes(
   }
 
   let attempts = 0;
-  const minSpacing = targetCount >= 16 ? 122 : targetCount >= 13 ? 132 : 144;
+  const hasLand = Boolean(terrain?.landmasses && terrain.landmasses.length > 0);
+  const minSpacing = hasLand
+    ? targetCount >= 16
+      ? 128
+      : 140
+    : targetCount >= 16
+      ? 142
+      : targetCount >= 13
+        ? 154
+        : 166;
 
   while (nodes.length < targetCount && attempts < 1400) {
     attempts++;
-    const x = 135 + rng() * (WORLD_WIDTH - 270);
-    const y = 115 + rng() * (WORLD_HEIGHT - 230);
+    const x = 100 + rng() * (WORLD_WIDTH - 200);
+    const y = 90 + rng() * (WORLD_HEIGHT - 180);
     const kind = pickKind(rng() < 0.35);
     const units =
       kind === 'citadel' || kind === 'bastion' || kind === 'bunker'
@@ -219,6 +258,34 @@ function buildSeededNodes(
       }
     }
     pushUnique({ x, y, owner: 'neutral', units, kind }, minSpacing);
+  }
+
+  // Final guarantee: every active faction must own at least 1 base
+  for (const anchor of idealAnchors) {
+    if (nodes.some((n) => n.owner === anchor.faction)) continue;
+    let bestNeutral: NodeBlueprint | null = null;
+    let bestDist = Infinity;
+    for (const n of nodes) {
+      if (n.owner !== 'neutral') continue;
+      const d = Math.hypot(n.x - anchor.x, n.y - anchor.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestNeutral = n;
+      }
+    }
+    if (bestNeutral) {
+      bestNeutral.owner = anchor.faction;
+      bestNeutral.units = startUnits;
+      bestNeutral.level = 1;
+    } else {
+      nodes.push({
+        x: Math.max(115, Math.min(WORLD_WIDTH - 115, anchor.x)),
+        y: Math.max(105, Math.min(WORLD_HEIGHT - 105, anchor.y)),
+        owner: anchor.faction,
+        units: startUnits,
+        kind: startKinds[0],
+      });
+    }
   }
 
   return nodes;

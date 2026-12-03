@@ -8,14 +8,20 @@ import {
   Language,
   MatchOutcome,
   getDivisionForRating,
+  getPlayerTeamVisual,
 } from '../game/types';
 import { ALL_SECTORS } from '../game/maps';
+import { ClubCrestBadge } from './CommanderEmblem';
+import { VictoryCelebrationCanvas } from './VictoryCelebrationCanvas';
 
 interface MatchModalProps {
   screen: GameScreenState;
   meta: ActiveMatchMeta | null;
   outcome: MatchOutcome | null;
   language: Language;
+  playerCallsign?: string;
+  clubLogoIndex?: number;
+  playerColorId?: string;
   updateAvailable?: boolean;
   onApplyUpdate?: () => void;
   onResume: () => void;
@@ -31,6 +37,9 @@ export function MatchModal({
   meta,
   outcome,
   language,
+  playerCallsign = 'Commander',
+  clubLogoIndex = 0,
+  playerColorId = 'blue',
   updateAvailable = false,
   onApplyUpdate,
   onResume,
@@ -41,6 +50,7 @@ export function MatchModal({
   onReturnMenu,
 }: MatchModalProps) {
   const t = I18N[language];
+  const teamVis = getPlayerTeamVisual(playerColorId);
   const [showAdvice, setShowAdvice] = useState(false);
 
   const activeSectorKey = `${screen}:${outcome?.meta.sectorId ?? meta?.sectorId ?? ''}`;
@@ -160,22 +170,29 @@ export function MatchModal({
     const rankGain = outcome.previousRank - outcome.newRank;
     const advice = showAdvice ? getTacticalAdvice(outcome.meta, language, outcome) : null;
 
+    const isCampaignVictory = isWin && outcome.meta.mode === 'campaign';
+
     return (
       <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
+        {isCampaignVictory && (
+          <VictoryCelebrationCanvas
+            teamVis={teamVis}
+            activeKey={`${outcome.meta.sectorId}:${outcome.score}:${outcome.elapsedSec}`}
+          />
+        )}
         <div
           role="dialog"
           aria-modal="true"
           aria-label={isWin ? t.victoryTitle : t.defeatTitle}
-          className="surface-panel w-full max-w-md max-h-full sm:max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
+          className="relative z-10 surface-panel w-full max-w-md max-h-full sm:max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
         >
           {/* Header Banner */}
-          <div className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+          <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2
-                  className={`font-display text-4xl font-bold tracking-tight leading-none ${
-                    isWin ? 'text-[#1d4ed8]' : 'text-[#dc2626]'
-                  }`}
+                  className="font-display text-4xl font-bold tracking-tight leading-none"
+                  style={{ color: isWin ? teamVis.dark : '#dc2626' }}
                 >
                   {isWin ? t.victoryTitle : t.defeatTitle}
                 </h2>
@@ -199,6 +216,44 @@ export function MatchModal({
                 </div>
               )}
             </div>
+
+            {isWin && (
+              <div
+                className="mt-3.5 p-3 rounded-xl border-[1.5px] border-[#1f2429] flex items-center gap-3.5 shadow-[2px_2px_0_#1f2429]"
+                style={{
+                  background: `linear-gradient(125deg, #fbfaf5 0%, ${teamVis.bright}38 100%)`,
+                }}
+              >
+                <div className="w-20 h-20 rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0 shadow-xs">
+                  <ClubCrestBadge
+                    index={clubLogoIndex}
+                    size={72}
+                    color={teamVis.color}
+                    dark={teamVis.dark}
+                    bright={teamVis.bright}
+                    withLaurel
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1f2429] text-[#fde047]">
+                    <Trophy className="w-3 h-3" />
+                    <span>{t.victoryClubBadge}</span>
+                  </div>
+                  <div className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#1f2429] truncate leading-tight">
+                    {playerCallsign}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold" style={{ color: teamVis.dark }}>
+                    <span
+                      className="inline-block w-2.5 h-2.5 rounded-full border border-[#1f2429]"
+                      style={{ backgroundColor: teamVis.color }}
+                    />
+                    <span>{language === 'vi' ? teamVis.nameVi : teamVis.nameEn}</span>
+                    <span className="text-[#68737e]">·</span>
+                    <span className="text-[#b45309]">{t.championLabel}</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {promoted && (
               <div className="mt-3 pt-2.5 border-t border-[#1f2429]/15 text-xs font-bold flex items-center justify-between">

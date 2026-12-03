@@ -9,6 +9,8 @@ import {
   Hammer,
   Check,
   Crosshair,
+  Bomb,
+  Radio,
 } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import {
@@ -33,6 +35,8 @@ const UPGRADE_ICON: Record<UpgradeKey, typeof Zap> = {
   capacity: ArrowUpCircle,
   discount: Hammer,
   artillery: Crosshair,
+  weapons: Bomb,
+  laserTech: Radio,
 };
 
 export function UpgradesModal({
@@ -93,7 +97,11 @@ export function UpgradesModal({
 
         {/* Upgrades Grid */}
         <div className="flex-1 overflow-y-auto war-scroll p-3 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <div className="mb-3 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[#4f5963]">
+            <span>{t.buildingsSectionTitle}</span>
+            <span className="font-mono-num text-[#1f2429]">{UPGRADE_DEFS.length}</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {UPGRADE_DEFS.map((def) => {
               const Icon = UPGRADE_ICON[def.key];
               const level = save.profile.upgrades[def.key] ?? 0;

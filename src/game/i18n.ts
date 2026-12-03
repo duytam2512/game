@@ -135,6 +135,17 @@ export interface Translations {
   optimizedDone: string;
   detectedScreen: string;
   landscapeSupportNote: string;
+  customizeClub: string;
+  customizeClubTitle: string;
+  customizeClubSubtitle: string;
+  chooseLogoLabel: string;
+  chooseColorLabel: string;
+  clubNameLabel: string;
+  victoryClubBadge: string;
+  championLabel: string;
+  weatherRain: string;
+  weatherSnow: string;
+  weatherSpeedTag: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -312,6 +323,17 @@ export const I18N: Record<Language, Translations> = {
     optimizedDone: 'Đã tối ưu giao diện',
     detectedScreen: 'Màn hình hiện tại',
     landscapeSupportNote: 'Hỗ trợ xoay ngang điện thoại bất cứ lúc nào khi chơi chiến dịch.',
+    customizeClub: 'Logo & Màu CLB',
+    customizeClubTitle: 'Chọn Logo & Màu Sắc CLB',
+    customizeClubSubtitle: 'Tùy chỉnh huy hiệu đội bóng và màu áo thi đấu. Hiển thị trên toàn bộ nhà của bạn và màn hình Chiến Thắng.',
+    chooseLogoLabel: 'Chọn Logo Đội Bóng (12 mẫu)',
+    chooseColorLabel: 'Chọn Màu Sắc Đội Bóng',
+    clubNameLabel: 'Tên Câu Lạc Bộ / Chỉ Huy',
+    victoryClubBadge: 'Huy Hiệu Chiến Thắng',
+    championLabel: 'Nhà Vô Địch',
+    weatherRain: 'Mưa rào',
+    weatherSnow: 'Bão tuyết',
+    weatherSpeedTag: 'tốc hành quân',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -487,6 +509,17 @@ export const I18N: Record<Language, Translations> = {
     optimizedDone: 'Layout Optimized',
     detectedScreen: 'Detected Screen',
     landscapeSupportNote: 'Rotate your phone horizontally anytime to play Campaign in wide view.',
+    customizeClub: 'Club Logo & Colors',
+    customizeClubTitle: 'Choose Football Club Logo & Colors',
+    customizeClubSubtitle: 'Pick your football club crest and team kit color. Displayed on all your bases and the Victory podium!',
+    chooseLogoLabel: 'Football Club Crest (12 Styles)',
+    chooseColorLabel: 'Team Kit Color',
+    clubNameLabel: 'Club / Commander Name',
+    victoryClubBadge: 'Champion Club Crest',
+    championLabel: 'Champions',
+    weatherRain: 'Rainstorm',
+    weatherSnow: 'Snowfall',
+    weatherSpeedTag: 'march spd',
   },
 };
 

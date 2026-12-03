@@ -2486,19 +2486,19 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const jitter = () => (Math.random() - 0.5) * 40;
   const anchors: Record<number, { x: number; y: number }[]> = {
     2: [
-      { x: 165 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
-      { x: 1035 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
+      { x: 120 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
+      { x: 1080 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
     ],
     3: [
-      { x: 185 + jitter() * 0.4, y: 515 + jitter() * 0.5 },
-      { x: 1015 + jitter() * 0.4, y: 515 + jitter() * 0.5 },
-      { x: config.hasRiver ? 390 : 600, y: 135 },
+      { x: 135 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
+      { x: 1065 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
+      { x: config.hasRiver ? 375 : 600, y: 112 },
     ],
     4: [
-      { x: 165 + jitter() * 0.4, y: 150 + jitter() * 0.4 },
-      { x: 1035 + jitter() * 0.4, y: 150 + jitter() * 0.4 },
-      { x: 165 + jitter() * 0.4, y: 530 + jitter() * 0.4 },
-      { x: 1035 + jitter() * 0.4, y: 530 + jitter() * 0.4 },
+      { x: 125 + jitter() * 0.4, y: 120 + jitter() * 0.4 },
+      { x: 1075 + jitter() * 0.4, y: 120 + jitter() * 0.4 },
+      { x: 125 + jitter() * 0.4, y: 560 + jitter() * 0.4 },
+      { x: 1075 + jitter() * 0.4, y: 560 + jitter() * 0.4 },
     ],
   };
 
@@ -2571,13 +2571,13 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     return 'citadel';
   };
 
-  const minSpacing = config.mapSize === 'large' ? 136 : 156;
+  const minSpacing = config.mapSize === 'large' ? 156 : 176;
   let attempts = 0;
 
   while (nodes.length < totalNodes && attempts < 1800) {
     attempts++;
-    const x = 145 + Math.random() * (WORLD_WIDTH - 290);
-    const y = 120 + Math.random() * (WORLD_HEIGHT - 240);
+    const x = 105 + Math.random() * (WORLD_WIDTH - 210);
+    const y = 92 + Math.random() * (WORLD_HEIGHT - 184);
 
     if (isTooCloseToRiver(x, y)) continue;
 
@@ -2619,17 +2619,17 @@ export function generateSkirmishMap(config: SkirmishConfig): {
 
 export function generateTitleDemoMap(): NodeBlueprint[] {
   return [
-    { x: 520, y: 150, owner: 'player', units: 32, kind: 'sanctuary' },
-    { x: 1050, y: 165, owner: 'crimson', units: 32, kind: 'bastion' },
-    { x: 560, y: 540, owner: 'amber', units: 32, kind: 'arsenal' },
-    { x: 1040, y: 520, owner: 'emerald', units: 32, kind: 'mortar' },
-    { x: 785, y: 340, owner: 'neutral', units: 22, kind: 'radar' },
-    { x: 645, y: 270, owner: 'neutral', units: 10, kind: 'laser' },
-    { x: 920, y: 265, owner: 'neutral', units: 12, kind: 'sanctuary' },
-    { x: 650, y: 425, owner: 'neutral', units: 12, kind: 'arsenal' },
-    { x: 920, y: 420, owner: 'neutral', units: 10, kind: 'bunker' },
-    { x: 785, y: 155, owner: 'neutral', units: 11, kind: 'artillery' },
-    { x: 785, y: 525, owner: 'neutral', units: 11, kind: 'outpost' },
-    { x: 1085, y: 340, owner: 'neutral', units: 14, kind: 'spire' },
+    { x: 420, y: 120, owner: 'player', units: 32, kind: 'sanctuary' },
+    { x: 1115, y: 130, owner: 'crimson', units: 32, kind: 'bastion' },
+    { x: 455, y: 565, owner: 'amber', units: 32, kind: 'arsenal' },
+    { x: 1105, y: 555, owner: 'emerald', units: 32, kind: 'mortar' },
+    { x: 775, y: 340, owner: 'neutral', units: 22, kind: 'radar' },
+    { x: 605, y: 245, owner: 'neutral', units: 10, kind: 'laser' },
+    { x: 945, y: 240, owner: 'neutral', units: 12, kind: 'sanctuary' },
+    { x: 605, y: 440, owner: 'neutral', units: 12, kind: 'arsenal' },
+    { x: 945, y: 435, owner: 'neutral', units: 10, kind: 'bunker' },
+    { x: 775, y: 125, owner: 'neutral', units: 11, kind: 'artillery' },
+    { x: 775, y: 560, owner: 'neutral', units: 11, kind: 'outpost' },
+    { x: 1140, y: 340, owner: 'neutral', units: 14, kind: 'spire' },
   ];
 }

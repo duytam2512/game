@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CampaignModal } from './components/CampaignModal';
+import { ClubCustomizeModal } from './components/ClubCustomizeModal';
 import { GameHud } from './components/GameHud';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { MatchModal } from './components/MatchModal';
@@ -35,9 +36,10 @@ import {
   OfflineSaveData,
   SkirmishConfig,
   UpgradeKey,
+  WeaponId,
 } from './game/types';
 
-type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard';
+type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard' | 'club';
 
 const DEFAULT_HUD: HudSnapshot = {
   elapsedSec: 0,
@@ -50,6 +52,13 @@ const DEFAULT_HUD: HudSnapshot = {
   playerNodesCaptured: 0,
   firstMoveMade: false,
   zoom: 1,
+  weaponEnergy: 45,
+  maxWeaponEnergy: 100,
+  activeWeapon: null,
+  weaponCooldowns: { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 },
+  weatherType: 'clear',
+  weatherIntensity: 0,
+  weatherSpeedMultiplier: 1,
 };
 
 const DEFAULT_SKIRMISH: SkirmishConfig = {
@@ -81,6 +90,8 @@ export default function App() {
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
+  const clubLogoIndex: number = save.profile.clubLogoIndex ?? 0;
+  const playerColorId: string = save.profile.playerColorId ?? 'blue';
   const deviceProfile: DevicePresetId = save.profile.deviceProfile ?? 'auto';
   const orientationPreference: OrientationPreference =
     save.profile.orientationPreference ?? 'auto';
@@ -124,11 +135,19 @@ export default function App() {
       saveRef.current.profile.deviceProfile ?? 'auto',
       saveRef.current.profile.orientationPreference ?? 'auto'
     );
+    engine.setPlayerCustomization(
+      saveRef.current.profile.clubLogoIndex ?? 0,
+      saveRef.current.profile.playerColorId ?? 'blue'
+    );
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    engineRef.current?.setPlayerCustomization(clubLogoIndex, playerColorId);
+  }, [clubLogoIndex, playerColorId]);
 
   useEffect(() => {
     const apply = () => {
@@ -150,13 +169,14 @@ export default function App() {
       if (!engine) return;
       audio.playClick();
 
+      const padLen = sector.category === 'conquest' ? 3 : 2;
       const meta: ActiveMatchMeta = {
         mode: 'campaign',
         sectorId: sector.id,
         sectorIndex: sector.index,
         category: sector.category,
-        titleEn: `${String(sector.index).padStart(2, '0')}. ${sector.nameEn}`,
-        titleVi: `${String(sector.index).padStart(2, '0')}. ${sector.nameVi}`,
+        titleEn: `${String(sector.index).padStart(padLen, '0')}. ${sector.nameEn}`,
+        titleVi: `${String(sector.index).padStart(padLen, '0')}. ${sector.nameVi}`,
         difficulty: sector.difficulty,
         parTimeSec: sector.parTimeSec,
         factionsCount: sector.factionsCount,
@@ -347,6 +367,27 @@ export default function App() {
     });
   }, []);
 
+  const handleUpdateClubIdentity = useCallback(
+    (callsign: string, nextLogoIndex: number, nextColorId: string) => {
+      audio.playUpgrade();
+      engineRef.current?.setPlayerCustomization(nextLogoIndex, nextColorId);
+      setSave((prev) => {
+        const updated: OfflineSaveData = {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            callsign,
+            clubLogoIndex: nextLogoIndex,
+            playerColorId: nextColorId,
+          },
+        };
+        saveOfflineData(updated);
+        return updated;
+      });
+    },
+    []
+  );
+
   const handleResetSave = useCallback(() => {
     audio.playClick();
     const fresh = createDefaultSave();
@@ -367,6 +408,10 @@ export default function App() {
       if (e.key === 'Escape') {
         if (overlay !== 'none') {
           setOverlay('none');
+          return;
+        }
+        if (screen === 'PLAYING' && hud.activeWeapon) {
+          engineRef.current?.setActiveWeapon(null);
           return;
         }
         if (screen === 'PLAYING' || screen === 'PAUSED') {
@@ -396,6 +441,14 @@ export default function App() {
           handleChangeRatio(0.75);
         } else if (e.key === '3') {
           handleChangeRatio(1);
+        } else if (e.key === '4' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('airstrike');
+        } else if (e.key === '5' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('emp');
+        } else if (e.key === '6' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('orbital');
+        } else if (e.key === '7' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('paratroop');
         } else if (e.key.toLowerCase() === 'm') {
           handleToggleMute();
         } else if (e.key.toLowerCase() === 'r' && screen === 'PAUSED') {
@@ -411,6 +464,7 @@ export default function App() {
   }, [
     overlay,
     screen,
+    hud.activeWeapon,
     handleTogglePause,
     handleChangeRatio,
     handleToggleMute,
@@ -459,6 +513,10 @@ export default function App() {
             audio.playClick();
             setOverlay('leaderboard');
           }}
+          onOpenClubCustomize={() => {
+            audio.playClick();
+            setOverlay('club');
+          }}
         />
       )}
 
@@ -468,6 +526,7 @@ export default function App() {
           meta={activeMeta}
           hud={hud}
           language={language}
+          playerColorId={playerColorId}
           ratio={ratio}
           speed={speed}
           muted={muted}
@@ -480,6 +539,10 @@ export default function App() {
           onZoomIn={() => engineRef.current?.stepZoom(0.32)}
           onZoomOut={() => engineRef.current?.stepZoom(-0.32)}
           onResetZoom={() => engineRef.current?.resetViewZoom()}
+          onSelectWeapon={(w: WeaponId) => {
+            audio.playClick();
+            engineRef.current?.setActiveWeapon(w);
+          }}
         />
       )}
 
@@ -491,6 +554,9 @@ export default function App() {
             meta={activeMeta}
             outcome={outcome}
             language={language}
+            playerCallsign={save.profile.callsign}
+            clubLogoIndex={clubLogoIndex}
+            playerColorId={playerColorId}
             updateAvailable={updateAvailable}
             onApplyUpdate={applyPendingUpdate}
             onResume={handleTogglePause}
@@ -557,7 +623,26 @@ export default function App() {
           save={save}
           language={language}
           onUpdateProfile={handleUpdateProfile}
+          onOpenClubCustomize={() => {
+            audio.playClick();
+            setOverlay('club');
+          }}
           onResetSave={handleResetSave}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Football Club Logo & Team Color Customizer */}
+      {overlay === 'club' && (
+        <ClubCustomizeModal
+          language={language}
+          initialCallsign={save.profile.callsign}
+          initialLogoIndex={clubLogoIndex}
+          initialColorId={playerColorId}
+          onSave={handleUpdateClubIdentity}
           onClose={() => {
             audio.playClick();
             setOverlay('none');

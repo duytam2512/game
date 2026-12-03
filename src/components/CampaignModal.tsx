@@ -1,10 +1,25 @@
-import { useState } from 'react';
-import { X, Star, Play, Map, Waves, Globe, RefreshCw, RotateCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  X,
+  Star,
+  Play,
+  Map,
+  Waves,
+  Globe,
+  Compass,
+  RefreshCw,
+  RotateCw,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Award,
+} from 'lucide-react';
 import { OrientationPreference } from '../game/deviceProfile';
 import { I18N, formatTime } from '../game/i18n';
 import {
   ALL_SECTORS,
   CAMPAIGN_SECTORS,
+  CONQUEST_SECTORS,
   RIVER_SECTORS,
   WORLD_HEIGHT,
   WORLD_SECTORS,
@@ -12,10 +27,11 @@ import {
 } from '../game/maps';
 import {
   CampaignSector,
-  FACTION_VISUALS,
   Language,
   MapCategory,
   OfflineSaveData,
+  getBattlefieldBiome,
+  resolveFactionVisual,
 } from '../game/types';
 
 interface CampaignModalProps {
@@ -29,6 +45,8 @@ interface CampaignModalProps {
   onClose: () => void;
 }
 
+const PAGE_SIZE = 24;
+
 export function CampaignModal({
   save,
   language,
@@ -41,14 +59,41 @@ export function CampaignModal({
 }: CampaignModalProps) {
   const t = I18N[language];
   const [category, setCategory] = useState<MapCategory>('campaign');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
 
   const sectorsByCategory: Record<MapCategory, CampaignSector[]> = {
     campaign: CAMPAIGN_SECTORS,
     river: RIVER_SECTORS,
     world: WORLD_SECTORS,
+    conquest: CONQUEST_SECTORS,
   };
 
-  const activeSectors = sectorsByCategory[category];
+  const filteredSectors = useMemo(() => {
+    const list = sectorsByCategory[category];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((sector) => {
+      const idxStr = String(sector.index);
+      const name = (language === 'vi' ? sector.nameVi : sector.nameEn).toLowerCase();
+      const sub = (language === 'vi' ? sector.subtitleVi : sector.subtitleEn).toLowerCase();
+      const diff = t.difficulties[sector.difficulty].toLowerCase();
+      return (
+        idxStr.includes(q) ||
+        name.includes(q) ||
+        sub.includes(q) ||
+        diff.includes(q)
+      );
+    });
+  }, [category, searchQuery, language, t.difficulties]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSectors.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageSectors = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredSectors.slice(start, start + PAGE_SIZE);
+  }, [filteredSectors, safePage]);
+
   const totalStars = Object.values(save.mapRecords).reduce((sum, r) => sum + r.stars, 0);
   const maxStars = ALL_SECTORS.length * 3;
   const clearedCount = Object.keys(save.mapRecords).length;
@@ -65,6 +110,70 @@ export function CampaignModal({
         : language === 'vi'
           ? 'Tự xoay'
           : 'Auto';
+
+  const handleSelectCategory = (next: MapCategory) => {
+    setCategory(next);
+    setPage(1);
+  };
+
+  const categorySectors = sectorsByCategory[category];
+  const categoryCleared = categorySectors.filter((s) => Boolean(save.mapRecords[s.id])).length;
+  const categoryStars = categorySectors.reduce(
+    (sum, s) => sum + (save.mapRecords[s.id]?.stars ?? 0),
+    0
+  );
+
+  const theaterMeta: Record<
+    MapCategory,
+    {
+      bg: string;
+      accent: string;
+      titleVi: string;
+      titleEn: string;
+      descVi: string;
+      descEn: string;
+      Icon: typeof Map;
+    }
+  > = {
+    campaign: {
+      bg: 'linear-gradient(125deg, #fbf8ee 0%, #ebe3cc 100%)',
+      accent: '#b45309',
+      titleVi: 'Chiến Trường Cổ Điển — 50 Chiến Dịch',
+      titleEn: 'Classic Frontlines — 50 Operations',
+      descVi: 'Từ đồng bằng nắng, thảo nguyên xanh đến cao nguyên tuyết và hẻm núi hoàng hôn.',
+      descEn: 'From sunlit plains and verdant valleys to alpine frost and crimson mesas.',
+      Icon: Map,
+    },
+    river: {
+      bg: 'linear-gradient(125deg, #f2f9fc 0%, #d4eaf2 100%)',
+      accent: '#0369a1',
+      titleVi: 'Mặt Trận Sông Ngòi & Cầu Chiến Lược',
+      titleEn: 'River & Strategic Bridge Crossings',
+      descVi: 'Chiếm giữ đầu cầu vượt sông tốc độ cao trên nhiều địa hình thung lũng khác nhau.',
+      descEn: 'Seize fortified river bridges across shifting valley, desert, and alpine banks.',
+      Icon: Waves,
+    },
+    world: {
+      bg: 'linear-gradient(125deg, #ecf8f8 0%, #c6e6eb 100%)',
+      accent: '#0f766e',
+      titleVi: 'Bản Đồ 50 Quốc Gia & Eo Biển',
+      titleEn: '50 Sovereign Nations & Straits',
+      descVi: 'Đổ bộ qua eo biển ngọc và đại dương xanh để chinh phục từng quốc gia.',
+      descEn: 'Cross cerulean seas and emerald lagoons to capture historic nation strongholds.',
+      Icon: Globe,
+    },
+    conquest: {
+      bg: 'linear-gradient(125deg, #f3f6fa 0%, #d9e2ec 100%)',
+      accent: '#334155',
+      titleVi: 'Đại Chiến Dịch Chinh Phạt — 850 Chiến Trường',
+      titleEn: 'Grand Conquest — 850 Procedural Theaters',
+      descVi: 'Mỗi chiến dịch mang một địa hình, bầu không khí và bố cục căn cứ riêng biệt.',
+      descEn: 'Every sector features distinct terrain hues, weather patterns, and fort layouts.',
+      Icon: Compass,
+    },
+  };
+  const activeTheater = theaterMeta[category];
+  const TheaterIcon = activeTheater.Icon;
 
   return (
     <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
@@ -129,21 +238,22 @@ export function CampaignModal({
           </div>
         </div>
 
-        {/* Category Tabs: Classic Campaign / River & Bridges / World Countries */}
-        <div className="px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:500px)]:py-1.5 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full sm:w-auto">
+        {/* Category Tabs + Search Filter */}
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:500px)]:py-1.5 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full lg:w-auto">
             {(
               [
                 ['campaign', t.tabClassic, Map],
                 ['river', t.tabRiver, Waves],
                 ['world', t.tabWorld, Globe],
+                ['conquest', t.tabConquest, Compass],
               ] as [MapCategory, string, typeof Map][]
             ).map(([key, label, Icon]) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => setCategory(key)}
-                className={`flex-1 sm:flex-initial min-h-[38px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onClick={() => handleSelectCategory(key)}
+                className={`flex-1 lg:flex-initial min-h-[38px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === key
                     ? 'bg-[#1f2429] text-[#f5f4ee]'
                     : 'text-[#4b5560] hover:text-[#1f2429]'
@@ -155,225 +265,396 @@ export function CampaignModal({
             ))}
           </div>
 
-          {(category === 'river' || category === 'world') && (
-            <div className="text-[11px] sm:text-xs font-medium text-[#1d4ed8] flex items-center gap-1.5 px-1 sm:px-0">
-              <Waves className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.riverHint}</span>
+          <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 lg:w-56">
+              <Search className="w-3.5 h-3.5 text-[#68737e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={
+                  language === 'vi' ? 'Tìm số map hoặc tên...' : 'Search map # or name...'
+                }
+                className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/50 focus:border-[#2563eb] text-xs font-medium text-[#1f2429] placeholder:text-[#7c8791] outline-none"
+              />
             </div>
-          )}
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous page"
+                  className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="font-mono-num text-xs font-bold text-[#1f2429] px-1.5 whitespace-nowrap">
+                  {safePage}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label="Next page"
+                  className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Sector Grid */}
         <div className="flex-1 overflow-y-auto war-scroll p-3 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {activeSectors.map((sector) => {
-              const record = save.mapRecords[sector.id];
-              const name = language === 'vi' ? sector.nameVi : sector.nameEn;
-              const subtitle = language === 'vi' ? sector.subtitleVi : sector.subtitleEn;
-              const isOcean = sector.terrain?.theme === 'ocean';
+          {/* Distinctive Theater Header Banner per Campaign Tab */}
+          <div
+            className="mb-3.5 sm:mb-5 rounded-xl border-[1.5px] border-[#1f2429] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-[2px_2px_0_rgba(31,36,41,0.75)]"
+            style={{ background: activeTheater.bg }}
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-lg border-[1.5px] border-[#1f2429] bg-[#fbfaf5] flex items-center justify-center shrink-0"
+                style={{ color: activeTheater.accent }}
+              >
+                <TheaterIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display text-lg sm:text-xl font-bold text-[#1f2429] leading-tight truncate">
+                  {language === 'vi' ? activeTheater.titleVi : activeTheater.titleEn}
+                </div>
+                <div className="text-xs text-[#4b5560] mt-0.5 line-clamp-1">
+                  {language === 'vi' ? activeTheater.descVi : activeTheater.descEn}
+                </div>
+              </div>
+            </div>
 
-              return (
-                <button
-                  key={sector.id}
-                  type="button"
-                  onClick={() => onSelectSector(sector)}
-                  className="group text-left bg-[#f7f6f0] hover:bg-[#efeee6] border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
-                >
-                  <div>
-                    {/* Architectural Pen-and-Ink Mini Map Preview */}
-                    <div
-                      className={`relative h-32 sm:h-28 [@media(max-height:500px)]:h-24 w-full rounded-lg sm:rounded-md border border-[#1f2429]/60 mb-2.5 sm:mb-3 overflow-hidden ${
-                        isOcean ? 'bg-[#c9d4da]' : 'bg-[#e5e6df]'
-                      }`}
-                    >
-                      <svg
-                        viewBox={`0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}`}
-                        className="w-full h-full"
-                        aria-hidden="true"
+            <div className="flex items-center gap-3 font-mono-num text-xs font-bold shrink-0">
+              <span className="text-[#1f2429]">
+                {categoryCleared}/{categorySectors.length}{' '}
+                {language === 'vi' ? 'đã qua' : 'cleared'}
+              </span>
+              <span aria-hidden="true" className="text-[#68737e]">·</span>
+              <span className="flex items-center gap-1 text-[#b45309]">
+                <Star className="w-3.5 h-3.5 fill-[#f59e0b] text-[#d97706]" />
+                {categoryStars}/{categorySectors.length * 3}
+              </span>
+            </div>
+          </div>
+
+          {pageSectors.length === 0 ? (
+            <div className="py-12 text-center text-sm text-[#525c66]">
+              {language === 'vi'
+                ? 'Không tìm thấy bản đồ phù hợp.'
+                : 'No matching maps found.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              {pageSectors.map((sector) => {
+                const record = save.mapRecords[sector.id];
+                const name = language === 'vi' ? sector.nameVi : sector.nameEn;
+                const subtitle = language === 'vi' ? sector.subtitleVi : sector.subtitleEn;
+                const biome = getBattlefieldBiome({
+                  sectorId: sector.id,
+                  index: sector.index,
+                  category: sector.category,
+                  terrain: sector.terrain,
+                });
+                const padLen = sector.category === 'conquest' ? 3 : 2;
+                const isCleared = Boolean(record && record.stars > 0);
+                const biomeLabel = language === 'vi' ? biome.nameVi : biome.nameEn;
+
+                return (
+                  <button
+                    key={sector.id}
+                    type="button"
+                    onClick={() => onSelectSector(sector)}
+                    style={{
+                      background: `linear-gradient(160deg, #fcfbf7 0%, ${biome.bgInner} 100%)`,
+                    }}
+                    className="group text-left border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
+                  >
+                    <div>
+                      {/* Sector Header Strip with Distinct Biome Stamp */}
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded text-white shrink-0 border border-[#1f2429]"
+                            style={{ backgroundColor: biome.accent }}
+                          >
+                            #{String(sector.index).padStart(padLen, '0')}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#4b5560] truncate">
+                            {biomeLabel}
+                          </span>
+                        </div>
+
+                        <div
+                          className="flex items-center gap-0.5 shrink-0"
+                          aria-label={`${record?.stars ?? 0} / 3`}
+                        >
+                          {isCleared && (
+                            <Award className="w-3.5 h-3.5 text-[#b45309] mr-0.5" />
+                          )}
+                          {[1, 2, 3].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                record && record.stars >= s
+                                  ? 'text-[#d97706] fill-[#f59e0b]'
+                                  : 'text-[#c2c6be]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Biome-Matched Mini Map Preview */}
+                      <div
+                        className="relative h-32 sm:h-28 [@media(max-height:500px)]:h-24 w-full rounded-lg sm:rounded-md border border-[#1f2429]/65 mb-2.5 sm:mb-3 overflow-hidden"
+                        style={{
+                          background: `radial-gradient(circle at 50% 45%, ${biome.bgInner} 0%, ${biome.bgMid} 60%, ${biome.bgOuter} 100%)`,
+                        }}
                       >
-                        {/* Country landmasses as inked raised paper plateaus */}
-                        {sector.terrain?.landmasses?.map((land, lIdx) => (
-                          <g key={`land-${lIdx}`}>
-                            <polygon
-                              transform="translate(0, 14)"
-                              points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                              fill="#9aa4a9"
-                              stroke="#1f2429"
-                              strokeWidth={6}
-                              strokeLinejoin="round"
-                            />
-                            <polygon
-                              points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                              fill={land.fill ?? '#eaeae2'}
-                              stroke="#1f2429"
-                              strokeWidth={10}
-                              strokeLinejoin="round"
-                            />
-                          </g>
-                        ))}
+                        <svg
+                          viewBox={`0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}`}
+                          className="w-full h-full"
+                          aria-hidden="true"
+                        >
+                          {/* Biome-Specific Background Cartography Motif */}
+                          {biome.motif === 'contours' && (
+                            <g fill="none" stroke={biome.inkTint} strokeWidth={5}>
+                              <ellipse cx={240} cy={180} rx={220} ry={140} />
+                              <ellipse cx={240} cy={180} rx={360} ry={230} />
+                              <ellipse cx={980} cy={520} rx={210} ry={130} />
+                              <ellipse cx={980} cy={520} rx={340} ry={220} />
+                            </g>
+                          )}
+                          {biome.motif === 'dunes' && (
+                            <g fill="none" stroke={biome.inkTint} strokeWidth={6}>
+                              <path d="M 0 160 Q 300 90 600 160 T 1200 160" />
+                              <path d="M 0 340 Q 300 270 600 340 T 1200 340" />
+                              <path d="M 0 520 Q 300 450 600 520 T 1200 520" />
+                            </g>
+                          )}
+                          {biome.motif === 'grid' && (
+                            <g fill="none" stroke={biome.inkTint} strokeWidth={4}>
+                              <line x1={300} y1={0} x2={300} y2={680} />
+                              <line x1={600} y1={0} x2={600} y2={680} />
+                              <line x1={900} y1={0} x2={900} y2={680} />
+                              <line x1={0} y1={226} x2={1200} y2={226} />
+                              <line x1={0} y1={453} x2={1200} y2={453} />
+                            </g>
+                          )}
+                          {biome.motif === 'waves' && (
+                            <g fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={5} strokeLinecap="round">
+                              <path d="M 120 140 Q 170 120 220 140 T 320 140" />
+                              <path d="M 860 190 Q 910 170 960 190 T 1060 190" />
+                              <path d="M 180 540 Q 230 520 280 540 T 380 540" />
+                              <path d="M 820 510 Q 870 490 920 510 T 1020 510" />
+                            </g>
+                          )}
+                          {biome.motif === 'rings' && (
+                            <g fill="none" stroke={biome.inkTint} strokeWidth={5}>
+                              <circle cx={600} cy={340} r={160} />
+                              <circle cx={600} cy={340} r={290} />
+                            </g>
+                          )}
 
-                        {/* Hand-inked Rivers */}
-                        {sector.terrain?.rivers?.map((river, rIdx) => (
-                          <g key={`river-${rIdx}`}>
-                            <polyline
-                              points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                              fill="none"
-                              stroke="#1f2429"
-                              strokeWidth={river.width + 12}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                            <polyline
-                              points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                              fill="none"
-                              stroke="#b6cbd6"
-                              strokeWidth={river.width * 0.88}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </g>
-                        ))}
-
-                        {/* Timber Ink Bridges */}
-                        {sector.terrain?.bridges?.map((br, bIdx) => (
-                          <line
-                            key={`bridge-${bIdx}`}
-                            x1={br.x1}
-                            y1={br.y1}
-                            x2={br.x2}
-                            y2={br.y2}
-                            stroke="#d8ccb3"
-                            strokeWidth={(br.width ?? 28) * 0.72}
-                            strokeLinecap="butt"
-                          />
-                        ))}
-
-                        {/* Mini House & Artillery Nodes */}
-                        {sector.nodes.map((node, idx) => {
-                          const c = FACTION_VISUALS[node.owner].color;
-                          const s = node.kind === 'citadel' || node.kind === 'bastion' ? 34 : 28;
-                          return (
-                            <g key={idx} transform={`translate(${node.x},${node.y})`}>
-                              <rect
-                                x={-s * 0.55}
-                                y={-s * 0.15}
-                                width={s * 1.1}
-                                height={s * 0.8}
-                                rx={4}
-                                fill="#f7f6f0"
+                          {/* Country landmasses as inked raised paper plateaus */}
+                          {sector.terrain?.landmasses?.map((land, lIdx) => (
+                            <g key={`land-${lIdx}`}>
+                              <polygon
+                                transform="translate(0, 14)"
+                                points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                                fill="#b5aa93"
                                 stroke="#1f2429"
                                 strokeWidth={6}
+                                strokeLinejoin="round"
                               />
-                              {node.kind === 'artillery' ? (
-                                <>
-                                  <circle
-                                    cx={0}
-                                    cy={-s * 0.25}
-                                    r={s * 0.45}
-                                    fill={c}
-                                    stroke="#1f2429"
-                                    strokeWidth={6}
-                                  />
-                                  <line
-                                    x1={0}
-                                    y1={-s * 0.25}
-                                    x2={s * 0.85}
-                                    y2={-s * 0.85}
-                                    stroke="#1f2429"
-                                    strokeWidth={11}
-                                    strokeLinecap="round"
-                                  />
-                                </>
-                              ) : node.kind === 'bastion' ? (
-                                <polygon
-                                  points={`0,${-s * 1.0} ${s * 0.85},${-s * 0.2} 0,${s * 0.35} ${-s * 0.85},${-s * 0.2}`}
-                                  fill={c}
-                                  stroke="#1f2429"
-                                  strokeWidth={6}
-                                  strokeLinejoin="round"
-                                />
-                              ) : node.kind === 'sanctuary' ? (
-                                <path
-                                  d={`M ${-s * 0.85},${-s * 0.1} Q 0,${-s * 1.2} ${s * 0.85},${-s * 0.1} Z`}
-                                  fill={c}
-                                  stroke="#1f2429"
-                                  strokeWidth={6}
-                                  strokeLinejoin="round"
-                                />
-                              ) : (
-                                <polygon
-                                  points={`0,${-s * 0.95} ${s * 0.8},${-s * 0.1} ${-s * 0.8},${-s * 0.1}`}
-                                  fill={c}
-                                  stroke="#1f2429"
-                                  strokeWidth={6}
-                                  strokeLinejoin="round"
-                                />
-                              )}
+                              <polygon
+                                points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                                fill={land.fill ?? biome.landFill}
+                                stroke="#1f2429"
+                                strokeWidth={10}
+                                strokeLinejoin="round"
+                              />
                             </g>
-                          );
-                        })}
-                      </svg>
+                          ))}
 
-                      {sector.terrain?.countryCode && (
-                        <div className="absolute top-1.5 left-2 font-mono-num text-[11px] font-bold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/40">
-                          {sector.terrain.countryCode}
+                          {/* Hand-inked Rivers */}
+                          {sector.terrain?.rivers?.map((river, rIdx) => (
+                            <g key={`river-${rIdx}`}>
+                              <polyline
+                                points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                                fill="none"
+                                stroke="#1f2429"
+                                strokeWidth={river.width + 12}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <polyline
+                                points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                                fill="none"
+                                stroke="#7cbcd6"
+                                strokeWidth={river.width * 0.88}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </g>
+                          ))}
+
+                          {/* Timber Ink Bridges */}
+                          {sector.terrain?.bridges?.map((br, bIdx) => (
+                            <line
+                              key={`bridge-${bIdx}`}
+                              x1={br.x1}
+                              y1={br.y1}
+                              x2={br.x2}
+                              y2={br.y2}
+                              stroke="#d1984d"
+                              strokeWidth={(br.width ?? 28) * 0.72}
+                              strokeLinecap="butt"
+                            />
+                          ))}
+
+                          {/* Mini Football Club Crest Nodes */}
+                          {sector.nodes.map((node, idx) => {
+                            const c = resolveFactionVisual(node.owner, save.profile.playerColorId).color;
+                            const s =
+                              node.kind === 'citadel' ||
+                              node.kind === 'bastion' ||
+                              node.kind === 'bunker'
+                                ? 34
+                                : 28;
+                            const isRound =
+                              node.kind === 'citadel' ||
+                              node.kind === 'forge' ||
+                              node.kind === 'sanctuary' ||
+                              node.kind === 'laser' ||
+                              node.kind === 'mortar';
+                            return (
+                              <g key={idx} transform={`translate(${node.x},${node.y})`}>
+                                {isRound ? (
+                                  <>
+                                    <circle
+                                      cx={0}
+                                      cy={0}
+                                      r={s * 0.78}
+                                      fill={c}
+                                      stroke="#1f2429"
+                                      strokeWidth={7}
+                                    />
+                                    <circle
+                                      cx={0}
+                                      cy={0}
+                                      r={s * 0.36}
+                                      fill="#f7f6f0"
+                                      stroke="#1f2429"
+                                      strokeWidth={4}
+                                    />
+                                  </>
+                                ) : (
+                                  <>
+                                    <path
+                                      d={`M ${-s * 0.72},${-s * 0.65} Q 0,${-s * 0.82} ${s * 0.72},${-s * 0.65} L ${s * 0.66},${s * 0.12} Q 0,${s * 0.92} 0,${s * 0.92} Q ${-s * 0.56},${s * 0.52} ${-s * 0.66},${s * 0.12} Z`}
+                                      fill={c}
+                                      stroke="#1f2429"
+                                      strokeWidth={7}
+                                      strokeLinejoin="round"
+                                    />
+                                    <line
+                                      x1={0}
+                                      y1={-s * 0.65}
+                                      x2={0}
+                                      y2={s * 0.76}
+                                      stroke="#f7f6f0"
+                                      strokeWidth={7}
+                                    />
+                                  </>
+                                )}
+                              </g>
+                            );
+                          })}
+                        </svg>
+
+                        {sector.terrain?.countryCode && (
+                          <div className="absolute top-1.5 left-2 font-mono-num text-[11px] font-bold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/40">
+                            {sector.terrain.countryCode}
+                          </div>
+                        )}
+
+                        <div className="absolute bottom-1.5 right-2 font-mono-num text-[11px] font-semibold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/30">
+                          {sector.factionsCount}P · {sector.nodes.length}{' '}
+                          {language === 'vi' ? 'căn cứ' : 'bases'}
                         </div>
-                      )}
-
-                      <div className="absolute bottom-1.5 right-2 font-mono-num text-[11px] font-semibold text-[#1f2429] bg-[#f4f3ed]/90 px-1.5 py-0.5 rounded border border-[#1f2429]/30">
-                        {sector.factionsCount}P · {sector.nodes.length}{' '}
-                        {language === 'vi' ? 'căn cứ' : 'bases'}
                       </div>
-                    </div>
 
-                    {/* Title & Stars */}
-                    <div className="flex items-start justify-between gap-2">
+                      {/* Title */}
                       <h3 className="text-sm font-bold text-[#1f2429] group-hover:text-[#2563eb] transition-colors leading-snug">
-                        {String(sector.index).padStart(2, '0')}. {name}
+                        {name}
                       </h3>
-                      <div
-                        className="flex items-center gap-0.5 shrink-0 pt-0.5"
-                        aria-label={`${record?.stars ?? 0} / 3`}
-                      >
-                        {[1, 2, 3].map((s) => (
-                          <Star
-                            key={s}
-                            className={`w-3.5 h-3.5 ${
-                              record && record.stars >= s
-                                ? 'text-[#d97706] fill-[#f59e0b]'
-                                : 'text-[#c2c6be]'
-                            }`}
-                          />
-                        ))}
+
+                      <p className="mt-1 text-xs text-[#525c66] line-clamp-2 leading-relaxed">
+                        {subtitle}
+                      </p>
+                    </div>
+
+                    {/* Unboxed Metadata Footer */}
+                    <div className="mt-3 pt-2.5 border-t border-[#1f2429]/15 flex items-center justify-between gap-2 text-[11px] text-[#525c66]">
+                      <div className="flex items-center gap-2 font-mono-num min-w-0 truncate">
+                        <span className="text-[#1f2429] font-bold">
+                          {t.difficulties[sector.difficulty]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {record
+                            ? `${formatTime(record.bestTimeSec)} / ${formatTime(sector.parTimeSec)}`
+                            : `${t.parTime} ${formatTime(sector.parTimeSec)}`}
+                        </span>
                       </div>
+                      <Play className="w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 transition-transform" style={{ color: biome.accent }} />
                     </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-                    <p className="mt-1 text-xs text-[#525c66] line-clamp-2 leading-relaxed">
-                      {subtitle}
-                    </p>
-                  </div>
-
-                  {/* Unboxed Metadata Footer */}
-                  <div className="mt-3 pt-2.5 border-t border-[#1f2429]/15 flex items-center justify-between gap-2 text-[11px] text-[#525c66]">
-                    <div className="flex items-center gap-2 font-mono-num min-w-0 truncate">
-                      <span className="text-[#1f2429] font-bold">
-                        {t.difficulties[sector.difficulty]}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {record
-                          ? `${formatTime(record.bestTimeSec)} / ${formatTime(sector.parTimeSec)}`
-                          : `${t.parTime} ${formatTime(sector.parTimeSec)}`}
-                      </span>
-                    </div>
-                    <Play className="w-3.5 h-3.5 text-[#2563eb] shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {/* Bottom Pagination Bar for fast mobile navigation */}
+          {totalPages > 1 && (
+            <div className="mt-5 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>{language === 'vi' ? 'Trước' : 'Prev'}</span>
+              </button>
+              <span className="font-mono-num text-xs font-bold text-[#1f2429] px-2">
+                {language === 'vi' ? 'Trang' : 'Page'} {safePage} / {totalPages} ({filteredSectors.length})
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              >
+                <span>{language === 'vi' ? 'Sau' : 'Next'}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
+
