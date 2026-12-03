@@ -62,6 +62,7 @@ export function createDefaultSave(): OfflineSaveData {
     avgWinTimeSec: 0,
     language: 'vi',
     muted: false,
+    musicMuted: false,
     deviceProfile: 'auto',
     orientationPreference: 'auto',
   };

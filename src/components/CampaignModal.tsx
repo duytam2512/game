@@ -72,20 +72,28 @@ export function CampaignModal({
   const filteredSectors = useMemo(() => {
     const list = sectorsByCategory[category];
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((sector) => {
-      const idxStr = String(sector.index);
-      const name = (language === 'vi' ? sector.nameVi : sector.nameEn).toLowerCase();
-      const sub = (language === 'vi' ? sector.subtitleVi : sector.subtitleEn).toLowerCase();
-      const diff = t.difficulties[sector.difficulty].toLowerCase();
-      return (
-        idxStr.includes(q) ||
-        name.includes(q) ||
-        sub.includes(q) ||
-        diff.includes(q)
-      );
+    const matched = !q
+      ? list
+      : list.filter((sector) => {
+          const idxStr = String(sector.index);
+          const name = (language === 'vi' ? sector.nameVi : sector.nameEn).toLowerCase();
+          const sub = (language === 'vi' ? sector.subtitleVi : sector.subtitleEn).toLowerCase();
+          const diff = t.difficulties[sector.difficulty].toLowerCase();
+          return (
+            idxStr.includes(q) ||
+            name.includes(q) ||
+            sub.includes(q) ||
+            diff.includes(q)
+          );
+        });
+
+    return [...matched].sort((a, b) => {
+      const aDone3 = (save.mapRecords[a.id]?.stars ?? 0) >= 3 ? 1 : 0;
+      const bDone3 = (save.mapRecords[b.id]?.stars ?? 0) >= 3 ? 1 : 0;
+      if (aDone3 !== bDone3) return aDone3 - bDone3;
+      return a.index - b.index;
     });
-  }, [category, searchQuery, language, t.difficulties]);
+  }, [category, searchQuery, language, t.difficulties, save.mapRecords]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSectors.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -367,6 +375,7 @@ export function CampaignModal({
                 });
                 const padLen = sector.category === 'conquest' ? 3 : 2;
                 const isCleared = Boolean(record && record.stars > 0);
+                const isThreeStars = Boolean(record && record.stars >= 3);
                 const biomeLabel = language === 'vi' ? biome.nameVi : biome.nameEn;
 
                 return (
@@ -377,7 +386,9 @@ export function CampaignModal({
                     style={{
                       background: `linear-gradient(160deg, #fcfbf7 0%, ${biome.bgInner} 100%)`,
                     }}
-                    className="group text-left border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer"
+                    className={`group text-left border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer ${
+                      isThreeStars ? 'opacity-80 hover:opacity-100' : ''
+                    }`}
                   >
                     <div>
                       {/* Sector Header Strip with Distinct Biome Stamp */}

@@ -1316,7 +1316,7 @@ export class PointWarEngine {
     this.firstMoveMade = true;
 
     if (weapon === 'airstrike') {
-      audio.playArtilleryFire();
+      audio.playAirstrikeDrop();
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI) / 2 + Math.random() * 0.6;
         const r = i === 0 ? 8 : 26 + Math.random() * 28;
@@ -1331,7 +1331,7 @@ export class PointWarEngine {
       }
       this.spawnShockwave(wx, wy, 92, '#ef4444', 2.4);
     } else if (weapon === 'emp') {
-      audio.playUpgrade();
+      audio.playEmpBlast();
       const empRadius = def.radius * (1 + (this.playerUpgrades.weapons ?? 0) * 0.05);
       this.empZones.push({
         x: wx,
@@ -1345,7 +1345,7 @@ export class PointWarEngine {
       this.spawnBurst(wx, wy, 18, '#67e8f9', 120);
       this.spawnCallout(wx, wy - 16, 'EMP 5s', '#06b6d4');
     } else if (weapon === 'orbital') {
-      audio.playArtilleryImpact();
+      audio.playOrbitalLaser();
       this.shakeIntensity = Math.min(10, this.shakeIntensity + 7.5);
       this.laserBeams.push({
         x1: wx,
@@ -1390,7 +1390,7 @@ export class PointWarEngine {
         }
       }
     } else if (weapon === 'paratroop') {
-      audio.playCapture(true, true);
+      audio.playParatroopDeploy();
       const targetNode =
         this.findNodeAt(wx, wy, 65) ??
         this.nodes
@@ -2692,7 +2692,7 @@ export class PointWarEngine {
         });
         this.spawnBurst(targetUnit.x, targetUnit.y, 4, vis.bright, 68);
         if (!this.isDemo) {
-          audio.playSkirmishTick();
+          audio.playLaserZap();
         }
       }
     }
@@ -2871,7 +2871,7 @@ export class PointWarEngine {
 
     if (!this.isDemo) {
       this.shakeIntensity = Math.min(8.5, this.shakeIntensity + 2.8);
-      audio.playArtilleryImpact();
+      audio.playBombExplosion(sh.splashRadius >= 62);
     }
 
     // 3. Splash kill hostile marching dots in blast zone

@@ -2,6 +2,7 @@ import {
   Pause,
   Volume2,
   VolumeX,
+  Music,
   ArrowUpCircle,
   Layers,
   ZoomIn,
@@ -33,9 +34,11 @@ interface GameHudProps {
   ratio: DispatchRatio;
   speed: GameSpeed;
   muted: boolean;
+  musicMuted: boolean;
   onChangeRatio: (r: DispatchRatio) => void;
   onToggleSpeed: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onPause: () => void;
   onSelectAll: () => void;
   onUpgradeSelected: () => void;
@@ -60,9 +63,11 @@ export function GameHud({
   ratio,
   speed,
   muted,
+  musicMuted,
   onChangeRatio,
   onToggleSpeed,
   onToggleMute,
+  onToggleMusic,
   onPause,
   onSelectAll,
   onUpgradeSelected,
@@ -226,6 +231,19 @@ export function GameHud({
               }`}
             >
               {speed}x
+            </button>
+
+            {/* Music Toggle */}
+            <button
+              type="button"
+              onClick={onToggleMusic}
+              aria-label={musicMuted || muted ? t.musicOff : t.musicOn}
+              title={musicMuted || muted ? t.musicOff : t.musicOn}
+              className={`btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer touch-manipulation ${
+                musicMuted || muted ? 'text-[#7c8791] opacity-75' : 'text-[#2563eb]'
+              }`}
+            >
+              <Music className="w-4 h-4" />
             </button>
 
             {/* Mute Toggle */}

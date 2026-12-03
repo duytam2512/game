@@ -77,6 +77,7 @@ export default function App() {
   const [save, setSave] = useState<OfflineSaveData>(() => {
     const loaded = loadOfflineSave();
     audio.setMuted(loaded.profile.muted);
+    audio.setMusicMuted(loaded.profile.musicMuted ?? false);
     return loaded;
   });
 
@@ -91,6 +92,7 @@ export default function App() {
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
+  const musicMuted: boolean = save.profile.musicMuted ?? false;
   const clubLogoIndex: number = save.profile.clubLogoIndex ?? 0;
   const playerColorId: string = save.profile.playerColorId ?? 'blue';
   const deviceProfile: DevicePresetId = save.profile.deviceProfile ?? 'auto';
@@ -149,6 +151,16 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setPlayerCustomization(clubLogoIndex, playerColorId);
   }, [clubLogoIndex, playerColorId]);
+
+  useEffect(() => {
+    if (screen === 'PLAYING') {
+      audio.setMusicMode('battle');
+    } else if (screen === 'TITLE_MENU') {
+      audio.setMusicMode('menu');
+    } else {
+      audio.setMusicMode('none');
+    }
+  }, [screen]);
 
   useEffect(() => {
     const apply = () => {
@@ -304,6 +316,20 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleMusic = useCallback(() => {
+    setSave((prev) => {
+      const nextMusicMuted = !(prev.profile.musicMuted ?? false);
+      audio.setMusicMuted(nextMusicMuted);
+      if (!prev.profile.muted) audio.playClick();
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, musicMuted: nextMusicMuted },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
   const handleChangeLanguage = useCallback((lang: Language) => {
     audio.playClick();
     setSave((prev) => {
@@ -394,6 +420,7 @@ export default function App() {
     const fresh = createDefaultSave();
     fresh.profile.language = saveRef.current.profile.language;
     fresh.profile.muted = saveRef.current.profile.muted;
+    fresh.profile.musicMuted = saveRef.current.profile.musicMuted ?? false;
     fresh.profile.deviceProfile = saveRef.current.profile.deviceProfile ?? 'auto';
     fresh.profile.orientationPreference =
       saveRef.current.profile.orientationPreference ?? 'auto';
@@ -489,6 +516,7 @@ export default function App() {
           save={save}
           language={language}
           muted={muted}
+          musicMuted={musicMuted}
           deviceProfile={deviceProfile}
           orientationPreference={orientationPreference}
           syncState={syncState}
@@ -498,6 +526,7 @@ export default function App() {
           onApplyDeviceCompatibility={handleApplyDeviceCompatibility}
           onChangeLanguage={handleChangeLanguage}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onOpenCampaign={() => {
             audio.playClick();
             setOverlay('campaign');
@@ -535,9 +564,11 @@ export default function App() {
           ratio={ratio}
           speed={speed}
           muted={muted}
+          musicMuted={musicMuted}
           onChangeRatio={handleChangeRatio}
           onToggleSpeed={handleToggleSpeed}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onPause={handleTogglePause}
           onSelectAll={() => engineRef.current?.selectAllPlayerNodes()}
           onUpgradeSelected={() => engineRef.current?.upgradeSelectedNodes()}

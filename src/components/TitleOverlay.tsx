@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
+import { Volume2, VolumeX, Music, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
@@ -18,6 +18,7 @@ interface TitleOverlayProps {
   save: OfflineSaveData;
   language: Language;
   muted: boolean;
+  musicMuted: boolean;
   syncState: SyncCheckState;
   updateAvailable: boolean;
   deviceProfile: DevicePresetId;
@@ -30,6 +31,7 @@ interface TitleOverlayProps {
   onApplyUpdate: () => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onOpenCampaign: () => void;
   onOpenSkirmish: () => void;
   onOpenUpgrades: () => void;
@@ -42,6 +44,7 @@ export function TitleOverlay({
   save,
   language,
   muted,
+  musicMuted,
   syncState,
   updateAvailable,
   deviceProfile,
@@ -51,6 +54,7 @@ export function TitleOverlay({
   onApplyUpdate,
   onChangeLanguage,
   onToggleMute,
+  onToggleMusic,
   onOpenCampaign,
   onOpenSkirmish,
   onOpenUpgrades,
@@ -185,6 +189,18 @@ export function TitleOverlay({
               EN
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleMusic}
+            aria-label={musicMuted || muted ? t.musicOff : t.musicOn}
+            title={musicMuted || muted ? t.musicOff : t.musicOn}
+            className={`btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all cursor-pointer ${
+              musicMuted || muted ? 'text-[#7c8791] opacity-75' : 'text-[#2563eb]'
+            }`}
+          >
+            <Music className="w-4 h-4" />
+          </button>
 
           <button
             type="button"

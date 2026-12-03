@@ -44,6 +44,8 @@ export interface Translations {
   speed: string;
   soundOn: string;
   soundOff: string;
+  musicOn: string;
+  musicOff: string;
   pause: string;
   tabLadder: string;
   tabRecords: string;
@@ -194,6 +196,8 @@ export const I18N: Record<Language, Translations> = {
     speed: 'Tốc độ',
     soundOn: 'Âm thanh: Bật',
     soundOff: 'Âm thanh: Tắt',
+    musicOn: 'Nhạc chiến trận: Bật',
+    musicOff: 'Nhạc chiến trận: Tắt',
     pause: 'Tạm dừng',
     tabLadder: 'Xếp Hạng Mùa',
     tabRecords: 'Kỷ Lục Bản Đồ',
@@ -381,6 +385,8 @@ export const I18N: Record<Language, Translations> = {
     speed: 'Speed',
     soundOn: 'Sound: On',
     soundOff: 'Sound: Off',
+    musicOn: 'War Music: On',
+    musicOff: 'War Music: Off',
     pause: 'Pause',
     tabLadder: 'Season Ladder',
     tabRecords: 'Map Records',
