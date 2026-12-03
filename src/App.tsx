@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CampaignModal } from './components/CampaignModal';
 import { ClubCustomizeModal } from './components/ClubCustomizeModal';
 import { GameHud } from './components/GameHud';
+import { GuideModal } from './components/GuideModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { MatchModal } from './components/MatchModal';
 import { OfflineStatusBanner } from './components/PWAInstallButton';
@@ -39,7 +40,7 @@ import {
   WeaponId,
 } from './game/types';
 
-type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard' | 'club';
+type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard' | 'club' | 'guide';
 
 const DEFAULT_HUD: HudSnapshot = {
   elapsedSec: 0,
@@ -517,6 +518,10 @@ export default function App() {
             audio.playClick();
             setOverlay('club');
           }}
+          onOpenGuide={() => {
+            audio.playClick();
+            setOverlay('guide');
+          }}
         />
       )}
 
@@ -569,6 +574,10 @@ export default function App() {
             onOpenLeaderboard={() => {
               audio.playClick();
               setOverlay('leaderboard');
+            }}
+            onOpenGuide={() => {
+              audio.playClick();
+              setOverlay('guide');
             }}
             onReturnMenu={handleReturnMenu}
           />
@@ -643,6 +652,17 @@ export default function App() {
           initialLogoIndex={clubLogoIndex}
           initialColorId={playerColorId}
           onSave={handleUpdateClubIdentity}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Detailed Game & Tactical Guide Modal */}
+      {overlay === 'guide' && (
+        <GuideModal
+          language={language}
           onClose={() => {
             audio.playClick();
             setOverlay('none');

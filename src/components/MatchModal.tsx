@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw } from 'lucide-react';
+import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw, BookOpen } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { getTacticalAdvice } from '../game/tacticalAdvice';
 import {
@@ -29,6 +29,7 @@ interface MatchModalProps {
   onNextSector: () => void;
   onOpenUpgrades: () => void;
   onOpenLeaderboard: () => void;
+  onOpenGuide?: () => void;
   onReturnMenu: () => void;
 }
 
@@ -47,6 +48,7 @@ export function MatchModal({
   onNextSector,
   onOpenUpgrades,
   onOpenLeaderboard,
+  onOpenGuide,
   onReturnMenu,
 }: MatchModalProps) {
   const t = I18N[language];
@@ -116,6 +118,17 @@ export function MatchModal({
                   ))}
                 </ul>
               </div>
+            )}
+
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="btn-ink-paper min-h-[44px] px-4 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-[#059669]" />
+                {t.guideBtn}
+              </button>
             )}
 
             <button

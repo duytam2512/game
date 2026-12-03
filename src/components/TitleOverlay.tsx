@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette } from 'lucide-react';
+import { Volume2, VolumeX, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
@@ -35,6 +35,7 @@ interface TitleOverlayProps {
   onOpenUpgrades: () => void;
   onOpenLeaderboard: () => void;
   onOpenClubCustomize: () => void;
+  onOpenGuide: () => void;
 }
 
 export function TitleOverlay({
@@ -55,6 +56,7 @@ export function TitleOverlay({
   onOpenUpgrades,
   onOpenLeaderboard,
   onOpenClubCustomize,
+  onOpenGuide,
 }: TitleOverlayProps) {
   const t = I18N[language];
   const div = getDivisionForRating(save.profile.rating);
@@ -322,6 +324,20 @@ export function TitleOverlay({
                 {t.leaderboards}
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="btn-ink-paper w-full min-h-[42px] sm:min-h-[44px] px-4 rounded-xl sm:rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-between transition-all duration-150 cursor-pointer"
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                <BookOpen className="w-4 h-4 text-[#059669] shrink-0" />
+                {t.guideBtn}
+              </span>
+              <span className="text-[11px] text-[#525c66] font-medium truncate">
+                {language === 'vi' ? 'Cách chơi · 12 nhà · Vũ khí' : 'How to play · Bases · Weapons'}
+              </span>
+            </button>
           </div>
 
           {/* Mobile & Compact Landscape 12-Base Strip */}

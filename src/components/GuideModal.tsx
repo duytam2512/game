@@ -1,0 +1,608 @@
+import { useState } from 'react';
+import {
+  BookOpen,
+  CloudRain,
+  Coins,
+  Compass,
+  Crosshair,
+  Flame,
+  Hand,
+  Keyboard,
+  Shield,
+  Sparkles,
+  Swords,
+  Waves,
+  X,
+  Zap,
+} from 'lucide-react';
+import { I18N } from '../game/i18n';
+import {
+  LEVEL_MULTIPLIER,
+  Language,
+  NODE_STATS,
+  NodeKind,
+  UPGRADE_COST,
+  UnitShape,
+  WEAPON_DEFS,
+} from '../game/types';
+import { NodeKindIcon } from './CommanderEmblem';
+
+interface GuideModalProps {
+  language: Language;
+  onClose: () => void;
+}
+
+type GuideTab = 'controls' | 'units' | 'weapons' | 'tactics';
+
+const ALL_NODE_KINDS: NodeKind[] = [
+  'outpost',
+  'citadel',
+  'forge',
+  'spire',
+  'artillery',
+  'bastion',
+  'sanctuary',
+  'arsenal',
+  'laser',
+  'mortar',
+  'radar',
+  'bunker',
+];
+
+function ShapeGlyph({ shape, color = '#2563eb' }: { shape: UnitShape; color?: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" className="shrink-0">
+      {shape === 'circle' && (
+        <circle cx="10" cy="10" r="6" fill={color} stroke="#1f2429" strokeWidth="1.5" />
+      )}
+      {shape === 'triangle' && (
+        <polygon points="10,3 17,16 3,16" fill={color} stroke="#1f2429" strokeWidth="1.5" />
+      )}
+      {shape === 'diamond' && (
+        <polygon points="10,2.5 17.5,10 10,17.5 2.5,10" fill={color} stroke="#1f2429" strokeWidth="1.5" />
+      )}
+      {shape === 'crescent' && (
+        <path
+          d="M13 3.5A6.8 6.8 0 1 0 13 16.5A5.2 5.2 0 1 1 13 3.5Z"
+          fill={color}
+          stroke="#1f2429"
+          strokeWidth="1.4"
+        />
+      )}
+    </svg>
+  );
+}
+
+export function GuideModal({ language, onClose }: GuideModalProps) {
+  const t = I18N[language];
+  const isVi = language === 'vi';
+  const [tab, setTab] = useState<GuideTab>('controls');
+
+  const tabs: { id: GuideTab; label: string; icon: typeof Hand }[] = [
+    { id: 'controls', label: isVi ? 'Điều Khiển' : 'Controls', icon: Hand },
+    { id: 'units', label: isVi ? '12 Nhà & Quân' : 'Bases & Units', icon: Shield },
+    { id: 'weapons', label: isVi ? 'Vũ Khí (4)' : 'Weapons (4)', icon: Crosshair },
+    { id: 'tactics', label: isVi ? 'Địa Hình & Mẹo' : 'Terrain & Tips', icon: Compass },
+  ];
+
+  const shapeSummary: {
+    shape: UnitShape;
+    title: string;
+    desc: string;
+    color: string;
+  }[] = isVi
+    ? [
+        {
+          shape: 'circle',
+          title: 'Quân Tròn (Cân bằng)',
+          desc: 'Công thủ ổn định, sinh nhanh ở Xưởng Quân. Thích hợp giữ tuyến và chiếm nhà trung lập.',
+          color: '#2563eb',
+        },
+        {
+          shape: 'triangle',
+          title: 'Quân Tam Giác (Xung kích)',
+          desc: 'Di chuyển siêu nhanh (+26% đến +42%), cực mạnh để đánh úp nhà trống hoặc cắt cầu.',
+          color: '#0891b2',
+        },
+        {
+          shape: 'diamond',
+          title: 'Quân Hình Thoi (Hạng nặng)',
+          desc: 'Sức công phá +15% đến +32%, chuyên công phá Pháo Đài & Hầm Ngầm kiên cố.',
+          color: '#d97706',
+        },
+        {
+          shape: 'crescent',
+          title: 'Quân Bán Nguyệt (Tinh nhuệ)',
+          desc: 'Vừa chạy nhanh (+18–24%) vừa đánh khỏe (+18–22%), xuất hiện ở Nguyệt Các & Đài Chỉ Huy.',
+          color: '#7c3aed',
+        },
+      ]
+    : [
+        {
+          shape: 'circle',
+          title: 'Circle (Balanced)',
+          desc: 'Reliable all-round infantry with fast Forge production. Ideal for holding lanes and neutral grabs.',
+          color: '#2563eb',
+        },
+        {
+          shape: 'triangle',
+          title: 'Triangle (Raiders)',
+          desc: 'High movement speed (+26% to +42%), great for sniping unguarded nodes and rushing bridges.',
+          color: '#0891b2',
+        },
+        {
+          shape: 'diamond',
+          title: 'Diamond (Heavy Shock)',
+          desc: 'Deals +15% to +32% extra capture power, built to crack armored Citadels and Bunkers.',
+          color: '#d97706',
+        },
+        {
+          shape: 'crescent',
+          title: 'Crescent (Elite Hybrid)',
+          desc: 'Combines fast march (+18–24%) with high strike power (+18–22%) from Sanctuaries & Radars.',
+          color: '#7c3aed',
+        },
+      ];
+
+  const specialRoleVi: Partial<Record<NodeKind, string>> = {
+    artillery: 'Tự động bắn đạn pháo nổ lan tầm xa về phía quân địch.',
+    laser: 'Tự động phóng tia laser tiêu diệt nhanh lính địch áp sát.',
+    mortar: 'Bắn đạn pháo cối hạng nặng sát thương diện rộng, phá đội hình đông.',
+    radar: 'Tăng +25% tốc độ sinh quân cho toàn bộ nhà đồng minh trong vùng phủ sóng.',
+    bunker: 'Giáp cực dày (+55% phòng thủ) và chứa tới 100 quân ở cấp 1.',
+  };
+
+  const specialRoleEn: Partial<Record<NodeKind, string>> = {
+    artillery: 'Auto-fires long-range splash shells at enemy forces.',
+    laser: 'Auto-zaps nearby hostile squads with high-precision beams.',
+    mortar: 'Lobs heavy high-arc siege shells that shred clustered troops.',
+    radar: 'Boosts troop production by +25% for nearby allied houses.',
+    bunker: 'Ultra-fortified (+55% defense) with a massive 100-troop base cap.',
+  };
+
+  const shapeLabel = (shape: UnitShape) => {
+    if (isVi) {
+      return shape === 'circle'
+        ? 'Tròn'
+        : shape === 'triangle'
+          ? 'Tam giác'
+          : shape === 'diamond'
+            ? 'Hình thoi'
+            : 'Bán nguyệt';
+    }
+    return shape.charAt(0).toUpperCase() + shape.slice(1);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.guideBtn}
+        onClick={(e) => e.stopPropagation()}
+        className="surface-panel w-full max-w-4xl max-h-full sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-xl overflow-hidden"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#f6f5ef] border border-[#1f2429] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5 text-[#2563eb]" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-lg sm:text-2xl font-bold text-[#1f2429] truncate">
+                {t.guideBtn}
+              </h2>
+              <p className="text-xs sm:text-sm text-[#4f5963] truncate">
+                {isVi
+                  ? 'Hướng dẫn từng bước từ cơ bản đến chiến thuật nâng cao trong Point War'
+                  : 'Complete step-by-step tactical manual for Point War'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.close}
+            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="px-4 sm:px-6 py-2.5 bg-[#f2f1ea] border-b border-[#1f2429]/15 flex items-center gap-1.5 overflow-x-auto war-scroll">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`min-h-[38px] px-3 sm:px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                    : 'bg-[#fcfbf7] border border-[#1f2429]/30 text-[#46505a] hover:text-[#1f2429]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Content Body */}
+        <div className="flex-1 overflow-y-auto war-scroll p-4 sm:p-6 space-y-5 text-sm text-[#353d45]">
+          {tab === 'controls' && (
+            <>
+              {/* Step-by-Step Core Gameplay */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#2563eb]">
+                    <span className="w-5 h-5 rounded-full bg-[#2563eb] text-white flex items-center justify-center text-[11px]">
+                      1
+                    </span>
+                    <span>{isVi ? 'Kéo để xuất quân' : 'Drag to Dispatch'}</span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-[#353d45]">
+                    {isVi
+                      ? 'Chạm vào ngôi nhà của bạn rồi kéo sang nhà trung lập hoặc nhà địch và thả tay. Quân sẽ tự động hành quân theo đường ngắn nhất.'
+                      : 'Touch/click one of your houses, drag to any neutral or enemy house, and release. Your troops immediately march along the shortest route.'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#059669]">
+                    <span className="w-5 h-5 rounded-full bg-[#059669] text-white flex items-center justify-center text-[11px]">
+                      2
+                    </span>
+                    <span>{isVi ? 'Vuốt nối nhiều nhà' : 'Sweep Multi-Attack'}</span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-[#353d45]">
+                    {isVi
+                      ? 'Giữ tay kéo lướt qua nhiều nhà đồng minh liên tiếp rồi kéo tới cùng 1 mục tiêu để tổng lực tấn công từ nhiều hướng cùng lúc.'
+                      : 'Swipe across several of your own houses before dragging onto a target to launch a synchronized multi-base wave.'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#b45309]">
+                    <span className="w-5 h-5 rounded-full bg-[#d97706] text-white flex items-center justify-center text-[11px]">
+                      3
+                    </span>
+                    <span>{isVi ? 'Chạm đúp nâng cấp nhà' : 'Double-Tap Upgrade'}</span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-[#353d45]">
+                    {isVi
+                      ? `Chạm/nhấp đúp vào nhà bạn khi đủ quân để lên cấp (Cấp 2 cần ${UPGRADE_COST[1]} quân, Cấp 3 cần ${UPGRADE_COST[2]} quân). Mỗi cấp tăng mạnh sinh quân (+${Math.round((LEVEL_MULTIPLIER[2].rate - 1) * 100)}% / +${Math.round((LEVEL_MULTIPLIER[3].rate - 1) * 100)}%) và sức chứa.`
+                      : `Double-tap/click your own base when stocked (Lv 2 costs ${UPGRADE_COST[1]} troops, Lv 3 costs ${UPGRADE_COST[2]}). Higher levels sharply raise production (+${Math.round((LEVEL_MULTIPLIER[2].rate - 1) * 100)}% / +${Math.round((LEVEL_MULTIPLIER[3].rate - 1) * 100)}%) and troop cap.`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Dispatch Ratio & Speed */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-[#1f2429] text-xs sm:text-sm">
+                    <Swords className="w-4 h-4 text-[#2563eb]" />
+                    <span>{isVi ? 'Tỉ lệ xuất quân (50% · 75% · 100%)' : 'Dispatch Ratio (50% · 75% · 100%)'}</span>
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-[#46505a] leading-relaxed">
+                    <li>
+                      <strong className="text-[#1f2429]">50%:</strong>{' '}
+                      {isVi
+                        ? 'Mặc định cân bằng — luôn giữ lại một nửa quân để thủ nhà.'
+                        : 'Balanced default — always leaves half your garrison behind to defend.'}
+                    </li>
+                    <li>
+                      <strong className="text-[#1f2429]">75%:</strong>{' '}
+                      {isVi
+                        ? 'Ép sân nhanh khi quân địch yếu hoặc đang chiếm nhà trung lập.'
+                        : 'Strong push when pressing weak rivals or rushing neutral sectors.'}
+                    </li>
+                    <li>
+                      <strong className="text-[#1f2429]">100%:</strong>{' '}
+                      {isVi
+                        ? 'Dốc toàn lực từ tuyến sau (chỉ nên dùng ở nhà an toàn, tránh hở sườn).'
+                        : 'All-in surge from safe rear houses (avoid using on exposed frontlines).'}
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-[#1f2429] text-xs sm:text-sm">
+                    <Keyboard className="w-4 h-4 text-[#2563eb]" />
+                    <span>{isVi ? 'Thao tác & Phím tắt nhanh' : 'Quick Actions & Hotkeys'}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    {[
+                      ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
+                      ['4 / 5 / 6 / 7', isVi ? 'Chọn 4 Vũ Khí' : 'Select 4 Weapons'],
+                      ['A', isVi ? 'Chọn tất cả nhà mình' : 'Select All Player Bases'],
+                      ['Space', isVi ? 'Tạm dừng / Tiếp tục' : 'Pause / Resume'],
+                      ['Esc', isVi ? 'Hủy ngắm vũ khí' : 'Cancel Weapon Aim'],
+                      ['1x / 1.5x / 2x', isVi ? 'Đổi tốc độ trận' : 'Match Speed Toggle'],
+                    ].map(([k, desc]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[#f2f1ea] px-2.5 py-1.5 border border-[#1f2429]/15"
+                      >
+                        <kbd className="font-mono-num font-bold text-[#1f2429] text-[11px]">
+                          {k}
+                        </kbd>
+                        <span className="text-[11px] text-[#525c66] text-right truncate">
+                          {desc}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'units' && (
+            <>
+              {/* 4 Troop Shapes */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#4f5963]">
+                  {isVi ? '4 Hình Dáng Binh Chủng' : '4 Troop Shape Classes'}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {shapeSummary.map((item) => (
+                    <div
+                      key={item.shape}
+                      className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/70 p-3 flex items-start gap-3"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-[#fcfbf7] border border-[#1f2429]/40 flex items-center justify-center shrink-0 mt-0.5">
+                        <ShapeGlyph shape={item.shape} color={item.color} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold text-[#1f2429]">
+                          {item.title}
+                        </div>
+                        <p className="text-[11px] sm:text-xs text-[#4f5963] mt-0.5 leading-snug">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* All 12 Building Types */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#4f5963]">
+                  {isVi ? 'Thông Số Chi Tiết 12 Loại Nhà' : 'All 12 Tactical Base Types'}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {ALL_NODE_KINDS.map((kind) => {
+                    const stats = NODE_STATS[kind];
+                    const special = isVi ? specialRoleVi[kind] : specialRoleEn[kind];
+                    return (
+                      <div
+                        key={kind}
+                        className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429]/40 p-3 flex flex-col justify-between gap-2"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <div className="w-9 h-9 rounded-lg bg-[#ecebe3] border border-[#1f2429] flex items-center justify-center shrink-0">
+                            <NodeKindIcon kind={kind} size={22} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-[#1f2429] leading-tight">
+                              {t.nodeNames[kind]}
+                            </div>
+                            <p className="text-[11px] text-[#525c66] mt-0.5 leading-snug">
+                              {special ?? t.nodeDescs[kind]}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1f2429]/10 text-[10px] font-mono-num">
+                          <span className="px-1.5 py-0.5 rounded bg-[#ecebe3] text-[#1f2429] font-bold">
+                            {shapeLabel(stats.unitShape)}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#eef4ff] text-[#1d4ed8] font-bold">
+                            {isVi ? 'Chứa' : 'Cap'}: {stats.baseCap}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#047857] font-bold">
+                            {isVi ? 'Sinh' : 'Rate'}: {stats.baseRate}/s
+                          </span>
+                          {stats.defenseMult > 1.05 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] font-bold">
+                              {isVi ? 'Giáp' : 'Def'} +{Math.round((stats.defenseMult - 1) * 100)}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'weapons' && (
+            <>
+              {/* 2-Step Firing Flow */}
+              <div className="rounded-xl bg-[#eef4ff] border-[1.5px] border-[#2563eb] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#1d4ed8]">
+                  <Zap className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isVi
+                      ? 'Quy trình sử dụng Vũ Khí Chiến Thuật (2 bước)'
+                      : 'Two-Step Tactical Weapon Firing'}
+                  </span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-xs sm:text-[13px] text-[#1f2429] leading-relaxed">
+                  <li>
+                    {isVi
+                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím 4, 5, 6, 7).'
+                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press keys 4–7).'}
+                  </li>
+                  <li>
+                    {isVi
+                      ? 'Bước 2: Chạm/kéo chọn đúng khu vực mục tiêu trên bản đồ để bắn. Muốn hủy ngắm thì nhấn lại icon vũ khí đó hoặc phím Esc.'
+                      : 'Step 2: Tap or drag onto the target zone on the map to fire. Tap the active weapon again or press Esc to cancel.'}
+                  </li>
+                  <li>
+                    {isVi
+                      ? 'Năng lượng vũ khí tự hồi liên tục trong trận và được thưởng thêm mỗi khi chiếm thành công một nhà mới.'
+                      : 'Weapon Energy recharges continuously during battle and gains bonus charge whenever you capture a house.'}
+                  </li>
+                </ol>
+              </div>
+
+              {/* All 4 Weapons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {WEAPON_DEFS.map((w, idx) => (
+                  <div
+                    key={w.id}
+                    className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-8 h-8 rounded-lg border border-[#1f2429] flex items-center justify-center text-white text-xs font-extrabold shrink-0"
+                          style={{ backgroundColor: w.accent }}
+                        >
+                          {idx + 4}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[#1f2429] truncate">
+                            {isVi ? w.nameVi : w.nameEn}
+                          </div>
+                          <div className="text-[11px] font-mono-num text-[#525c66]">
+                            {isVi ? 'Năng lượng' : 'Cost'}: <strong>{w.energyCost}</strong> ·{' '}
+                            {isVi ? 'Hồi chiêu' : 'CD'}: <strong>{w.cooldownSec}s</strong> ·{' '}
+                            {isVi ? 'Bán kính' : 'Radius'}: <strong>{w.radius}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#353d45] leading-relaxed">
+                      {isVi ? w.descVi : w.descEn}
+                    </p>
+                    <div className="text-[11px] font-semibold text-[#4f5963] bg-[#f2f1ea] rounded-lg px-2.5 py-1.5 border border-[#1f2429]/15">
+                      {w.id === 'airstrike' &&
+                        (isVi
+                          ? 'Mẹo: Bắn đón đầu khi địch kéo quân số lượng lớn qua cầu hoặc tập trung đông.'
+                          : 'Tip: Drop ahead of large marching enemy waves crossing bridges.')}
+                      {w.id === 'emp' &&
+                        (isVi
+                          ? 'Mẹo: Khóa họng Pháo Tầm Xa / Tháp Laser của địch ngay trước khi quân ta áp sát.'
+                          : 'Tip: Silence enemy Artillery or Laser Prisms right before your assault lands.')}
+                      {w.id === 'orbital' &&
+                        (isVi
+                          ? 'Mẹo: Dùng để xuyên giáp Pháo Đài hoặc Hầm Ngầm cấp cao trước khi vào quân.'
+                          : 'Tip: Melt high-level Citadels or Iron Bunkers before committing troops.')}
+                      {w.id === 'paratroop' &&
+                        (isVi
+                          ? 'Mẹo: Cứu nguy nhà sắp thất thủ hoặc thả thẳng sang nhà địch bỏ trống ở hậu phương.'
+                          : 'Tip: Rescue endangered bases instantly or backdoor unguarded enemy nodes.')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {tab === 'tactics' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0369a1]">
+                  <Waves className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Địa hình Sông, Biển & Cầu' : 'Rivers, Sea & Bridges'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Ở các bản đồ Sông & Cầu hoặc Quốc Gia Thế Giới, quân đi qua cầu giữ nguyên 100% tốc độ hành quân. Nếu lội thẳng qua sông hoặc eo biển, tốc độ bị giảm mạnh — hãy chiếm các đầu cầu hoặc dùng Nhảy Dù để vượt sông an toàn.'
+                    : 'On River & World Country maps, marching across bridges maintains 100% speed. Wading directly through water severely slows squads—control bridgeheads early or bypass water with Paratroop Drops.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1d4ed8]">
+                  <CloudRain className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Thời tiết động (Mưa rào & Bão tuyết)' : 'Dynamic Weather (Rain & Snow)'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Trong trận có thể xuất hiện mưa rào hoặc bão tuyết, làm giảm nhẹ tốc độ hành quân trên toàn bản đồ (hiển thị ngay ở thanh trên cùng). Lúc này hãy ưu tiên nâng cấp nhà và gom quân trước khi xuất kích.'
+                    : 'Active rainstorms or snowfall gently reduce unit march velocity across all lanes (shown on the top status bar). Use weather phases to upgrade houses and accumulate troops.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429]/40 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#b45309]">
+                  <Coins className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Vàng & Nâng Cấp Vĩnh Viễn' : 'Gold & Permanent Armory'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Thắng trận kiếm Vàng và điểm RP xếp hạng. Dùng Vàng trong mục Nâng Cấp để tăng vĩnh viễn Tốc Độ Sinh Quân, Tốc Hành Quân, Sức Chứa, Giáp, Pháo & Kho Vũ Khí — áp dụng cho mọi trận về sau.'
+                    : 'Every match awards Gold and seasonal RP. Invest Gold in the Armory Upgrades screen to permanently boost troop production, speed, armor, artillery, and weapon recharge.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429]/40 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#7c3aed]">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Logo CLB, Đánh Nhanh & Tối ưu máy' : 'Club Crest, Victory & Device Fit'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Tùy chỉnh 12 huy hiệu CLB và 8 màu áo thi đấu ở màn hình chính (AI tự động đổi màu khác biệt để không bao giờ trùng màu trong trận). Nút Tải & Máy giúp cài chơi offline toàn màn hình và chỉnh giao diện khớp với màn hình điện thoại.'
+                    : 'Pick from 12 club crests and 8 team colors on the title card (AI rivals automatically shift hues to stay visually distinct). Use Install / Device to play full-screen offline and tune safe-area margins.'}
+                </p>
+              </div>
+
+              <div className="md:col-span-2 rounded-xl bg-[#ecfdf5] border-[1.5px] border-[#059669] p-4 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#065f46]">
+                  <Flame className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? '3 Nguyên Tắc Vàng Để Thắng Nhanh (3 Sao)' : '3 Golden Rules for 3-Star Clears'}</span>
+                </div>
+                <ul className="list-disc list-inside text-xs text-[#065f46] space-y-1 leading-relaxed">
+                  <li>
+                    {isVi
+                      ? 'Mở màn chiếm ngay 1–2 nhà trung lập ít quân gần nhất thay vì lao vào nhà địch ngay.'
+                      : 'Open by grabbing 1–2 low-garrison neutral bases nearby before clashing with rival armies.'}
+                  </li>
+                  <li>
+                    {isVi
+                      ? 'Luôn nâng cấp sớm Xưởng Quân (sinh nhanh) và Đài Chỉ Huy (buff đồng minh xung quanh).'
+                      : 'Prioritize early upgrades on Forges (rapid output) and War Beacons (allied aura).'}
+                  </li>
+                  <li>
+                    {isVi
+                      ? 'Để ý đường đạn pháo & kết hợp EMP + Tổng công 75%/100% để dứt điểm pháo đài chủ lực của AI.'
+                      : 'Time EMP blasts with 75%/100% multi-base pushes to break enemy fortress hubs cleanly.'}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#1f2429]/20 bg-[#ecebe3] flex items-center justify-between gap-2">
+          <span className="text-[11px] sm:text-xs text-[#4f5963] truncate">
+            {isVi
+              ? 'Mọi dữ liệu chiến dịch, vàng & nâng cấp đều lưu tự động trên máy.'
+              : 'All campaign progress, gold, and upgrades are saved automatically on your device.'}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-ink-primary min-h-[42px] px-5 rounded-xl sm:rounded-lg text-sm font-semibold cursor-pointer transition-all shrink-0"
+          >
+            {t.close}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

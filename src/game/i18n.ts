@@ -146,6 +146,7 @@ export interface Translations {
   weatherRain: string;
   weatherSnow: string;
   weatherSpeedTag: string;
+  guideBtn: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -334,6 +335,7 @@ export const I18N: Record<Language, Translations> = {
     weatherRain: 'Mưa rào',
     weatherSnow: 'Bão tuyết',
     weatherSpeedTag: 'tốc hành quân',
+    guideBtn: 'Hướng Dẫn Chi Tiết',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -520,6 +522,7 @@ export const I18N: Record<Language, Translations> = {
     weatherRain: 'Rainstorm',
     weatherSnow: 'Snowfall',
     weatherSpeedTag: 'march spd',
+    guideBtn: 'Detailed Guide',
   },
 };
 
