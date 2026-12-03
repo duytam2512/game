@@ -124,6 +124,7 @@ export interface Translations {
   syncNewAvailable: string;
   syncApplyNow: string;
   syncOffline: string;
+  syncOneWayHint: string;
   showTacticalAdvice: string;
   hideTacticalAdvice: string;
   deviceCompatBtn: string;
@@ -308,13 +309,14 @@ export const I18N: Record<Language, Translations> = {
     installAndroidLine1: 'Trên Android (Chrome): Nhấn dấu 3 chấm góc trên phải trình duyệt.',
     installAndroidLine2: 'Chọn "Cài đặt ứng dụng" (Install App) để tải icon về màn hình chính.',
     offlineReady: 'Chế độ ngoại tuyến — Dữ liệu đang lưu cục bộ',
-    syncCheck: 'Đồng bộ bản mới',
+    syncCheck: 'Tải cập nhật mới',
     syncChecking: 'Đang kiểm tra...',
     syncUpToDate: 'Đã mới nhất',
-    syncUpdating: 'Đang cập nhật...',
-    syncNewAvailable: 'Có bản cập nhật mới từ Studio',
-    syncApplyNow: 'Cập nhật ngay',
+    syncUpdating: 'Đang tải thay đổi...',
+    syncNewAvailable: 'Có thay đổi mới từ máy chủ',
+    syncApplyNow: 'Tải cập nhật',
     syncOffline: 'Đang ngoại tuyến',
+    syncOneWayHint: 'Chỉ tải phần thay đổi từ máy chủ về máy · Không gửi dữ liệu máy lên',
     showTacticalAdvice: 'Xem Gợi Ý Chiến Thuật',
     hideTacticalAdvice: 'Ẩn Gợi Ý Chiến Thuật',
     deviceCompatBtn: 'Thiết bị',
@@ -497,13 +499,14 @@ export const I18N: Record<Language, Translations> = {
     installAndroidLine1: 'On Android (Chrome): Tap the three-dot menu in the top-right corner.',
     installAndroidLine2: 'Tap "Install App" or "Add to Home screen" for offline standalone play.',
     offlineReady: 'Offline Mode — Saved locally on device',
-    syncCheck: 'Sync Latest',
+    syncCheck: 'Fetch Updates',
     syncChecking: 'Checking...',
     syncUpToDate: 'Up to Date',
-    syncUpdating: 'Updating...',
-    syncNewAvailable: 'New Studio update available',
-    syncApplyNow: 'Sync Now',
+    syncUpdating: 'Downloading diff...',
+    syncNewAvailable: 'New server update available',
+    syncApplyNow: 'Download Update',
     syncOffline: 'Offline',
+    syncOneWayHint: 'One-way download from server only · Device save stays local',
     showTacticalAdvice: 'Show Tactical Advice',
     hideTacticalAdvice: 'Hide Tactical Advice',
     deviceCompatBtn: 'Device',

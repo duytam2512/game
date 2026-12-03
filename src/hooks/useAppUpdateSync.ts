@@ -11,16 +11,11 @@ interface VersionManifest {
 const LAST_SYNCED_BUILD_KEY = 'point_war_last_synced_build';
 const AUTO_RELOAD_GUARD_KEY = 'point_war_reloaded_for_build';
 
-async function clearAssetCachesOnly(): Promise<void> {
-  if (typeof window === 'undefined' || !('caches' in window)) return;
-  try {
-    const names = await caches.keys();
-    await Promise.all(names.map((name) => caches.delete(name)));
-  } catch {
-    // Ignore cache API errors in restricted mobile webviews
-  }
-}
-
+/**
+ * Reloads the page cleanly to activate newly downloaded server/Studio bundles
+ * while preserving 100% of local device progress (localStorage) and unchanged
+ * Workbox precached assets. Never sends local data back to the server.
+ */
 function reloadFreshPreservingSave(targetBuildId?: string): void {
   if (typeof window === 'undefined') return;
   if (targetBuildId) {
@@ -36,6 +31,12 @@ function reloadFreshPreservingSave(targetBuildId?: string): void {
   window.location.replace(url.toString());
 }
 
+/**
+ * Strictly one-way download-only sync (Google AI Studio / Server -> Device).
+ * - Only pulls changed bundles/assets via GET & Workbox revision diffing.
+ * - Keeps unchanged cached assets intact (no full cache wipe).
+ * - Never uploads or syncs local device saves/settings back to Studio/server.
+ */
 export function useAppUpdateSync(canAutoReload: boolean) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [syncState, setSyncState] = useState<SyncCheckState>('idle');
@@ -58,16 +59,16 @@ export function useAppUpdateSync(canAutoReload: boolean) {
     setSyncState('updating');
 
     try {
-      // Never touch localStorage game save — only purge stale HTTP/SW asset caches
-      await clearAssetCachesOnly();
-
-      if (updateSWRef.current) {
-        await updateSWRef.current(true);
-      } else if (registrationRef.current) {
+      // Let Workbox fetch ONLY changed revision files and clean up only outdated entries;
+      // never wipe the whole CacheStorage or touch localStorage save data.
+      if (registrationRef.current) {
         await registrationRef.current.update();
         if (registrationRef.current.waiting) {
           registrationRef.current.waiting.postMessage({ type: 'SKIP_WAITING' });
         }
+      }
+      if (updateSWRef.current) {
+        await updateSWRef.current(true);
       }
     } catch {
       // Fall through to clean reload
@@ -93,7 +94,7 @@ export function useAppUpdateSync(canAutoReload: boolean) {
       }
 
       try {
-        // 1. Trigger native Service Worker script update check
+        // 1. Check Service Worker manifest diff (downloads only changed files from server)
         if (registrationRef.current) {
           registrationRef.current.update().catch(() => {});
         } else if ('serviceWorker' in navigator) {
@@ -108,8 +109,9 @@ export function useAppUpdateSync(canAutoReload: boolean) {
             .catch(() => {});
         }
 
-        // 2. Fetch uncached version.json emitted by AI Studio build/dev server
+        // 2. Read-only GET check of server /version.json (never sends any device data up)
         const res = await fetch(`/version.json?t=${Date.now()}`, {
+          method: 'GET',
           cache: 'no-store',
           headers: {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -131,7 +133,7 @@ export function useAppUpdateSync(canAutoReload: boolean) {
               }
             })();
 
-            // Auto-sync immediately when not mid-match, or when manually triggered
+            // Download & activate changed bundles when not mid-match, or when manually clicked
             if (manual || (canAutoReloadRef.current && alreadyReloadedFor !== data.buildId)) {
               await applyUpdate(data.buildId);
               return true;
@@ -140,7 +142,7 @@ export function useAppUpdateSync(canAutoReload: boolean) {
           }
         }
 
-        // Also check if a new SW is already waiting
+        // Also activate if a new SW revision is already waiting locally
         if (registrationRef.current?.waiting) {
           setUpdateAvailable(true);
           if (manual || canAutoReloadRef.current) {
@@ -180,7 +182,7 @@ export function useAppUpdateSync(canAutoReload: boolean) {
       }
     }
 
-    // Register Service Worker with aggressive auto-update lifecycle
+    // Register Service Worker for one-way delta precaching
     let updateSW: ((reloadPage?: boolean) => Promise<void>) | null = null;
     try {
       updateSW = registerSW({
@@ -194,7 +196,6 @@ export function useAppUpdateSync(canAutoReload: boolean) {
         onRegisteredSW(_swUrl, registration) {
           if (registration) {
             registrationRef.current = registration;
-            // Immediately check for newer SW on registration
             registration.update().catch(() => {});
           }
         },
@@ -204,7 +205,6 @@ export function useAppUpdateSync(canAutoReload: boolean) {
       // Safe fallback when SW is disabled in local/iframe previews
     }
 
-    // Reload automatically if a newer Service Worker claims this mobile client
     const onControllerChange = () => {
       if (isReloadingRef.current) return;
       if (canAutoReloadRef.current) {
@@ -219,10 +219,9 @@ export function useAppUpdateSync(canAutoReload: boolean) {
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
     }
 
-    // Initial check on open
+    // Initial one-way update check on open
     void checkForUpdates();
 
-    // Re-check whenever user opens/returns to the installed PWA on their phone
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         void checkForUpdates();
@@ -245,7 +244,7 @@ export function useAppUpdateSync(canAutoReload: boolean) {
     window.addEventListener('online', onOnline);
     window.addEventListener('pageshow', onPageShow);
 
-    // Periodic check while app stays open & online (every 45s)
+    // Periodic read-only check while app stays open & online (every 45s)
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
         void checkForUpdates();

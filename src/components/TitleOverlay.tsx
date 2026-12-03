@@ -108,8 +108,8 @@ export function TitleOverlay({
           : syncState === 'offline'
             ? 'Offline'
             : language === 'vi'
-              ? 'Đồng bộ'
-              : 'Sync';
+              ? 'Tải mới'
+              : 'Update';
 
   return (
     <div className="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-y-auto war-scroll">
@@ -143,7 +143,7 @@ export function TitleOverlay({
             type="button"
             onClick={updateAvailable ? onApplyUpdate : onSyncNow}
             disabled={syncState === 'checking' || syncState === 'updating'}
-            title={syncLabel}
+            title={`${syncLabel} — ${t.syncOneWayHint}`}
             className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-70 ${
               updateAvailable ? 'btn-ink-primary' : 'btn-ink-paper'
             }`}
