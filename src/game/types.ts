@@ -16,7 +16,7 @@ export type NodeKind =
 
 export type UnitShape = 'circle' | 'triangle' | 'diamond' | 'crescent';
 
-export type WeaponId = 'airstrike' | 'emp' | 'orbital' | 'paratroop';
+export type WeaponId = 'airstrike' | 'emp' | 'orbital' | 'paratroop' | 'minefield' | 'frenzy';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'grandmaster';
 
@@ -602,8 +602,8 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
     unitSuffix: '%',
     nameEn: 'Tactical Ordnance',
     nameVi: 'Kho Vũ Khí Chiến Thuật',
-    descEn: 'Boosts Airstrike, EMP, Orbital Laser, Paratroops power & energy recharge.',
-    descVi: 'Tăng sức mạnh & tốc độ hồi năng lượng cho Không kích, EMP, Tia Laser, Nhảy dù.',
+    descEn: 'Boosts Airstrike, EMP, Orbital Laser, Paratroops, Mines, Frenzy power & energy recharge.',
+    descVi: 'Tăng sức mạnh & tốc hồi năng lượng cho Không kích, EMP, Laser, Nhảy dù, Bãi Mìn & Xung Phong.',
   },
   {
     key: 'laserTech',
@@ -684,6 +684,32 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
     descEn: 'Deploys elite blue paratroopers straight onto any friendly or target node.',
     descVi: 'Thả ngay biệt đội lính dù xanh xuống tiếp viện hoặc đánh úp mục tiêu.',
     accent: '#2563eb',
+  },
+  {
+    id: 'minefield',
+    energyCost: 25,
+    cooldownSec: 7,
+    radius: 90,
+    nameEn: 'Proximity Minefield',
+    nameVi: 'Bãi Mìn Cảm Ứng',
+    shortEn: 'Mines',
+    shortVi: 'Bãi mìn',
+    descEn: 'Plants 3 armed proximity mines that detonate violently when enemy squads cross them.',
+    descVi: 'Gài 3 quả mìn cảm ứng phát nổ dữ dội khi quân địch hành quân đi ngang qua.',
+    accent: '#ea580c',
+  },
+  {
+    id: 'frenzy',
+    energyCost: 35,
+    cooldownSec: 10,
+    radius: 115,
+    nameEn: 'War Cry & Iron Shield',
+    nameVi: 'Xung Phong & Giáp Thép',
+    shortEn: 'Frenzy',
+    shortVi: 'Xung phong',
+    descEn: 'Rallies friendly bases & units in the zone: +45% power/armor and +38% speed for 6.5s.',
+    descVi: 'Cường hóa nhà & quân đồng minh trong vùng: +45% sức đánh/giáp và +38% tốc độ trong 6.5s.',
+    accent: '#d97706',
   },
 ];
 
@@ -797,6 +823,9 @@ export interface SquadUnit {
   trailX: number;
   trailY: number;
   power: number; // combat strength per unit (diamond/crescent > 1)
+  hp: number; // remaining mid-field combat health
+  maxHp: number;
+  buffed?: boolean; // rallied by War Cry & Iron Shield
   shape: UnitShape;
 }
 
@@ -866,6 +895,7 @@ export interface HudSnapshot {
   weatherType: WeatherType;
   weatherIntensity: number;
   weatherSpeedMultiplier: number;
+  comboCount: number;
 }
 
 export interface MatchOutcome {

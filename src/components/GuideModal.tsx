@@ -321,7 +321,7 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   <div className="grid grid-cols-2 gap-1.5 text-xs">
                     {[
                       ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
-                      ['4 / 5 / 6 / 7', isVi ? 'Chọn 4 Vũ Khí' : 'Select 4 Weapons'],
+                      ['4 – 9', isVi ? 'Chọn 6 Vũ Khí' : 'Select 6 Weapons'],
                       ['A', isVi ? 'Chọn tất cả nhà mình' : 'Select All Player Bases'],
                       ['Space', isVi ? 'Tạm dừng / Tiếp tục' : 'Pause / Resume'],
                       ['Esc', isVi ? 'Hủy ngắm vũ khí' : 'Cancel Weapon Aim'],
@@ -440,8 +440,8 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 <ol className="list-decimal list-inside space-y-1 text-xs sm:text-[13px] text-[#1f2429] leading-relaxed">
                   <li>
                     {isVi
-                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím 4, 5, 6, 7).'
-                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press keys 4–7).'}
+                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím 4–9).'
+                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press keys 4–9).'}
                   </li>
                   <li>
                     {isVi
@@ -450,8 +450,8 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   </li>
                   <li>
                     {isVi
-                      ? 'Năng lượng vũ khí tự hồi liên tục trong trận và được thưởng thêm mỗi khi chiếm thành công một nhà mới.'
-                      : 'Weapon Energy recharges continuously during battle and gains bonus charge whenever you capture a house.'}
+                      ? 'Năng lượng vũ khí tự hồi liên tục và cộng thêm chuỗi COMBO (+7 đến +22 năng lượng) mỗi khi bạn chiếm liên tiếp các căn cứ mới.'
+                      : 'Weapon Energy recharges continuously and earns escalating COMBO bonuses (+7 to +22 energy) on consecutive captures.'}
                   </li>
                 </ol>
               </div>
@@ -503,6 +503,14 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                         (isVi
                           ? 'Mẹo: Cứu nguy nhà sắp thất thủ hoặc thả thẳng sang nhà địch bỏ trống ở hậu phương.'
                           : 'Tip: Rescue endangered bases instantly or backdoor unguarded enemy nodes.')}
+                      {w.id === 'minefield' &&
+                        (isVi
+                          ? 'Mẹo: Gài sẵn trên cầu hoặc cửa ngõ hẹp — mìn tự động phát nổ quét sạch quân địch đi qua.'
+                          : 'Tip: Plant on bridges or choke points — mines detonate automatically on passing enemy waves.')}
+                      {w.id === 'frenzy' &&
+                        (isVi
+                          ? 'Mẹo: Bật lên trước khi tổng công hoặc khi nhà tiền tuyến đang bị pháo kích & vây hãm.'
+                          : 'Tip: Cast over your frontline before a major push or to shield besieged bases from shells.')}
                     </div>
                   </div>
                 ))}
@@ -557,6 +565,18 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   {isVi
                     ? 'Tùy chỉnh 12 huy hiệu CLB và 8 màu áo thi đấu ở màn hình chính (AI tự động đổi màu khác biệt để không bao giờ trùng màu trong trận). Nút Tải & Máy giúp cài chơi offline toàn màn hình và chỉnh giao diện khớp với màn hình điện thoại.'
                     : 'Pick from 12 club crests and 8 team colors on the title card (AI rivals automatically shift hues to stay visually distinct). Use Install / Device to play full-screen offline and tune safe-area margins.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#fff7ed] border-[1.5px] border-[#ea580c] p-4 space-y-2 md:col-span-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#c2410c]">
+                  <Swords className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Đấu Binh Chủng Trực Diện & Chuỗi Combo Chinh Phạt' : 'Power-Based Field Duels & Capture Combo Surge'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Khi quân hai phe chạm trán giữa đường, đơn vị hạng nặng (Hình Thoi, Bán Nguyệt) hoặc đang hưởng Xung Phong (viền vàng) có thể thắng áp đảo và sống sót đi tiếp thay vì đổi mạng 1-1. Chiếm liên tiếp các căn cứ trong 9 giây sẽ kích hoạt Chuỗi Combo (x2, x3...), hồi thêm tức thì lượng lớn Năng Lượng Vũ Khí!'
+                    : 'When opposing squads collide mid-field, heavy classes (Diamond, Crescent) or Frenzy-rallied troops (gold aura) survive clashes with remaining power instead of trading 1-for-1. Capturing bases within 9s builds a Capture Combo (x2, x3...) that refunds large Weapon Energy surges!'}
                 </p>
               </div>
 

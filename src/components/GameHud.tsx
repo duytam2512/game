@@ -13,6 +13,8 @@ import {
   Crosshair,
   CloudRain,
   Snowflake,
+  Bomb,
+  Shield,
 } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import {
@@ -53,6 +55,8 @@ const WEAPON_ICON: Record<WeaponId, typeof Flame> = {
   emp: Zap,
   orbital: Sparkles,
   paratroop: Crosshair,
+  minefield: Bomb,
+  frenzy: Shield,
 };
 
 export function GameHud({
@@ -307,7 +311,7 @@ export function GameHud({
           className="surface-hud pointer-events-auto rounded-xl sm:rounded-lg p-1 flex flex-col items-center gap-1 w-[44px] sm:w-[48px] max-h-full overflow-y-auto scrollbar-none"
           aria-label={t.weaponsSectionTitle}
         >
-          {/* Compact Weapon Energy Meter */}
+          {/* Compact Weapon Energy Meter + Combo Streak */}
           <div
             className="w-full flex flex-col items-center pb-1 border-b border-[#1f2429]/15 shrink-0"
             title={`${language === 'vi' ? 'Năng lượng' : 'Energy'}: ${Math.floor(hud.weaponEnergy)}/${hud.maxWeaponEnergy}`}
@@ -316,6 +320,11 @@ export function GameHud({
               <Zap className="w-2.5 h-2.5 text-[#d97706] fill-[#f59e0b] shrink-0" />
               <span>{Math.floor(hud.weaponEnergy)}</span>
             </div>
+            {hud.comboCount >= 2 && (
+              <div className="mt-0.5 text-[9px] font-mono-num font-extrabold text-[#b45309] leading-none">
+                x{hud.comboCount}
+              </div>
+            )}
             <div className="mt-1 h-1 w-full bg-[#dcdcd2] rounded-xs overflow-hidden border border-[#1f2429]/60">
               <div
                 className="h-full bg-[#f59e0b] transition-[width] duration-150"
@@ -324,7 +333,7 @@ export function GameHud({
             </div>
           </div>
 
-          {/* 4 Compact Tactical Weapons */}
+          {/* 6 Compact Tactical Weapons */}
           {WEAPON_DEFS.map((w, idx) => {
             const Icon = WEAPON_ICON[w.id];
             const cd = hud.weaponCooldowns[w.id] ?? 0;
@@ -342,7 +351,7 @@ export function GameHud({
                 aria-label={`${fullName} (${w.energyCost})`}
                 aria-pressed={isArmed}
                 title={`${fullName} [${idx + 4}] (${w.energyCost}) — ${desc}`}
-                className={`relative w-full min-h-[34px] sm:min-h-[36px] py-1 px-0.5 rounded-lg border-[1.5px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all shrink-0 touch-manipulation ${
+                className={`relative w-full min-h-[30px] sm:min-h-[34px] py-0.5 px-0.5 rounded-lg border-[1.5px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all shrink-0 touch-manipulation ${
                   isArmed
                     ? 'bg-[#1f2429] text-white border-[#f59e0b] ring-2 ring-[#f59e0b] scale-[1.04] cursor-pointer'
                     : ready

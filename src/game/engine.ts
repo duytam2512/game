@@ -171,6 +171,8 @@ export class PointWarEngine {
     emp: 0,
     orbital: 0,
     paratroop: 0,
+    minefield: 0,
+    frenzy: 0,
   };
   private laserBeams: {
     x1: number;
@@ -190,6 +192,29 @@ export class PointWarEngine {
     maxLife: number;
     owner: FactionId;
   }[] = [];
+  private frenzyZones: {
+    x: number;
+    y: number;
+    radius: number;
+    remaining: number;
+    maxLife: number;
+    owner: FactionId;
+  }[] = [];
+  private landmines: {
+    id: number;
+    x: number;
+    y: number;
+    owner: FactionId;
+    triggerRadius: number;
+    splashRadius: number;
+    damage: number;
+    remaining: number;
+    maxLife: number;
+    armedDelay: number;
+  }[] = [];
+  private nextMineId = 1;
+  private captureComboCount = 0;
+  private captureComboTimer = 0;
   private airstrikeQueue: {
     x: number;
     y: number;
@@ -1424,8 +1449,74 @@ export class PointWarEngine {
             trailX: sx,
             trailY: sy,
             power: 1.25,
+            hp: 1.25,
+            maxHp: 1.25,
+            buffed: this.isPointInFrenzyZone(sx, sy, 'player'),
             shape: 'crescent',
           });
+        }
+      }
+    } else if (weapon === 'minefield') {
+      audio.playMinePlant();
+      const splash = 58 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.05);
+      const dmg = 5.8 * techMult;
+      const clusterRadius = 32;
+      const baseAngle = Math.random() * Math.PI * 2;
+      for (let i = 0; i < 3; i++) {
+        const ang = baseAngle + (i * Math.PI * 2) / 3;
+        const mx = wx + Math.cos(ang) * clusterRadius;
+        const my = wy + Math.sin(ang) * clusterRadius;
+        this.landmines.push({
+          id: this.nextMineId++,
+          x: mx,
+          y: my,
+          owner: 'player',
+          triggerRadius: 28,
+          splashRadius: splash,
+          damage: dmg,
+          remaining: 28,
+          maxLife: 28,
+          armedDelay: 0.35,
+        });
+        this.spawnBurst(mx, my, 5, '#fb923c', 55);
+      }
+      this.spawnShockwave(wx, wy, 82, '#ea580c', 2.4);
+      this.spawnCallout(wx, wy - 16, 'MINES x3', '#ea580c');
+    } else if (weapon === 'frenzy') {
+      audio.playWarHorn();
+      const frenzyRadius = def.radius * (1 + (this.playerUpgrades.weapons ?? 0) * 0.04);
+      const duration = 6.5 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08);
+      this.frenzyZones.push({
+        x: wx,
+        y: wy,
+        radius: frenzyRadius,
+        remaining: duration,
+        maxLife: duration,
+        owner: 'player',
+      });
+      this.spawnShockwave(wx, wy, frenzyRadius, '#d97706', 3.4);
+      this.spawnBurst(wx, wy, 20, '#fde047', 115);
+      this.spawnCallout(wx, wy - 18, '+45% FURY', '#d97706');
+
+      // Immediate morale boost for friendly bases & marching troops inside the zone
+      const rSq = frenzyRadius * frenzyRadius;
+      for (const node of this.nodes) {
+        if (node.owner !== 'player') continue;
+        const dx = node.x - wx;
+        const dy = node.y - wy;
+        if (dx * dx + dy * dy <= (frenzyRadius + node.radius * 0.5) ** 2) {
+          const cap = this.getNodeCap(node);
+          node.units = Math.min(cap + 20, node.units + 2);
+          node.pulseScale = 1.18;
+          node.hitFlash = 0.55;
+        }
+      }
+      for (const u of this.units) {
+        if (!u.alive || u.owner !== 'player') continue;
+        const dx = u.x - wx;
+        const dy = u.y - wy;
+        if (dx * dx + dy * dy <= rSq) {
+          u.buffed = true;
         }
       }
     }
@@ -1493,9 +1584,13 @@ export class PointWarEngine {
     this.loadNodes(generateTitleDemoMap(), true);
     this.weaponEnergy = 45;
     this.activeWeapon = null;
-    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 };
+    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
     this.laserBeams = [];
     this.empZones = [];
+    this.frenzyZones = [];
+    this.landmines = [];
+    this.captureComboCount = 0;
+    this.captureComboTimer = 0;
     this.airstrikeQueue = [];
     this.initWeatherForMatch(undefined);
     this.resize();
@@ -1532,9 +1627,13 @@ export class PointWarEngine {
     this.shakeIntensity = 0;
     this.weaponEnergy = 45 + (this.playerUpgrades.weapons ?? 0) * 6;
     this.activeWeapon = null;
-    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 };
+    this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
     this.laserBeams = [];
     this.empZones = [];
+    this.frenzyZones = [];
+    this.landmines = [];
+    this.captureComboCount = 0;
+    this.captureComboTimer = 0;
     this.airstrikeQueue = [];
 
     this.loadNodes(blueprints, false);
@@ -1829,17 +1928,29 @@ export class PointWarEngine {
     return false;
   }
 
+  private isPointInFrenzyZone(x: number, y: number, faction: FactionId): boolean {
+    if (this.frenzyZones.length === 0 || faction === 'neutral') return false;
+    for (const z of this.frenzyZones) {
+      if (z.owner !== faction) continue;
+      const dx = x - z.x;
+      const dy = y - z.y;
+      if (dx * dx + dy * dy <= z.radius * z.radius) return true;
+    }
+    return false;
+  }
+
   private getNodeRate(node: GameNode): number {
     const base = NODE_STATS[node.kind].baseRate * LEVEL_MULTIPLIER[node.level].rate;
     const radarMult = this.getRadarProdMultiplier(node);
+    const frenzyMult = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.4 : 1;
     if (node.owner === 'neutral') {
       return base;
     }
     if (node.owner === 'player') {
       const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
-      return base * prodMult * radarMult;
+      return base * prodMult * radarMult * frenzyMult;
     }
-    return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult;
+    return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
   }
 
   private pointToSegDistSq(
@@ -2046,6 +2157,9 @@ export class PointWarEngine {
             trailX: startX,
             trailY: startY,
             power: pd.power,
+            hp: pd.power,
+            maxHp: pd.power,
+            buffed: this.isPointInFrenzyZone(startX, startY, pd.owner),
             shape: pd.shape,
           });
           pd.remainingUnits -= 1;
@@ -2084,7 +2198,10 @@ export class PointWarEngine {
       const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
       const weatherFactor = this.getWeatherSpeedMultiplier();
       const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
-      const speedFactor = empFrozen ? 0.12 : waterFactor * weatherFactor;
+      const inFrenzy = this.isPointInFrenzyZone(u.x, u.y, u.owner);
+      if (inFrenzy) u.buffed = true;
+      const frenzySpeedFactor = inFrenzy ? 1.38 : u.buffed ? 1.2 : 1;
+      const speedFactor = empFrozen ? 0.12 : waterFactor * weatherFactor * frenzySpeedFactor;
       u.angle = desiredAngle;
       u.vx = Math.cos(desiredAngle) * u.speed * speedFactor;
       u.vy = Math.sin(desiredAngle) * u.speed * speedFactor;
@@ -2092,7 +2209,7 @@ export class PointWarEngine {
       u.y += u.vy * dt;
     }
 
-    // 4. Mid-air opposing unit skirmishes (spatial fast check)
+    // 4. Power-weighted mid-air opposing unit skirmishes (stronger/buffed units survive duels)
     const len = this.units.length;
     if (len > 1 && len <= 420) {
       const clashDistSq = 16 * 16;
@@ -2105,16 +2222,28 @@ export class PointWarEngine {
           const dx = a.x - b.x;
           const dy = a.y - b.y;
           if (dx * dx + dy * dy <= clashDistSq) {
-            a.alive = false;
-            b.alive = false;
+            const aBuff = a.buffed ? 1.35 : 1;
+            const bBuff = b.buffed ? 1.35 : 1;
+            const aStrength = a.hp * aBuff;
+            const bStrength = b.hp * bBuff;
+            a.hp -= bStrength / aBuff;
+            b.hp -= aStrength / bBuff;
+
+            if (a.hp <= 0.12) a.alive = false;
+            if (b.hp <= 0.12) b.alive = false;
+
             const mx = (a.x + b.x) * 0.5;
             const my = (a.y + b.y) * 0.5;
             this.spawnBurst(mx, my, 5, this.getFactionVisual(a.owner).bright, 78);
             this.spawnBurst(mx, my, 4, this.getFactionVisual(b.owner).bright, 78);
+            if (a.alive !== b.alive) {
+              const survivor = a.alive ? a : b;
+              this.spawnShockwave(mx, my, 18, this.getFactionVisual(survivor.owner).bright, 1.8);
+            }
             if (!this.isDemo) {
               audio.playSkirmishTick();
             }
-            break;
+            if (!a.alive) break;
           }
         }
       }
@@ -2209,19 +2338,21 @@ export class PointWarEngine {
   }
 
   private resolveUnitArrival(unit: SquadUnit, target: GameNode) {
+    const effectivePower = Math.max(0.25, unit.hp) * (unit.buffed ? 1.35 : 1);
     if (unit.owner === target.owner) {
       // Friendly reinforce
       const cap = this.getNodeCap(target);
-      target.units = Math.min(cap + 25, target.units + unit.power);
+      target.units = Math.min(cap + 25, target.units + effectivePower);
       target.pulseScale = Math.min(1.14, target.pulseScale + 0.032);
     } else {
-      // Combat damage scaled by Citadel armor + player Reinforced Walls upgrade
+      // Combat damage scaled by Citadel armor, Iron Shield dome, and Reinforced Walls upgrade
       const armorUpgrade =
         !this.isDemo && target.owner === 'player'
           ? 1 + this.playerUpgrades.armor * 0.07
           : 1;
-      const defense = NODE_STATS[target.kind].defenseMult * armorUpgrade;
-      const damage = unit.power / defense;
+      const frenzyShield = this.isPointInFrenzyZone(target.x, target.y, target.owner) ? 1.45 : 1;
+      const defense = NODE_STATS[target.kind].defenseMult * armorUpgrade * frenzyShield;
+      const damage = effectivePower / defense;
       target.units -= damage;
       target.hitFlash = Math.min(1, target.hitFlash + 0.35);
       target.pulseScale = Math.max(0.9, target.pulseScale - 0.025);
@@ -2252,7 +2383,23 @@ export class PointWarEngine {
         if (!this.isDemo) {
           if (unit.owner === 'player') {
             this.playerNodesCaptured += 1;
-            this.spawnCallout(target.x, target.y - target.radius - 10, '+1', vis.bright);
+            this.captureComboCount =
+              this.captureComboTimer > 0 ? Math.min(9, this.captureComboCount + 1) : 1;
+            this.captureComboTimer = 9.0;
+            const bonusEnergy = 7 + Math.min(15, (this.captureComboCount - 1) * 4);
+            this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + bonusEnergy);
+
+            if (this.captureComboCount >= 2) {
+              this.spawnCallout(
+                target.x,
+                target.y - target.radius - 14,
+                `COMBO x${this.captureComboCount} +${bonusEnergy}⚡`,
+                '#fde047'
+              );
+              this.spawnShockwave(target.x, target.y, target.radius + 64, '#f59e0b', 2.8);
+            } else {
+              this.spawnCallout(target.x, target.y - target.radius - 10, '+1', vis.bright);
+            }
           }
           if (unit.owner === 'player' || previousOwner === 'player') {
             audio.playCapture(unit.owner === 'player', isHeavy);
@@ -2520,6 +2667,7 @@ export class PointWarEngine {
       weatherType: this.weatherType,
       weatherIntensity: this.weatherIntensity,
       weatherSpeedMultiplier: this.getWeatherSpeedMultiplier(),
+      comboCount: this.captureComboTimer > 0 ? this.captureComboCount : 0,
     });
   }
 
@@ -2601,11 +2749,18 @@ export class PointWarEngine {
         (1 + (this.playerUpgrades.weapons ?? 0) * 0.14);
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
 
-      (['airstrike', 'emp', 'orbital', 'paratroop'] as WeaponId[]).forEach((k) => {
+      (['airstrike', 'emp', 'orbital', 'paratroop', 'minefield', 'frenzy'] as WeaponId[]).forEach((k) => {
         if (this.weaponCooldowns[k] > 0) {
           this.weaponCooldowns[k] = Math.max(0, this.weaponCooldowns[k] - dt);
         }
       });
+
+      if (this.captureComboTimer > 0) {
+        this.captureComboTimer = Math.max(0, this.captureComboTimer - dt);
+        if (this.captureComboTimer <= 0) {
+          this.captureComboCount = 0;
+        }
+      }
     }
 
     for (let i = this.laserBeams.length - 1; i >= 0; i--) {
@@ -2619,6 +2774,42 @@ export class PointWarEngine {
       this.empZones[i].remaining -= dt;
       if (this.empZones[i].remaining <= 0) {
         this.empZones.splice(i, 1);
+      }
+    }
+
+    for (let i = this.frenzyZones.length - 1; i >= 0; i--) {
+      this.frenzyZones[i].remaining -= dt;
+      if (this.frenzyZones[i].remaining <= 0) {
+        this.frenzyZones.splice(i, 1);
+      }
+    }
+
+    // Update armed proximity landmines & detonate when enemy units cross trigger radius
+    for (let i = this.landmines.length - 1; i >= 0; i--) {
+      const m = this.landmines[i];
+      m.remaining -= dt;
+      if (m.remaining <= 0) {
+        this.landmines.splice(i, 1);
+        continue;
+      }
+      if (m.armedDelay > 0) {
+        m.armedDelay = Math.max(0, m.armedDelay - dt);
+        continue;
+      }
+      const trigSq = m.triggerRadius * m.triggerRadius;
+      let triggered = false;
+      for (const u of this.units) {
+        if (!u.alive || u.owner === m.owner || u.owner === 'neutral') continue;
+        const dx = u.x - m.x;
+        const dy = u.y - m.y;
+        if (dx * dx + dy * dy <= trigSq) {
+          triggered = true;
+          break;
+        }
+      }
+      if (triggered) {
+        this.detonateLandmine(m);
+        this.landmines.splice(i, 1);
       }
     }
 
@@ -2643,6 +2834,70 @@ export class PointWarEngine {
           trail: [{ x: item.x - 80, y: item.y - 170 }],
         });
         this.airstrikeQueue.splice(i, 1);
+      }
+    }
+  }
+
+  private detonateLandmine(mine: {
+    x: number;
+    y: number;
+    owner: FactionId;
+    splashRadius: number;
+    damage: number;
+  }) {
+    this.scorches.push({
+      x: mine.x,
+      y: mine.y,
+      radius: mine.splashRadius * 0.56,
+      life: 0,
+      maxLife: 8.0,
+    });
+    if (this.scorches.length > 28) {
+      this.scorches.shift();
+    }
+
+    this.spawnShockwave(mine.x, mine.y, mine.splashRadius * 1.25, '#ea580c', 3.4);
+    this.spawnShockwave(mine.x, mine.y, mine.splashRadius * 0.72, '#fef08a', 2.4);
+    this.spawnBurst(mine.x, mine.y, 16, '#fb923c', 135);
+    this.spawnBurst(mine.x, mine.y, 10, '#fef08a', 95);
+    this.spawnBurst(mine.x, mine.y, 7, '#475569', 60);
+
+    if (!this.isDemo) {
+      this.shakeIntensity = Math.min(9.5, this.shakeIntensity + 4.4);
+      audio.playBombExplosion(true);
+    }
+
+    const splashSq = mine.splashRadius * mine.splashRadius;
+    let kills = 0;
+    for (const u of this.units) {
+      if (!u.alive || u.owner === mine.owner) continue;
+      const dx = u.x - mine.x;
+      const dy = u.y - mine.y;
+      if (dx * dx + dy * dy <= splashSq) {
+        u.alive = false;
+        kills++;
+        this.spawnBurst(u.x, u.y, 3, this.getFactionVisual(u.owner).bright, 68);
+      }
+    }
+    if (kills >= 3) {
+      this.spawnCallout(mine.x, mine.y - 14, `BOOM -${kills}`, '#fb923c');
+    }
+
+    for (const node of this.nodes) {
+      if (node.owner === 'neutral' || node.owner === mine.owner) continue;
+      const dx = node.x - mine.x;
+      const dy = node.y - mine.y;
+      const hitRad = mine.splashRadius + node.radius * 0.55;
+      if (dx * dx + dy * dy <= hitRad * hitRad) {
+        const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
+        const defense = NODE_STATS[node.kind].defenseMult * frenzyShield;
+        const dealt = Math.max(1, mine.damage / defense);
+        const before = Math.floor(node.units);
+        node.units = Math.max(1, node.units - dealt);
+        const lost = Math.max(1, before - Math.floor(node.units));
+        node.hitFlash = 0.9;
+        node.pulseScale = 0.88;
+        this.spawnCallout(node.x, node.y - node.radius - 10, `-${lost}`, '#fdba74');
       }
     }
   }
@@ -2897,7 +3152,8 @@ export class PointWarEngine {
           !this.isDemo && node.owner === 'player'
             ? 1 + this.playerUpgrades.armor * 0.07
             : 1;
-        const defense = NODE_STATS[node.kind].defenseMult * armorUpgrade;
+        const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
+        const defense = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield;
         const dealt = Math.max(1, sh.damage / defense);
         const before = Math.floor(node.units);
         node.units = Math.max(1, node.units - dealt);
@@ -3007,7 +3263,22 @@ export class PointWarEngine {
             ctx.stroke();
             ctx.restore();
           }
-        } else {
+        } else if (def.id === 'frenzy') {
+          for (const node of this.nodes) {
+            if (node.owner !== 'player') continue;
+            const d = Math.hypot(node.x - tx, node.y - ty);
+            if (d <= def.radius + node.radius * 0.5) {
+              const nr = this.getVisualRadius(node) + 8 + pulse * 3.5;
+              ctx.save();
+              ctx.strokeStyle = def.accent;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(node.x, node.y, nr, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        } else if (def.id !== 'minefield') {
           const hitRangeExtra = def.id === 'emp' ? def.radius : def.id === 'orbital' ? 74 : def.radius + 14;
           for (const node of this.nodes) {
             if (node.owner === 'player') continue;
@@ -3033,6 +3304,20 @@ export class PointWarEngine {
         ctx.beginPath();
         ctx.arc(0, 0, def.radius, 0, Math.PI * 2);
         ctx.fill();
+
+        if (def.id === 'minefield') {
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 3]);
+          for (let i = 0; i < 3; i++) {
+            const ang = (i * Math.PI * 2) / 3;
+            const mx = Math.cos(ang) * 32;
+            const my = Math.sin(ang) * 32;
+            ctx.beginPath();
+            ctx.arc(mx, my, 24, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
 
         ctx.globalAlpha = 0.92;
         ctx.lineWidth = 2.6;
@@ -3716,6 +4001,17 @@ export class PointWarEngine {
       ctx.save();
       ctx.translate(u.x, u.y);
 
+      if (u.buffed) {
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(0, 0, dotR + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (shape === 'circle') {
         // Drop shadow
         ctx.fillStyle = 'rgba(31, 36, 41, 0.26)';
@@ -3868,6 +4164,18 @@ export class PointWarEngine {
         ctx.beginPath();
         ctx.arc(0, 0, r + 6.5 * boost, 0, Math.PI * 2);
         ctx.fill();
+
+        if (this.isPointInFrenzyZone(node.x, node.y, node.owner)) {
+          ctx.save();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.6 * Math.min(1.4, boost);
+          ctx.setLineDash([6, 4]);
+          ctx.lineDashOffset = -this.ambientTime * 28;
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 8.5 * boost, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       // 2. High-contrast faction-tinted foundation pad
@@ -4791,6 +5099,68 @@ export class PointWarEngine {
       ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Active War Cry & Iron Shield Frenzy Domes
+    for (const fz of this.frenzyZones) {
+      const fade = Math.min(1, fz.remaining / 0.8);
+      const pulse = 0.5 + 0.5 * Math.sin(this.ambientTime * 7.5);
+      ctx.save();
+      ctx.fillStyle = `rgba(245, 158, 11, ${0.11 + pulse * 0.04})`;
+      ctx.strokeStyle = '#d97706';
+      ctx.globalAlpha = fade * 0.9;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 5]);
+      ctx.lineDashOffset = this.ambientTime * 32;
+      ctx.beginPath();
+      ctx.arc(fz.x, fz.y, fz.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Armed Proximity Landmines
+    for (const m of this.landmines) {
+      const fade = Math.min(1, m.remaining / 1.5);
+      const blink = 0.5 + 0.5 * Math.sin(this.ambientTime * 9 + m.id * 1.4);
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.globalAlpha = fade;
+
+      // Subtle dashed proximity trigger ring
+      ctx.strokeStyle = '#ea580c';
+      ctx.globalAlpha = fade * (0.28 + blink * 0.15);
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, m.triggerRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pen-and-Ink spiked metallic naval/land mine glyph
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+        ctx.lineTo(Math.cos(a) * 10.5, Math.sin(a) * 10.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#292f36';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blinking detonator core
+      ctx.fillStyle = blink > 0.55 ? '#ef4444' : '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
     }
   }

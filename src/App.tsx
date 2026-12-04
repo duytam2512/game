@@ -56,10 +56,11 @@ const DEFAULT_HUD: HudSnapshot = {
   weaponEnergy: 45,
   maxWeaponEnergy: 100,
   activeWeapon: null,
-  weaponCooldowns: { airstrike: 0, emp: 0, orbital: 0, paratroop: 0 },
+  weaponCooldowns: { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 },
   weatherType: 'clear',
   weatherIntensity: 0,
   weatherSpeedMultiplier: 1,
+  comboCount: 0,
 };
 
 const DEFAULT_SKIRMISH: SkirmishConfig = {
@@ -477,6 +478,10 @@ export default function App() {
           engineRef.current?.setActiveWeapon('orbital');
         } else if (e.key === '7' && screen === 'PLAYING') {
           engineRef.current?.setActiveWeapon('paratroop');
+        } else if (e.key === '8' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('minefield');
+        } else if (e.key === '9' && screen === 'PLAYING') {
+          engineRef.current?.setActiveWeapon('frenzy');
         } else if (e.key.toLowerCase() === 'm') {
           handleToggleMute();
         } else if (e.key.toLowerCase() === 'r' && screen === 'PAUSED') {

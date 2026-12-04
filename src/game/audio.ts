@@ -919,6 +919,63 @@ class TacticalAudio {
     });
   }
 
+  // Proximity Minefield: sharp metallic arming latch & confirmation ping
+  playMinePlant() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    for (let i = 0; i < 3; i++) {
+      const t = now + i * 0.06;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(340 + i * 110, t);
+      osc.frequency.exponentialRampToValueAtTime(160, t + 0.045);
+      g.gain.setValueAtTime(0.065, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.055);
+    }
+
+    const ping = ctx.createOscillator();
+    const pg = ctx.createGain();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(1120, now + 0.18);
+    pg.gain.setValueAtTime(0.06, now + 0.18);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    ping.connect(pg);
+    pg.connect(ctx.destination);
+    ping.start(now + 0.18);
+    ping.stop(now + 0.35);
+  }
+
+  // War Cry & Iron Shield: rallying brass horn call + metallic shield shimmer
+  playWarHorn() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination as unknown as GainNode;
+
+    this.triggerBrassNote(ctx, out, now, 293.66, 0.16, 0.14, true); // D4
+    this.triggerBrassNote(ctx, out, now + 0.13, 440.0, 0.42, 0.17, true); // A4
+    this.triggerBrassNote(ctx, out, now + 0.13, 587.33, 0.42, 0.11, false); // D5
+
+    const shimmer = ctx.createOscillator();
+    const sg = ctx.createGain();
+    shimmer.type = 'triangle';
+    shimmer.frequency.setValueAtTime(880, now + 0.08);
+    shimmer.frequency.exponentialRampToValueAtTime(1320, now + 0.38);
+    sg.gain.setValueAtTime(0.06, now + 0.08);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    shimmer.connect(sg);
+    sg.connect(ctx.destination);
+    shimmer.start(now + 0.08);
+    shimmer.stop(now + 0.44);
+  }
+
   playClick() {
     const ctx = this.ensureContext();
     if (!ctx) return;
