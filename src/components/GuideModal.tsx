@@ -453,10 +453,15 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                       ? 'Năng lượng vũ khí tự hồi liên tục và cộng thêm chuỗi COMBO (+7 đến +22 năng lượng) mỗi khi bạn chiếm liên tiếp các căn cứ mới.'
                       : 'Weapon Energy recharges continuously and earns escalating COMBO bonuses (+7 to +22 energy) on consecutive captures.'}
                   </li>
+                  <li>
+                    {isVi
+                      ? 'Cảnh giác: Các phe địch AI cũng có đủ 6 loại vũ khí trên (theo độ khó). Khi thấy vòng cảnh báo dấu "!" nhấp nháy hoặc bãi mìn/vùng buff mang màu phe địch, hãy né tránh hoặc bật Giáp Thép chống đỡ!'
+                      : 'Watch out: Enemy AI factions also wield all 6 weapons (scaled by difficulty). When you spot a pulsing "!" lock-on ring or faction-colored mines/zones, evade or activate Iron Shield!'}
+                  </li>
                 </ol>
               </div>
 
-              {/* All 4 Weapons */}
+              {/* All 6 Weapons */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {WEAPON_DEFS.map((w, idx) => (
                   <div

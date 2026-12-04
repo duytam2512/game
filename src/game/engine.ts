@@ -89,6 +89,9 @@ interface AiBrainState {
   faction: FactionId;
   timer: number;
   personality: 'rusher' | 'fortress' | 'opportunist';
+  weaponEnergy: number;
+  weaponCooldowns: Record<WeaponId, number>;
+  weaponTimer: number;
 }
 
 export class PointWarEngine {
@@ -215,6 +218,16 @@ export class PointWarEngine {
   private nextMineId = 1;
   private captureComboCount = 0;
   private captureComboTimer = 0;
+  private incomingWeaponStrikes: {
+    owner: FactionId;
+    weapon: 'airstrike' | 'orbital';
+    x: number;
+    y: number;
+    radius: number;
+    remaining: number;
+    maxLife: number;
+    techMult: number;
+  }[] = [];
   private airstrikeQueue: {
     x: number;
     y: number;
@@ -1334,14 +1347,31 @@ export class PointWarEngine {
       return;
     }
 
-    const techMult = 1 + (this.playerUpgrades.weapons ?? 0) * 0.15;
+    const weaponLvl = this.playerUpgrades.weapons ?? 0;
+    const techMult = 1 + weaponLvl * 0.15;
     this.weaponEnergy = Math.max(0, this.weaponEnergy - def.energyCost);
     this.weaponCooldowns[weapon] = def.cooldownSec;
     this.activeWeapon = null;
     this.firstMoveMade = true;
 
+    this.executeWeaponEffect('player', weapon, wx, wy, techMult, weaponLvl);
+    this.emitHudNow();
+  }
+
+  private executeWeaponEffect(
+    owner: FactionId,
+    weapon: WeaponId,
+    wx: number,
+    wy: number,
+    techMult: number,
+    weaponLvl = 0
+  ) {
+    const def = WEAPON_DEFS.find((w) => w.id === weapon);
+    if (!def) return;
+    const ownerVis = this.getFactionVisual(owner);
+
     if (weapon === 'airstrike') {
-      audio.playAirstrikeDrop();
+      if (!this.isDemo) audio.playAirstrikeDrop();
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI) / 2 + Math.random() * 0.6;
         const r = i === 0 ? 8 : 26 + Math.random() * 28;
@@ -1349,59 +1379,66 @@ export class PointWarEngine {
           x: wx + Math.cos(ang) * r,
           y: wy + Math.sin(ang) * r,
           delay: i * 0.14,
-          owner: 'player',
-          damage: 6.5 * techMult,
+          owner,
+          damage: (owner === 'player' ? 6.5 : 5.4) * techMult,
           splashRadius: 68,
         });
       }
-      this.spawnShockwave(wx, wy, 92, '#ef4444', 2.4);
+      this.spawnShockwave(wx, wy, 92, owner === 'player' ? '#ef4444' : ownerVis.color, 2.4);
     } else if (weapon === 'emp') {
-      audio.playEmpBlast();
-      const empRadius = def.radius * (1 + (this.playerUpgrades.weapons ?? 0) * 0.05);
+      if (!this.isDemo) audio.playEmpBlast();
+      const empRadius = def.radius * (1 + weaponLvl * 0.05);
+      const dur = (owner === 'player' ? 5.0 : 4.2) * (1 + weaponLvl * 0.08);
       this.empZones.push({
         x: wx,
         y: wy,
         radius: empRadius,
-        remaining: 5.0 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08),
-        maxLife: 5.0 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08),
-        owner: 'player',
+        remaining: dur,
+        maxLife: dur,
+        owner,
       });
-      this.spawnShockwave(wx, wy, empRadius, '#06b6d4', 3.5);
+      this.spawnShockwave(wx, wy, empRadius, owner === 'player' ? '#06b6d4' : ownerVis.color, 3.5);
       this.spawnBurst(wx, wy, 18, '#67e8f9', 120);
-      this.spawnCallout(wx, wy - 16, 'EMP 5s', '#06b6d4');
+      this.spawnCallout(wx, wy - 16, `EMP ${dur.toFixed(0)}s`, owner === 'player' ? '#06b6d4' : ownerVis.bright);
     } else if (weapon === 'orbital') {
-      audio.playOrbitalLaser();
+      if (!this.isDemo) audio.playOrbitalLaser();
       this.shakeIntensity = Math.min(10, this.shakeIntensity + 7.5);
+      const beamColor = owner === 'player' ? '#a855f7' : ownerVis.color;
       this.laserBeams.push({
         x1: wx,
         y1: wy - 560,
         x2: wx,
         y2: wy,
-        color: '#a855f7',
+        color: beamColor,
         life: 0,
         maxLife: 0.65,
         width: 14,
       });
       this.scorches.push({ x: wx, y: wy, radius: 48, life: 0, maxLife: 8.5 });
-      this.spawnShockwave(wx, wy, 82, '#a855f7', 3.4);
-      this.spawnBurst(wx, wy, 24, '#e9d5ff', 145);
+      this.spawnShockwave(wx, wy, 82, beamColor, 3.4);
+      this.spawnBurst(wx, wy, 24, owner === 'player' ? '#e9d5ff' : ownerVis.bright, 145);
 
       const hitSq = 72 * 72;
       for (const u of this.units) {
-        if (!u.alive || u.owner === 'player') continue;
+        if (!u.alive || u.owner === owner) continue;
         const dx = u.x - wx;
         const dy = u.y - wy;
         if (dx * dx + dy * dy <= hitSq) {
           u.alive = false;
         }
       }
-      const orbitalDmg = 24 * techMult;
+      const orbitalDmg = (owner === 'player' ? 24 : 18) * techMult;
       for (const node of this.nodes) {
-        if (node.owner === 'player') continue;
+        if (node.owner === owner) continue;
         const d = Math.hypot(node.x - wx, node.y - wy);
         if (d <= 74 + node.radius * 0.65) {
-          const defMult = NODE_STATS[node.kind].defenseMult;
-          const dealt = Math.max(4, orbitalDmg / defMult);
+          const armorUpgrade =
+            !this.isDemo && node.owner === 'player'
+              ? 1 + this.playerUpgrades.armor * 0.07
+              : 1;
+          const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
+          const defMult = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield;
+          const dealt = Math.max(3, orbitalDmg / defMult);
           const before = Math.floor(node.units);
           node.units = Math.max(1, node.units - dealt);
           node.hitFlash = 1;
@@ -1410,23 +1447,22 @@ export class PointWarEngine {
             node.x,
             node.y - node.radius - 12,
             `-${Math.max(1, before - Math.floor(node.units))}`,
-            '#d8b4fe'
+            owner === 'player' ? '#d8b4fe' : ownerVis.bright
           );
         }
       }
     } else if (weapon === 'paratroop') {
-      audio.playParatroopDeploy();
+      if (!this.isDemo) audio.playParatroopDeploy();
       const targetNode =
         this.findNodeAt(wx, wy, 65) ??
         this.nodes
           .slice()
           .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
 
-      const dropCount = Math.round(16 * techMult);
-      const pVis = this.getFactionVisual('player');
-      this.spawnShockwave(wx, wy, 62, pVis.color, 2.8);
-      this.spawnBurst(wx, wy, 14, pVis.bright, 95);
-      this.spawnCallout(wx, wy - 18, `+${dropCount}`, pVis.bright);
+      const dropCount = Math.round((owner === 'player' ? 16 : 12) * techMult);
+      this.spawnShockwave(wx, wy, 62, ownerVis.color, 2.8);
+      this.spawnBurst(wx, wy, 14, ownerVis.bright, 95);
+      this.spawnCallout(wx, wy - 18, `+${dropCount}`, ownerVis.bright);
 
       if (targetNode) {
         for (let i = 0; i < dropCount; i++) {
@@ -1436,7 +1472,7 @@ export class PointWarEngine {
           const flyAng = Math.atan2(targetNode.y - sy, targetNode.x - sx);
           this.units.push({
             id: this.nextUnitId++,
-            owner: 'player',
+            owner,
             fromId: targetNode.id,
             targetId: targetNode.id,
             x: sx,
@@ -1451,17 +1487,18 @@ export class PointWarEngine {
             power: 1.25,
             hp: 1.25,
             maxHp: 1.25,
-            buffed: this.isPointInFrenzyZone(sx, sy, 'player'),
+            buffed: this.isPointInFrenzyZone(sx, sy, owner),
             shape: 'crescent',
           });
         }
       }
     } else if (weapon === 'minefield') {
-      audio.playMinePlant();
-      const splash = 58 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.05);
-      const dmg = 5.8 * techMult;
+      if (!this.isDemo) audio.playMinePlant();
+      const splash = 58 * (1 + weaponLvl * 0.05);
+      const dmg = (owner === 'player' ? 5.8 : 4.6) * techMult;
       const clusterRadius = 32;
       const baseAngle = Math.random() * Math.PI * 2;
+      const mineAccent = owner === 'player' ? '#ea580c' : ownerVis.color;
       for (let i = 0; i < 3; i++) {
         const ang = baseAngle + (i * Math.PI * 2) / 3;
         const mx = wx + Math.cos(ang) * clusterRadius;
@@ -1470,38 +1507,39 @@ export class PointWarEngine {
           id: this.nextMineId++,
           x: mx,
           y: my,
-          owner: 'player',
+          owner,
           triggerRadius: 28,
           splashRadius: splash,
           damage: dmg,
           remaining: 28,
           maxLife: 28,
-          armedDelay: 0.35,
+          armedDelay: 0.45,
         });
-        this.spawnBurst(mx, my, 5, '#fb923c', 55);
+        this.spawnBurst(mx, my, 5, owner === 'player' ? '#fb923c' : ownerVis.bright, 55);
       }
-      this.spawnShockwave(wx, wy, 82, '#ea580c', 2.4);
-      this.spawnCallout(wx, wy - 16, 'MINES x3', '#ea580c');
+      this.spawnShockwave(wx, wy, 82, mineAccent, 2.4);
+      this.spawnCallout(wx, wy - 16, 'MINES x3', mineAccent);
     } else if (weapon === 'frenzy') {
-      audio.playWarHorn();
-      const frenzyRadius = def.radius * (1 + (this.playerUpgrades.weapons ?? 0) * 0.04);
-      const duration = 6.5 * (1 + (this.playerUpgrades.weapons ?? 0) * 0.08);
+      if (!this.isDemo) audio.playWarHorn();
+      const frenzyRadius = def.radius * (1 + weaponLvl * 0.04);
+      const duration = (owner === 'player' ? 6.5 : 5.5) * (1 + weaponLvl * 0.08);
+      const frenzyAccent = owner === 'player' ? '#d97706' : ownerVis.color;
       this.frenzyZones.push({
         x: wx,
         y: wy,
         radius: frenzyRadius,
         remaining: duration,
         maxLife: duration,
-        owner: 'player',
+        owner,
       });
-      this.spawnShockwave(wx, wy, frenzyRadius, '#d97706', 3.4);
+      this.spawnShockwave(wx, wy, frenzyRadius, frenzyAccent, 3.4);
       this.spawnBurst(wx, wy, 20, '#fde047', 115);
-      this.spawnCallout(wx, wy - 18, '+45% FURY', '#d97706');
+      this.spawnCallout(wx, wy - 18, '+45% FURY', frenzyAccent);
 
       // Immediate morale boost for friendly bases & marching troops inside the zone
       const rSq = frenzyRadius * frenzyRadius;
       for (const node of this.nodes) {
-        if (node.owner !== 'player') continue;
+        if (node.owner !== owner) continue;
         const dx = node.x - wx;
         const dy = node.y - wy;
         if (dx * dx + dy * dy <= (frenzyRadius + node.radius * 0.5) ** 2) {
@@ -1512,7 +1550,7 @@ export class PointWarEngine {
         }
       }
       for (const u of this.units) {
-        if (!u.alive || u.owner !== 'player') continue;
+        if (!u.alive || u.owner !== owner) continue;
         const dx = u.x - wx;
         const dy = u.y - wy;
         if (dx * dx + dy * dy <= rSq) {
@@ -1520,8 +1558,6 @@ export class PointWarEngine {
         }
       }
     }
-
-    this.emitHudNow();
   }
 
   selectAllPlayerNodes() {
@@ -1589,6 +1625,7 @@ export class PointWarEngine {
     this.empZones = [];
     this.frenzyZones = [];
     this.landmines = [];
+    this.incomingWeaponStrikes = [];
     this.captureComboCount = 0;
     this.captureComboTimer = 0;
     this.airstrikeQueue = [];
@@ -1632,6 +1669,7 @@ export class PointWarEngine {
     this.empZones = [];
     this.frenzyZones = [];
     this.landmines = [];
+    this.incomingWeaponStrikes = [];
     this.captureComboCount = 0;
     this.captureComboTimer = 0;
     this.airstrikeQueue = [];
@@ -1782,12 +1820,34 @@ export class PointWarEngine {
     ];
     this.aiBrains = [];
     let pIdx = 0;
+    const initEnergyByDiff: Record<Difficulty, number> = {
+      easy: 10,
+      normal: 18,
+      hard: 26,
+      grandmaster: 34,
+    };
+    const initDelayByDiff: Record<Difficulty, number> = {
+      easy: 14,
+      normal: 10,
+      hard: 7.5,
+      grandmaster: 5.5,
+    };
     for (const faction of this.activeFactions) {
       if (!demoMode && faction === 'player') continue;
       this.aiBrains.push({
         faction,
         timer: 0.7 + Math.random() * 0.9,
         personality: personalities[pIdx++ % personalities.length],
+        weaponEnergy: initEnergyByDiff[this.difficulty],
+        weaponCooldowns: {
+          airstrike: 0,
+          emp: 0,
+          orbital: 0,
+          paratroop: 0,
+          minefield: 0,
+          frenzy: 0,
+        },
+        weaponTimer: initDelayByDiff[this.difficulty] + Math.random() * 4.0,
       });
     }
   }
@@ -2547,6 +2607,221 @@ export class PointWarEngine {
         }
       }
     }
+
+    this.updateAiWeapons(dt);
+  }
+
+  private updateAiWeapons(dt: number) {
+    const regenMultByDiff: Record<Difficulty, number> = {
+      easy: 0.42,
+      normal: 0.68,
+      hard: 0.92,
+      grandmaster: 1.15,
+    };
+    const decisionIntByDiff: Record<Difficulty, number> = {
+      easy: 6.5,
+      normal: 4.5,
+      hard: 3.2,
+      grandmaster: 2.3,
+    };
+    const techMultByDiff: Record<Difficulty, number> = {
+      easy: 0.85,
+      normal: 0.95,
+      hard: 1.05,
+      grandmaster: 1.18,
+    };
+
+    const allWeapons: WeaponId[] = ['airstrike', 'emp', 'orbital', 'paratroop', 'minefield', 'frenzy'];
+
+    for (const brain of this.aiBrains) {
+      const myNodes = this.nodes.filter((n) => n.owner === brain.faction);
+      if (myNodes.length === 0) continue;
+
+      const regen =
+        (3.4 + Math.min(3.6, myNodes.length * 0.35)) * regenMultByDiff[this.difficulty];
+      brain.weaponEnergy = Math.min(100, brain.weaponEnergy + regen * dt);
+
+      for (const wk of allWeapons) {
+        if (brain.weaponCooldowns[wk] > 0) {
+          brain.weaponCooldowns[wk] = Math.max(0, brain.weaponCooldowns[wk] - dt);
+        }
+      }
+
+      brain.weaponTimer -= dt;
+      if (brain.weaponTimer > 0) continue;
+      brain.weaponTimer = decisionIntByDiff[this.difficulty] * (0.8 + Math.random() * 0.45);
+
+      const canCast = (w: WeaponId): boolean => {
+        const def = WEAPON_DEFS.find((d) => d.id === w);
+        return Boolean(def && brain.weaponCooldowns[w] <= 0.05 && brain.weaponEnergy >= def.energyCost);
+      };
+
+      const spendAndCast = (w: WeaponId, x: number, y: number, telegraphed = false) => {
+        const def = WEAPON_DEFS.find((d) => d.id === w);
+        if (!def) return;
+        brain.weaponEnergy = Math.max(0, brain.weaponEnergy - def.energyCost);
+        brain.weaponCooldowns[w] = def.cooldownSec * 1.15;
+        brain.weaponTimer += 2.6;
+
+        const techMult = techMultByDiff[this.difficulty];
+        if (telegraphed && (w === 'airstrike' || w === 'orbital')) {
+          const warnDuration = w === 'orbital' ? 1.2 : 1.1;
+          this.incomingWeaponStrikes.push({
+            owner: brain.faction,
+            weapon: w,
+            x,
+            y,
+            radius: def.radius,
+            remaining: warnDuration,
+            maxLife: warnDuration,
+            techMult,
+          });
+          const vis = this.getFactionVisual(brain.faction);
+          this.spawnCallout(x, y - 22, w === 'orbital' ? 'LASER!' : 'STRIKE!', vis.bright);
+          if (!this.isDemo) {
+            audio.playAirstrikeDrop();
+          }
+        } else {
+          this.executeWeaponEffect(brain.faction, w, x, y, techMult, 0);
+        }
+      };
+
+      // Count incoming threats per friendly node
+      const incomingDanger = new Map<number, number>();
+      for (const u of this.units) {
+        if (!u.alive || u.owner === brain.faction) continue;
+        incomingDanger.set(u.targetId, (incomingDanger.get(u.targetId) ?? 0) + u.hp);
+      }
+
+      const endangered = myNodes
+        .filter((n) => (incomingDanger.get(n.id) ?? 0) >= Math.max(5, n.units * 0.65))
+        .sort((a, b) => (incomingDanger.get(b.id) ?? 0) - (incomingDanger.get(a.id) ?? 0))[0];
+
+      // 1. Emergency Paratroop or War Cry & Iron Shield on endangered base
+      if (endangered) {
+        if (endangered.units < 11 && canCast('paratroop')) {
+          spendAndCast('paratroop', endangered.x, endangered.y);
+          continue;
+        }
+        if (canCast('frenzy') && !this.isPointInFrenzyZone(endangered.x, endangered.y, brain.faction)) {
+          spendAndCast('frenzy', endangered.x, endangered.y);
+          continue;
+        }
+      }
+
+      // 2. Find dense hostile marching unit clusters
+      const hostileUnits = this.units.filter(
+        (u) => u.alive && u.owner !== brain.faction && u.owner !== 'neutral'
+      );
+      let bestClusterX = 0;
+      let bestClusterY = 0;
+      let bestClusterCount = 0;
+      if (hostileUnits.length >= 6) {
+        const sampleLimit = Math.min(hostileUnits.length, 28);
+        for (let i = 0; i < sampleLimit; i++) {
+          const probe = hostileUnits[i];
+          let count = 0;
+          let sumX = 0;
+          let sumY = 0;
+          for (let j = 0; j < hostileUnits.length; j++) {
+            const other = hostileUnits[j];
+            const dx = other.x - probe.x;
+            const dy = other.y - probe.y;
+            if (dx * dx + dy * dy <= 95 * 95) {
+              count++;
+              sumX += other.x;
+              sumY += other.y;
+            }
+          }
+          if (count > bestClusterCount) {
+            bestClusterCount = count;
+            bestClusterX = sumX / count;
+            bestClusterY = sumY / count;
+          }
+        }
+      }
+
+      if (bestClusterCount >= 6) {
+        const alreadyEmped = this.empZones.some(
+          (z) =>
+            z.owner === brain.faction &&
+            Math.hypot(z.x - bestClusterX, z.y - bestClusterY) <= z.radius * 0.85
+        );
+        if (canCast('emp') && !alreadyEmped) {
+          spendAndCast('emp', bestClusterX, bestClusterY);
+          continue;
+        }
+        if (canCast('airstrike')) {
+          spendAndCast('airstrike', bestClusterX, bestClusterY, true);
+          continue;
+        }
+      }
+
+      // 3. Plant Proximity Minefield along threatened choke lane
+      if (canCast('minefield')) {
+        const frontline = endangered ?? myNodes[Math.floor(Math.random() * myNodes.length)];
+        const nearestEnemy = this.nodes
+          .filter((n) => n.owner !== 'neutral' && n.owner !== brain.faction)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - frontline.x, a.y - frontline.y) -
+              Math.hypot(b.x - frontline.x, b.y - frontline.y)
+          )[0];
+        if (nearestEnemy) {
+          const dist = Math.hypot(nearestEnemy.x - frontline.x, nearestEnemy.y - frontline.y) || 1;
+          const step = Math.min(95, dist * 0.42);
+          const mx = frontline.x + ((nearestEnemy.x - frontline.x) / dist) * step;
+          const my = frontline.y + ((nearestEnemy.y - frontline.y) / dist) * step;
+          const alreadyMined = this.landmines.some(
+            (m) => m.owner === brain.faction && Math.hypot(m.x - mx, m.y - my) < 70
+          );
+          if (!alreadyMined) {
+            spendAndCast('minefield', mx, my);
+            continue;
+          }
+        }
+      }
+
+      // 4. Orbital Laser or Airstrike against strong hostile fortifications (telegraphed!)
+      const highValueHostile = this.nodes
+        .filter((n) => n.owner !== 'neutral' && n.owner !== brain.faction && n.units >= 22)
+        .sort((a, b) => {
+          const aPri =
+            a.units + (a.kind === 'artillery' || a.kind === 'laser' || a.kind === 'mortar' ? 14 : 0);
+          const bPri =
+            b.units + (b.kind === 'artillery' || b.kind === 'laser' || b.kind === 'mortar' ? 14 : 0);
+          return bPri - aPri;
+        })[0];
+
+      if (highValueHostile) {
+        if (this.difficulty !== 'easy' && highValueHostile.units >= 26 && canCast('orbital')) {
+          spendAndCast('orbital', highValueHostile.x, highValueHostile.y, true);
+          continue;
+        }
+        if (canCast('airstrike')) {
+          spendAndCast('airstrike', highValueHostile.x, highValueHostile.y, true);
+          continue;
+        }
+      }
+
+      // 5. Frenzy buff over AI's strongest frontline staging base or Paratroop backdoor snipe
+      if (canCast('frenzy')) {
+        const stagingBase = myNodes.slice().sort((a, b) => b.units - a.units)[0];
+        if (stagingBase && stagingBase.units >= 18) {
+          spendAndCast('frenzy', stagingBase.x, stagingBase.y);
+          continue;
+        }
+      }
+
+      if ((this.difficulty === 'hard' || this.difficulty === 'grandmaster') && canCast('paratroop')) {
+        const weakTarget = this.nodes
+          .filter((n) => n.owner !== brain.faction && n.units <= 8)
+          .sort((a, b) => a.units - b.units)[0];
+        if (weakTarget) {
+          spendAndCast('paratroop', weakTarget.x, weakTarget.y);
+        }
+      }
+    }
   }
 
   private checkWinCondition(realDt: number) {
@@ -2810,6 +3085,15 @@ export class PointWarEngine {
       if (triggered) {
         this.detonateLandmine(m);
         this.landmines.splice(i, 1);
+      }
+    }
+
+    for (let i = this.incomingWeaponStrikes.length - 1; i >= 0; i--) {
+      const st = this.incomingWeaponStrikes[i];
+      st.remaining -= dt;
+      if (st.remaining <= 0) {
+        this.executeWeaponEffect(st.owner, st.weapon, st.x, st.y, st.techMult, 0);
+        this.incomingWeaponStrikes.splice(i, 1);
       }
     }
 
@@ -4167,7 +4451,7 @@ export class PointWarEngine {
 
         if (this.isPointInFrenzyZone(node.x, node.y, node.owner)) {
           ctx.save();
-          ctx.strokeStyle = '#f59e0b';
+          ctx.strokeStyle = node.owner === 'player' ? '#f59e0b' : vis.color;
           ctx.lineWidth = 2.6 * Math.min(1.4, boost);
           ctx.setLineDash([6, 4]);
           ctx.lineDashOffset = -this.ambientTime * 28;
@@ -5088,10 +5372,11 @@ export class PointWarEngine {
     // 2. Active EMP Freeze Zones
     for (const z of this.empZones) {
       const fade = Math.min(1, z.remaining / 0.8);
+      const vis = this.getFactionVisual(z.owner);
       ctx.save();
-      ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
-      ctx.strokeStyle = '#06b6d4';
-      ctx.globalAlpha = fade * 0.85;
+      ctx.fillStyle = z.owner === 'player' ? 'rgba(6, 182, 212, 0.14)' : 'rgba(220, 38, 38, 0.11)';
+      ctx.strokeStyle = z.owner === 'player' ? '#06b6d4' : vis.color;
+      ctx.globalAlpha = fade * 0.88;
       ctx.lineWidth = 2.2;
       ctx.setLineDash([8, 6]);
       ctx.lineDashOffset = -this.ambientTime * 36;
@@ -5106,9 +5391,13 @@ export class PointWarEngine {
     for (const fz of this.frenzyZones) {
       const fade = Math.min(1, fz.remaining / 0.8);
       const pulse = 0.5 + 0.5 * Math.sin(this.ambientTime * 7.5);
+      const vis = this.getFactionVisual(fz.owner);
       ctx.save();
-      ctx.fillStyle = `rgba(245, 158, 11, ${0.11 + pulse * 0.04})`;
-      ctx.strokeStyle = '#d97706';
+      ctx.fillStyle =
+        fz.owner === 'player'
+          ? `rgba(245, 158, 11, ${0.11 + pulse * 0.04})`
+          : vis.glow;
+      ctx.strokeStyle = fz.owner === 'player' ? '#d97706' : vis.color;
       ctx.globalAlpha = fade * 0.9;
       ctx.lineWidth = 2.4;
       ctx.setLineDash([10, 5]);
@@ -5124,14 +5413,16 @@ export class PointWarEngine {
     for (const m of this.landmines) {
       const fade = Math.min(1, m.remaining / 1.5);
       const blink = 0.5 + 0.5 * Math.sin(this.ambientTime * 9 + m.id * 1.4);
+      const vis = this.getFactionVisual(m.owner);
+      const mineTint = m.owner === 'player' ? '#ea580c' : vis.color;
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.globalAlpha = fade;
 
-      // Subtle dashed proximity trigger ring
-      ctx.strokeStyle = '#ea580c';
-      ctx.globalAlpha = fade * (0.28 + blink * 0.15);
-      ctx.lineWidth = 1.2;
+      // Subtle dashed proximity trigger ring tinted by owner faction
+      ctx.strokeStyle = mineTint;
+      ctx.globalAlpha = fade * (0.34 + blink * 0.18);
+      ctx.lineWidth = 1.4;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.arc(0, 0, m.triggerRadius, 0, Math.PI * 2);
@@ -5149,17 +5440,70 @@ export class PointWarEngine {
         ctx.lineTo(Math.cos(a) * 10.5, Math.sin(a) * 10.5);
         ctx.stroke();
       }
-      ctx.fillStyle = '#292f36';
+      ctx.fillStyle = m.owner === 'player' ? '#292f36' : vis.dark;
       ctx.beginPath();
       ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Blinking detonator core
-      ctx.fillStyle = blink > 0.55 ? '#ef4444' : '#fbbf24';
+      ctx.fillStyle =
+        m.owner === 'player'
+          ? blink > 0.55
+            ? '#ef4444'
+            : '#fbbf24'
+          : blink > 0.55
+            ? vis.bright
+            : vis.color;
       ctx.beginPath();
-      ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 5. Incoming Enemy Weapon Lock-On Telegraphs (Airstrike / Orbital Laser warnings)
+    for (const st of this.incomingWeaponStrikes) {
+      const frac = Math.max(0, Math.min(1, st.remaining / st.maxLife));
+      const vis = this.getFactionVisual(st.owner);
+      const pulse = 0.5 + 0.5 * Math.sin(this.ambientTime * 18);
+      ctx.save();
+      ctx.translate(st.x, st.y);
+
+      ctx.fillStyle = st.weapon === 'orbital' ? 'rgba(168, 85, 247, 0.12)' : 'rgba(220, 38, 38, 0.12)';
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer danger ring
+      ctx.strokeStyle = vis.color;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -this.ambientTime * 42;
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Shrinking lock-on countdown ring
+      ctx.setLineDash([]);
+      ctx.strokeStyle = st.weapon === 'orbital' ? '#a855f7' : '#ef4444';
+      ctx.globalAlpha = 0.72 + pulse * 0.25;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(8, st.radius * frac), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crosshair & warning exclamation mark
+      ctx.fillStyle = '#1f2429';
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.font = '800 13px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', 0, 0.5);
 
       ctx.restore();
     }
