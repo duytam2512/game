@@ -154,6 +154,7 @@ export class PointWarEngine {
 
   // Entities
   private nodes: GameNode[] = [];
+  private nodeById: Map<number, GameNode> = new Map();
   private lanes: [number, number][] = [];
   private units: SquadUnit[] = [];
   private shells: ArtilleryShell[] = [];
@@ -162,6 +163,18 @@ export class PointWarEngine {
   private aiBrains: AiBrainState[] = [];
   private nextUnitId = 1;
   private nextShellId = 1;
+
+  // Performance caches (rebuilt on map load / orientation flip)
+  private waterMask: Uint8Array | null = null;
+  private maskOriginX = -240;
+  private maskOriginY = -240;
+  private maskCols = 0;
+  private maskRows = 0;
+  private readonly maskCellSize = 4;
+  private terrainCacheCanvas: HTMLCanvasElement | null = null;
+  private terrainCacheWorldW = WORLD_WIDTH;
+  private terrainCacheWorldH = WORLD_HEIGHT;
+  private clashGrid: Map<number, number[]> = new Map();
 
   // Tactical weapons & special building effects
   private weaponEnergy = 45;
@@ -218,6 +231,8 @@ export class PointWarEngine {
   private nextMineId = 1;
   private captureComboCount = 0;
   private captureComboTimer = 0;
+  private moralePoints = 0;
+  private rallyArmed = false;
   private incomingWeaponStrikes: {
     owner: FactionId;
     weapon: 'airstrike' | 'orbital';
@@ -257,12 +272,16 @@ export class PointWarEngine {
   private shakeIntensity = 0;
   private ambientTime = 0;
 
-  // Pointer, pinch-zoom & selection state
+  // Pointer, pinch-zoom, box-select & selection state
   private selectedIds: Set<number> = new Set();
   private hoveredNodeId: number | null = null;
   private isDragging = false;
   private dragDidSweepOrLeave = false;
   private dragStartNodeId: number | null = null;
+  private isBoxSelecting = false;
+  private boxSelectActive = false;
+  private boxStartX = 0;
+  private boxStartY = 0;
   private pointerWorldX = 0;
   private pointerWorldY = 0;
   private lastClickNodeId: number | null = null;
@@ -420,6 +439,10 @@ export class PointWarEngine {
     this.canvas.removeEventListener('gestureend', this.handleGesturePrevent);
     this.canvas.removeEventListener('wheel', this.handleWheel);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
+    this.terrainCacheCanvas = null;
+    this.waterMask = null;
+    this.nodeById.clear();
+    this.clashGrid.clear();
   }
 
   private handleResize = () => {
@@ -446,6 +469,8 @@ export class PointWarEngine {
   private handleWindowBlur = () => {
     this.shiftHeld = false;
     this.isDragging = false;
+    this.isBoxSelecting = false;
+    this.boxSelectActive = false;
     this.isPanningView = false;
     this.activePointerId = null;
     this.activePointers.clear();
@@ -465,6 +490,8 @@ export class PointWarEngine {
       this.selectAllPlayerNodes();
     } else if (k === 'u') {
       this.upgradeSelectedNodes();
+    } else if (k === 'l') {
+      this.toggleRallyMode();
     }
   };
 
@@ -477,9 +504,10 @@ export class PointWarEngine {
   private handleContextMenu = (e: MouseEvent) => {
     e.preventDefault();
     if (this.isDemo || this.paused || this.matchEnded) return;
-    if (this.activeWeapon) {
+    if (this.activeWeapon || this.rallyArmed) {
       this.activeWeapon = null;
       this.isAimingWeapon = false;
+      this.rallyArmed = false;
       this.emitHudNow();
       return;
     }
@@ -680,10 +708,13 @@ export class PointWarEngine {
 
     this.isPortraitRotated = wantPortrait;
     this.isDragging = false;
+    this.isBoxSelecting = false;
+    this.boxSelectActive = false;
     this.dragDidSweepOrLeave = false;
     this.dragStartNodeId = null;
     this.hoveredNodeId = null;
     this.activePointerId = null;
+    this.rebuildTerrainCaches();
   }
 
   private getPlayableBounds() {
@@ -976,6 +1007,8 @@ export class PointWarEngine {
       e.preventDefault();
       this.isTouchPinching = true;
       this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.isAimingWeapon = false;
       this.dragDidSweepOrLeave = false;
@@ -997,6 +1030,8 @@ export class PointWarEngine {
       if (!this.isTouchPinching) {
         this.isTouchPinching = true;
         this.isDragging = false;
+        this.isBoxSelecting = false;
+        this.boxSelectActive = false;
         this.isPanningView = false;
         const init = this.getTouchPinchMetrics(e.touches);
         this.lastPinchDist = init.dist;
@@ -1012,7 +1047,7 @@ export class PointWarEngine {
       this.lastPinchDist = metrics.dist;
       this.lastPinchMidX = metrics.midX;
       this.lastPinchMidY = metrics.midY;
-    } else if (this.isDragging || this.isPanningView) {
+    } else if (this.isDragging || this.isPanningView || this.boxSelectActive) {
       e.preventDefault();
     }
   };
@@ -1022,6 +1057,8 @@ export class PointWarEngine {
       this.isTouchPinching = false;
       this.pinchCooldownUntil = performance.now() + 140;
       this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.dragDidSweepOrLeave = false;
       this.dragStartNodeId = null;
@@ -1064,6 +1101,8 @@ export class PointWarEngine {
       if (this.activePointers.size >= 2) {
         this.isPinching = true;
         this.isDragging = false;
+        this.isBoxSelecting = false;
+        this.boxSelectActive = false;
         this.isPanningView = false;
         this.isAimingWeapon = false;
         this.dragDidSweepOrLeave = false;
@@ -1088,6 +1127,8 @@ export class PointWarEngine {
     if (this.activeWeapon) {
       this.isAimingWeapon = true;
       this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.dragDidSweepOrLeave = false;
       this.dragStartNodeId = null;
@@ -1096,6 +1137,21 @@ export class PointWarEngine {
     }
 
     const hit = this.findNodeAt(pt.x, pt.y, 18);
+
+    // If Rally Supply Line mode is armed (or Alt-clicking a target with selection), link selected nodes to target
+    if ((this.rallyArmed || (e.altKey && this.selectedIds.size > 0)) && this.selectedIds.size > 0) {
+      if (hit) {
+        this.assignRallyTargetToSelected(hit);
+      } else {
+        this.rallyArmed = false;
+      }
+      this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
+      this.isPanningView = false;
+      this.emitHudNow();
+      return;
+    }
 
     if (hit && hit.owner === 'player') {
       const now = performance.now();
@@ -1120,6 +1176,8 @@ export class PointWarEngine {
       }
 
       this.isDragging = true;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.dragDidSweepOrLeave = false;
       this.emitHudNow();
@@ -1128,18 +1186,26 @@ export class PointWarEngine {
       this.dispatchFromSelected(hit);
       this.selectedIds.clear();
       this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.emitHudNow();
     } else {
-      // Empty ground: clear selection, and allow 1-finger pan if zoomed in
+      // Empty ground: clear selection; allow marquee box-select at 1x (or Shift+drag), or 1-finger pan when zoomed
       this.selectedIds.clear();
       this.isDragging = false;
-      if (this.userZoom > 1.03) {
+      if (this.userZoom > 1.03 && !this.shiftHeld) {
         this.isPanningView = true;
+        this.isBoxSelecting = false;
+        this.boxSelectActive = false;
         this.lastPanClientX = e.clientX;
         this.lastPanClientY = e.clientY;
       } else {
         this.isPanningView = false;
+        this.isBoxSelecting = true;
+        this.boxSelectActive = false;
+        this.boxStartX = pt.x;
+        this.boxStartY = pt.y;
       }
       this.emitHudNow();
     }
@@ -1182,19 +1248,35 @@ export class PointWarEngine {
     this.pointerWorldY = pt.y;
     this.hasPointerHover = true;
 
+    if (this.isBoxSelecting && !this.paused && !this.matchEnded) {
+      if (this.activePointerId === null || e.pointerId === this.activePointerId) {
+        const dist = Math.hypot(pt.x - this.boxStartX, pt.y - this.boxStartY);
+        if (dist > 10) {
+          this.boxSelectActive = true;
+        }
+      }
+      return;
+    }
+
     if (this.isAimingWeapon && this.activeWeapon) {
       return;
     }
 
     const hit = this.findNodeAt(pt.x, pt.y, 20);
-    this.hoveredNodeId = hit ? hit.id : null;
+    const nextHoverId = hit ? hit.id : null;
+    if (nextHoverId !== this.hoveredNodeId) {
+      this.hoveredNodeId = nextHoverId;
+      if (!this.isDragging) {
+        this.emitHudNow();
+      }
+    }
 
     if (!this.isDragging || this.paused || this.matchEnded) return;
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
 
     // Once pointer leaves start node, confirm drag started from dragStartNodeId
     if (this.dragStartNodeId !== null) {
-      const startNode = this.nodes.find((n) => n.id === this.dragStartNodeId);
+      const startNode = this.nodeById.get(this.dragStartNodeId);
       if (startNode) {
         const dx = pt.x - startNode.x;
         const dy = pt.y - startNode.y;
@@ -1229,6 +1311,8 @@ export class PointWarEngine {
       }
       this.activePointerId = null;
       this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
       this.isPanningView = false;
       this.isAimingWeapon = false;
       this.dragDidSweepOrLeave = false;
@@ -1258,6 +1342,40 @@ export class PointWarEngine {
       return;
     }
 
+    if (this.isBoxSelecting) {
+      if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+      if (this.boxSelectActive && !this.paused && !this.matchEnded) {
+        const pt = this.screenToWorld(e.clientX, e.clientY);
+        const minX = Math.min(this.boxStartX, pt.x);
+        const maxX = Math.max(this.boxStartX, pt.x);
+        const minY = Math.min(this.boxStartY, pt.y);
+        const maxY = Math.max(this.boxStartY, pt.y);
+        this.selectedIds.clear();
+        let count = 0;
+        for (const node of this.nodes) {
+          if (
+            node.owner === 'player' &&
+            node.x >= minX &&
+            node.x <= maxX &&
+            node.y >= minY &&
+            node.y <= maxY
+          ) {
+            this.selectedIds.add(node.id);
+            node.pulseScale = Math.max(node.pulseScale, 1.12);
+            count++;
+          }
+        }
+        if (count > 0) {
+          audio.playChainLink(Math.min(count, 6));
+        }
+      }
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
+      this.emitHudNow();
+      return;
+    }
+
     if (this.isTouchPinching) return;
     if (!this.isDragging) return;
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
@@ -1274,7 +1392,7 @@ export class PointWarEngine {
       this.selectedIds.clear();
     } else if (this.dragStartNodeId !== null) {
       // Quick click on a friendly node without dragging
-      const clickedNode = this.nodes.find((n) => n.id === this.dragStartNodeId);
+      const clickedNode = this.nodeById.get(this.dragStartNodeId);
       if (clickedNode && clickedNode.owner === 'player') {
         if (this.selectedIds.size > 0 && !this.selectedIds.has(clickedNode.id)) {
           // Click another friendly node while one or more were selected -> reinforce it!
@@ -1309,6 +1427,9 @@ export class PointWarEngine {
   setActiveWeapon(weapon: WeaponId | null) {
     if (this.isDemo || this.paused || this.matchEnded) return;
     this.isAimingWeapon = false;
+    this.rallyArmed = false;
+    this.isBoxSelecting = false;
+    this.boxSelectActive = false;
     if (!weapon || this.activeWeapon === weapon) {
       this.activeWeapon = null;
       this.emitHudNow();
@@ -1333,6 +1454,71 @@ export class PointWarEngine {
       this.pointerWorldY = centerWorld.y;
     }
     this.emitHudNow();
+  }
+
+  toggleRallyMode() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    if (this.selectedIds.size === 0) return;
+    this.activeWeapon = null;
+    this.isAimingWeapon = false;
+    this.rallyArmed = !this.rallyArmed;
+    this.emitHudNow();
+  }
+
+  cancelRallyMode() {
+    if (!this.rallyArmed) return;
+    this.rallyArmed = false;
+    this.emitHudNow();
+  }
+
+  clearSelectedRallies() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    let changed = false;
+    for (const id of this.selectedIds) {
+      const node = this.nodeById.get(id);
+      if (node && node.owner === 'player' && node.rallyTargetId) {
+        node.rallyTargetId = null;
+        changed = true;
+      }
+    }
+    this.rallyArmed = false;
+    if (changed) {
+      audio.playSelect();
+      this.emitHudNow();
+    }
+  }
+
+  private assignRallyTargetToSelected(target: GameNode) {
+    let linked = 0;
+    let cleared = 0;
+    for (const id of this.selectedIds) {
+      const src = this.nodeById.get(id);
+      if (!src || src.owner !== 'player') continue;
+      if (src.id === target.id) {
+        if (src.rallyTargetId) {
+          src.rallyTargetId = null;
+          cleared++;
+        }
+        continue;
+      }
+      if (src.rallyTargetId === target.id) {
+        src.rallyTargetId = null;
+        cleared++;
+      } else {
+        src.rallyTargetId = target.id;
+        src.rallyTimer = 0.28;
+        src.pulseScale = 1.14;
+        linked++;
+      }
+    }
+    this.rallyArmed = false;
+    if (linked > 0) {
+      audio.playChainLink(Math.min(linked, 5));
+      this.spawnShockwave(target.x, target.y, target.radius + 32, '#2563eb', 2.4);
+      this.spawnCallout(target.x, target.y - target.radius - 12, 'RALLY', '#93c5fd');
+    } else if (cleared > 0) {
+      audio.playSelect();
+    }
   }
 
   private triggerWeaponAt(weapon: WeaponId, wx: number, wy: number) {
@@ -1532,6 +1718,9 @@ export class PointWarEngine {
         maxLife: duration,
         owner,
       });
+      if (owner === 'player' && !this.isDemo) {
+        this.moralePoints = Math.min(100, this.moralePoints + 12);
+      }
       this.spawnShockwave(wx, wy, frenzyRadius, frenzyAccent, 3.4);
       this.spawnBurst(wx, wy, 20, '#fde047', 115);
       this.spawnCallout(wx, wy - 18, '+45% FURY', frenzyAccent);
@@ -1581,7 +1770,7 @@ export class PointWarEngine {
     if (this.isDemo || this.paused || this.matchEnded) return;
     let upgradedAny = false;
     for (const id of this.selectedIds) {
-      const node = this.nodes.find((n) => n.id === id);
+      const node = this.nodeById.get(id);
       if (node && node.owner === 'player' && this.tryUpgradeNode(node)) {
         upgradedAny = true;
       }
@@ -1628,6 +1817,10 @@ export class PointWarEngine {
     this.incomingWeaponStrikes = [];
     this.captureComboCount = 0;
     this.captureComboTimer = 0;
+    this.moralePoints = 0;
+    this.rallyArmed = false;
+    this.isBoxSelecting = false;
+    this.boxSelectActive = false;
     this.airstrikeQueue = [];
     this.initWeatherForMatch(undefined);
     this.resize();
@@ -1660,6 +1853,9 @@ export class PointWarEngine {
     this.isPanningView = false;
     this.selectedIds.clear();
     this.isDragging = false;
+    this.isBoxSelecting = false;
+    this.boxSelectActive = false;
+    this.rallyArmed = false;
     this.hitstop = 0;
     this.shakeIntensity = 0;
     this.weaponEnergy = 45 + (this.playerUpgrades.weapons ?? 0) * 6;
@@ -1672,6 +1868,7 @@ export class PointWarEngine {
     this.incomingWeaponStrikes = [];
     this.captureComboCount = 0;
     this.captureComboTimer = 0;
+    this.moralePoints = 0;
     this.airstrikeQueue = [];
 
     this.loadNodes(blueprints, false);
@@ -1832,6 +2029,13 @@ export class PointWarEngine {
       hard: 7.5,
       grandmaster: 5.5,
     };
+    this.nodeById.clear();
+    for (const n of this.nodes) {
+      n.rallyTargetId = null;
+      n.rallyTimer = 0;
+      this.nodeById.set(n.id, n);
+    }
+
     for (const faction of this.activeFactions) {
       if (!demoMode && faction === 'player') continue;
       this.aiBrains.push({
@@ -1850,6 +2054,26 @@ export class PointWarEngine {
         weaponTimer: initDelayByDiff[this.difficulty] + Math.random() * 4.0,
       });
     }
+
+    this.rebuildTerrainCaches();
+  }
+
+  private getMoraleTier(): 0 | 1 | 2 | 3 | 4 {
+    if (this.isDemo) return 0;
+    if (this.moralePoints >= 95) return 4;
+    if (this.moralePoints >= 75) return 3;
+    if (this.moralePoints >= 45) return 2;
+    if (this.moralePoints >= 20) return 1;
+    return 0;
+  }
+
+  private getMoraleMultipliers(): { speed: number; power: number; prod: number } {
+    const tier = this.getMoraleTier();
+    if (tier === 1) return { speed: 1.08, power: 1.08, prod: 1.0 };
+    if (tier === 2) return { speed: 1.15, power: 1.16, prod: 1.1 };
+    if (tier === 3) return { speed: 1.22, power: 1.24, prod: 1.18 };
+    if (tier === 4) return { speed: 1.3, power: 1.35, prod: 1.25 };
+    return { speed: 1, power: 1, prod: 1 };
   }
 
   private getEffectiveRatio(): DispatchRatio {
@@ -1863,7 +2087,7 @@ export class PointWarEngine {
 
     for (const id of this.selectedIds) {
       if (id === target.id) continue;
-      const src = this.nodes.find((n) => n.id === id);
+      const src = this.nodeById.get(id);
       if (!src || src.owner !== 'player') continue;
       const sent = this.queueDispatch(src, target, ratio, laneIdx++);
       totalSent += sent;
@@ -1898,10 +2122,11 @@ export class PointWarEngine {
     src.pulseScale = 0.88;
 
     const stats = NODE_STATS[src.kind];
+    const morale = src.owner === 'player' ? this.getMoraleMultipliers() : { speed: 1, power: 1, prod: 1 };
     const speedMult =
-      !this.isDemo && src.owner === 'player'
+      (!this.isDemo && src.owner === 'player'
         ? 1 + this.playerUpgrades.speed * 0.07
-        : 1;
+        : 1) * morale.speed;
     const speed = BASE_UNIT_SPEED * stats.speedMult * speedMult;
 
     const intervalBase = src.kind === 'arsenal' ? (count > 20 ? 0.024 : 0.033) : count > 24 ? 0.032 : 0.045;
@@ -1912,7 +2137,7 @@ export class PointWarEngine {
       targetId: target.id,
       remainingUnits: count,
       speed,
-      power: stats.powerMult,
+      power: stats.powerMult * morale.power,
       shape: stats.unitShape,
       interval: intervalBase,
       timer: 0,
@@ -2008,7 +2233,8 @@ export class PointWarEngine {
     }
     if (node.owner === 'player') {
       const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
-      return base * prodMult * radarMult * frenzyMult;
+      const moraleProd = this.getMoraleMultipliers().prod;
+      return base * prodMult * moraleProd * radarMult * frenzyMult;
     }
     return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
   }
@@ -2058,7 +2284,7 @@ export class PointWarEngine {
     return false;
   }
 
-  private isPointInWater(px: number, py: number): boolean {
+  private computeIsPointInWater(px: number, py: number): boolean {
     if (!this.terrain) return false;
     if (this.isPointOnBridge(px, py)) return false;
 
@@ -2090,6 +2316,66 @@ export class PointWarEngine {
     }
 
     return false;
+  }
+
+  private isPointInWater(px: number, py: number): boolean {
+    if (!this.terrain) return false;
+    if (this.waterMask) {
+      const gx = Math.floor((px - this.maskOriginX) / this.maskCellSize);
+      const gy = Math.floor((py - this.maskOriginY) / this.maskCellSize);
+      if (gx >= 0 && gx < this.maskCols && gy >= 0 && gy < this.maskRows) {
+        return this.waterMask[gy * this.maskCols + gx] === 1;
+      }
+    }
+    return this.computeIsPointInWater(px, py);
+  }
+
+  private rebuildTerrainCaches() {
+    if (!this.terrain) {
+      this.waterMask = null;
+      this.terrainCacheCanvas = null;
+      return;
+    }
+
+    const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
+    const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
+    const pad = 240;
+    const cell = this.maskCellSize;
+    this.maskOriginX = -pad;
+    this.maskOriginY = -pad;
+    this.maskCols = Math.ceil((wW + pad * 2) / cell);
+    this.maskRows = Math.ceil((wH + pad * 2) / cell);
+    const mask = new Uint8Array(this.maskCols * this.maskRows);
+    for (let r = 0; r < this.maskRows; r++) {
+      const wy = this.maskOriginY + (r + 0.5) * cell;
+      const rowOffset = r * this.maskCols;
+      for (let c = 0; c < this.maskCols; c++) {
+        const wx = this.maskOriginX + (c + 0.5) * cell;
+        if (this.computeIsPointInWater(wx, wy)) {
+          mask[rowOffset + c] = 1;
+        }
+      }
+    }
+    this.waterMask = mask;
+
+    if (typeof document !== 'undefined') {
+      const cacheScale = 2;
+      const canvas = this.terrainCacheCanvas ?? document.createElement('canvas');
+      canvas.width = Math.ceil((wW + pad * 2) * cacheScale);
+      canvas.height = Math.ceil((wH + pad * 2) * cacheScale);
+      const cctx = canvas.getContext('2d');
+      if (cctx) {
+        cctx.clearRect(0, 0, canvas.width, canvas.height);
+        cctx.save();
+        cctx.scale(cacheScale, cacheScale);
+        cctx.translate(pad, pad);
+        this.renderStaticTerrainToContext(cctx);
+        cctx.restore();
+        this.terrainCacheCanvas = canvas;
+        this.terrainCacheWorldW = wW;
+        this.terrainCacheWorldH = wH;
+      }
+    }
   }
 
   private startLoop() {
@@ -2150,7 +2436,7 @@ export class PointWarEngine {
       if (node.telegraph) {
         node.telegraph.remaining -= dt;
         if (node.telegraph.remaining <= 0) {
-          const tgt = this.nodes.find((n) => n.id === node.telegraph!.targetId);
+          const tgt = this.nodeById.get(node.telegraph.targetId);
           node.telegraph = undefined;
           if (tgt && node.owner !== 'neutral') {
             this.queueDispatch(node, tgt, 0.65);
@@ -2172,7 +2458,33 @@ export class PointWarEngine {
         } else {
           node.prodProgress = 1;
         }
+
+        // Auto-Rally Supply Lines (player bases steadily forward 50% reserves along configured route)
+        if (!this.isDemo && node.owner === 'player' && node.rallyTargetId) {
+          const tgt = this.nodeById.get(node.rallyTargetId);
+          if (!tgt || tgt.id === node.id) {
+            node.rallyTargetId = null;
+          } else {
+            node.rallyTimer = (node.rallyTimer ?? 1.4) - dt;
+            if (node.rallyTimer <= 0) {
+              node.rallyTimer = 1.45;
+              const minReserve = Math.max(12, Math.min(cap * 0.45, 28));
+              if (node.units >= minReserve && !node.telegraph) {
+                const sent = this.queueDispatch(node, tgt, 0.5);
+                if (sent > 0) {
+                  this.firstMoveMade = true;
+                  this.playerUnitsSent += sent;
+                }
+              }
+            }
+          }
+        }
       }
+    }
+
+    if (!this.isDemo && !this.matchEnded && this.moralePoints > 0) {
+      const decay = this.captureComboTimer > 0 ? 0.65 : 1.55;
+      this.moralePoints = Math.max(0, this.moralePoints - decay * dt);
     }
 
     // 2. Pending dispatch streams -> spawn individual flying squad units
@@ -2180,8 +2492,8 @@ export class PointWarEngine {
       const pd = this.pendingDispatches[i];
       pd.timer -= dt;
       while (pd.timer <= 0 && pd.remainingUnits > 0) {
-        const src = this.nodes.find((n) => n.id === pd.fromId);
-        const tgt = this.nodes.find((n) => n.id === pd.targetId);
+        const src = this.nodeById.get(pd.fromId);
+        const tgt = this.nodeById.get(pd.targetId);
         if (!src || !tgt) {
           pd.remainingUnits = 0;
           break;
@@ -2235,7 +2547,7 @@ export class PointWarEngine {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
-      const tgt = this.nodes.find((n) => n.id === u.targetId);
+      const tgt = this.nodeById.get(u.targetId);
       if (!tgt) {
         u.alive = false;
         continue;
@@ -2269,41 +2581,80 @@ export class PointWarEngine {
       u.y += u.vy * dt;
     }
 
-    // 4. Power-weighted mid-air opposing unit skirmishes (stronger/buffed units survive duels)
+    // 4. Spatial-grid accelerated power-weighted mid-air unit skirmishes
     const len = this.units.length;
-    if (len > 1 && len <= 420) {
+    if (len > 1) {
+      const cellSize = 22;
       const clashDistSq = 16 * 16;
+      for (const bucket of this.clashGrid.values()) {
+        bucket.length = 0;
+      }
+      for (let i = 0; i < len; i++) {
+        const u = this.units[i];
+        if (!u.alive) continue;
+        const cx = Math.floor(u.x / cellSize);
+        const cy = Math.floor(u.y / cellSize);
+        const key = (cx + 2000) * 8192 + (cy + 2000);
+        let bucket = this.clashGrid.get(key);
+        if (!bucket) {
+          bucket = [];
+          this.clashGrid.set(key, bucket);
+        }
+        bucket.push(i);
+      }
+
       for (let i = 0; i < len; i++) {
         const a = this.units[i];
         if (!a.alive) continue;
-        for (let j = i + 1; j < len; j++) {
-          const b = this.units[j];
-          if (!b.alive || a.owner === b.owner) continue;
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          if (dx * dx + dy * dy <= clashDistSq) {
-            const aBuff = a.buffed ? 1.35 : 1;
-            const bBuff = b.buffed ? 1.35 : 1;
-            const aStrength = a.hp * aBuff;
-            const bStrength = b.hp * bBuff;
-            a.hp -= bStrength / aBuff;
-            b.hp -= aStrength / bBuff;
+        const cx = Math.floor(a.x / cellSize);
+        const cy = Math.floor(a.y / cellSize);
 
-            if (a.hp <= 0.12) a.alive = false;
-            if (b.hp <= 0.12) b.alive = false;
+        for (let oy = -1; oy <= 1 && a.alive; oy++) {
+          for (let ox = -1; ox <= 1 && a.alive; ox++) {
+            const key = (cx + ox + 2000) * 8192 + (cy + oy + 2000);
+            const bucket = this.clashGrid.get(key);
+            if (!bucket || bucket.length === 0) continue;
 
-            const mx = (a.x + b.x) * 0.5;
-            const my = (a.y + b.y) * 0.5;
-            this.spawnBurst(mx, my, 5, this.getFactionVisual(a.owner).bright, 78);
-            this.spawnBurst(mx, my, 4, this.getFactionVisual(b.owner).bright, 78);
-            if (a.alive !== b.alive) {
-              const survivor = a.alive ? a : b;
-              this.spawnShockwave(mx, my, 18, this.getFactionVisual(survivor.owner).bright, 1.8);
+            for (let bi = 0; bi < bucket.length; bi++) {
+              const j = bucket[bi];
+              if (j <= i) continue;
+              const b = this.units[j];
+              if (!b.alive || a.owner === b.owner) continue;
+              const dx = a.x - b.x;
+              const dy = a.y - b.y;
+              if (dx * dx + dy * dy <= clashDistSq) {
+                const aBuff = a.buffed ? 1.35 : 1;
+                const bBuff = b.buffed ? 1.35 : 1;
+                const aStrength = a.hp * aBuff;
+                const bStrength = b.hp * bBuff;
+                a.hp -= bStrength / aBuff;
+                b.hp -= aStrength / bBuff;
+
+                if (a.hp <= 0.12) a.alive = false;
+                if (b.hp <= 0.12) b.alive = false;
+
+                if (!this.isDemo) {
+                  if (a.alive && !b.alive && a.owner === 'player') {
+                    this.moralePoints = Math.min(100, this.moralePoints + 1.6);
+                  } else if (b.alive && !a.alive && b.owner === 'player') {
+                    this.moralePoints = Math.min(100, this.moralePoints + 1.6);
+                  }
+                }
+
+                const mx = (a.x + b.x) * 0.5;
+                const my = (a.y + b.y) * 0.5;
+                this.spawnBurst(mx, my, 5, this.getFactionVisual(a.owner).bright, 78);
+                this.spawnBurst(mx, my, 4, this.getFactionVisual(b.owner).bright, 78);
+                if (a.alive !== b.alive) {
+                  const survivor = a.alive ? a : b;
+                  this.spawnShockwave(mx, my, 18, this.getFactionVisual(survivor.owner).bright, 1.8);
+                }
+                if (!this.isDemo) {
+                  audio.playSkirmishTick();
+                }
+                if (!a.alive) break;
+              }
             }
-            if (!this.isDemo) {
-              audio.playSkirmishTick();
-            }
-            if (!a.alive) break;
           }
         }
       }
@@ -2426,6 +2777,7 @@ export class PointWarEngine {
         target.units = Math.max(1, Math.abs(target.units));
         target.prodProgress = 0;
         target.telegraph = undefined;
+        target.rallyTargetId = null;
         target.pulseScale = 1.26;
         target.hitFlash = 0.95;
         target.captureRing = 1;
@@ -2443,6 +2795,7 @@ export class PointWarEngine {
         if (!this.isDemo) {
           if (unit.owner === 'player') {
             this.playerNodesCaptured += 1;
+            this.moralePoints = Math.min(100, this.moralePoints + (isHeavy ? 30 : 24));
             this.captureComboCount =
               this.captureComboTimer > 0 ? Math.min(9, this.captureComboCount + 1) : 1;
             this.captureComboTimer = 9.0;
@@ -2460,6 +2813,8 @@ export class PointWarEngine {
             } else {
               this.spawnCallout(target.x, target.y - target.radius - 10, '+1', vis.bright);
             }
+          } else if (previousOwner === 'player') {
+            this.moralePoints = Math.max(0, this.moralePoints - 16);
           }
           if (unit.owner === 'player' || previousOwner === 'player') {
             audio.playCapture(unit.owner === 'player', isHeavy);
@@ -2924,6 +3279,21 @@ export class PointWarEngine {
       if (u.alive) factionUnits[u.owner] += 1;
     }
 
+    let selectedRallyCount = 0;
+    for (const id of this.selectedIds) {
+      const n = this.nodeById.get(id);
+      if (n && n.owner === 'player' && n.rallyTargetId) {
+        selectedRallyCount++;
+      }
+    }
+
+    const inspectCandidate =
+      this.hoveredNodeId !== null
+        ? this.nodeById.get(this.hoveredNodeId) ?? null
+        : this.selectedIds.size === 1
+          ? this.nodeById.get(Array.from(this.selectedIds)[0]) ?? null
+          : null;
+
     this.callbacks.onHudUpdate({
       elapsedSec: this.elapsedSec,
       factionUnits,
@@ -2943,6 +3313,21 @@ export class PointWarEngine {
       weatherIntensity: this.weatherIntensity,
       weatherSpeedMultiplier: this.getWeatherSpeedMultiplier(),
       comboCount: this.captureComboTimer > 0 ? this.captureComboCount : 0,
+      morale: Math.round(this.moralePoints),
+      moraleTier: this.getMoraleTier(),
+      rallyArmed: this.rallyArmed,
+      selectedRallyCount,
+      inspectedNode: inspectCandidate
+        ? {
+            kind: inspectCandidate.kind,
+            level: inspectCandidate.level,
+            units: Math.floor(inspectCandidate.units),
+            cap: this.getNodeCap(inspectCandidate),
+            rate: Number(this.getNodeRate(inspectCandidate).toFixed(1)),
+            owner: inspectCandidate.owner,
+            hasRally: Boolean(inspectCandidate.rallyTargetId),
+          }
+        : null,
     });
   }
 
@@ -3493,12 +3878,18 @@ export class PointWarEngine {
     this.drawRadarAndEmpZones(ctx);
     this.drawArtilleryRangeRings(ctx);
 
-    // 4. AI attack telegraphs
+    // 4. AI attack telegraphs & Auto-Rally supply lines
     this.drawTelegraphs(ctx);
+    if (!this.isDemo) {
+      this.drawSupplyRoutes(ctx);
+    }
 
-    // 5. Player drag & chain trajectory preview
+    // 5. Player drag & chain trajectory preview + Marquee Box-Select
     if (!this.isDemo && (this.isDragging || this.selectedIds.size > 0)) {
       this.drawSelectionAndDrag(ctx);
+    }
+    if (!this.isDemo && this.isBoxSelecting && this.boxSelectActive) {
+      this.drawBoxSelect(ctx);
     }
 
     // 6. Shockwaves
@@ -3832,6 +4223,49 @@ export class PointWarEngine {
     const terrain = this.terrain;
     if (!terrain) return;
 
+    if (this.terrainCacheCanvas) {
+      const pad = 240;
+      ctx.drawImage(
+        this.terrainCacheCanvas,
+        -pad,
+        -pad,
+        this.terrainCacheWorldW + pad * 2,
+        this.terrainCacheWorldH + pad * 2
+      );
+    } else {
+      this.renderStaticTerrainToContext(ctx);
+    }
+
+    // Lightweight animated shimmering water current dashes on top of cached river geometry
+    if (terrain.rivers && terrain.rivers.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(235, 249, 255, 0.55)';
+      ctx.setLineDash([10, 18]);
+      ctx.lineDashOffset = -this.ambientTime * 28;
+      for (const river of terrain.rivers) {
+        if (river.points.length < 2) continue;
+        ctx.lineWidth = Math.max(1.6, river.width * 0.09);
+        ctx.beginPath();
+        ctx.moveTo(river.points[0].x, river.points[0].y);
+        for (let i = 1; i < river.points.length - 1; i++) {
+          const xc = (river.points[i].x + river.points[i + 1].x) * 0.5;
+          const yc = (river.points[i].y + river.points[i + 1].y) * 0.5;
+          ctx.quadraticCurveTo(river.points[i].x, river.points[i].y, xc, yc);
+        }
+        const last = river.points[river.points.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private renderStaticTerrainToContext(ctx: CanvasRenderingContext2D) {
+    const terrain = this.terrain;
+    if (!terrain) return;
+
     // 1. Country Landmasses (Warm Illuminated Atlas Plateaus with Sandstone Cliff Extrusions)
     if (terrain.landmasses && terrain.landmasses.length > 0) {
       for (const land of terrain.landmasses) {
@@ -3850,13 +4284,11 @@ export class PointWarEngine {
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
 
-        // Shallow turquoise coastal reef aura around island/continent
         traceLand();
         ctx.strokeStyle = 'rgba(186, 232, 245, 0.42)';
         ctx.lineWidth = 18;
         ctx.stroke();
 
-        // Outer shoreline ink-hatch shadow into the sea
         ctx.save();
         ctx.translate(0, 15);
         traceLand();
@@ -3864,7 +4296,6 @@ export class PointWarEngine {
         ctx.fill();
         ctx.restore();
 
-        // Warm sandstone cliff-face extrusion
         ctx.save();
         ctx.translate(0, 10);
         traceLand();
@@ -3875,7 +4306,6 @@ export class PointWarEngine {
         ctx.stroke();
         ctx.restore();
 
-        // Fine vertical pen-and-ink cliff striation lines connecting top plateau to cliff base
         ctx.save();
         ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
         ctx.lineWidth = 1.1;
@@ -3896,18 +4326,15 @@ export class PointWarEngine {
         ctx.stroke();
         ctx.restore();
 
-        // Sunlit plateau top synced with active theater biome
         traceLand();
         ctx.fillStyle = land.fill ?? this.activeBiome.landFill;
         ctx.fill();
 
-        // Crisp dark charcoal fountain-pen coastline border
         traceLand();
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Soft sage-olive inner coastal tint contour
         ctx.save();
         traceLand();
         ctx.clip();
@@ -3920,7 +4347,7 @@ export class PointWarEngine {
       }
     }
 
-    // 2. Hand-Inked Rivers (crisp dark banks + vibrant cerulean-turquoise channel + sunlit ripples)
+    // 2. Hand-Inked Rivers static bed (animated current dashes rendered per-frame on top)
     if (terrain.rivers && terrain.rivers.length > 0) {
       for (const river of terrain.rivers) {
         if (river.points.length < 2) continue;
@@ -3941,43 +4368,31 @@ export class PointWarEngine {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Warm alluvial riverbank border halo
         traceRiver();
         ctx.strokeStyle = 'rgba(166, 150, 114, 0.28)';
         ctx.lineWidth = river.width + 15;
         ctx.stroke();
 
-        // Crisp dark slate ink riverbanks
         traceRiver();
         ctx.strokeStyle = '#1f2933';
         ctx.lineWidth = river.width + 5;
         ctx.stroke();
 
-        // Deep coastal-blue shallow river rim
         traceRiver();
         ctx.strokeStyle = '#5c9eb8';
         ctx.lineWidth = river.width;
         ctx.stroke();
 
-        // Vibrant cerulean-aqua flowing water center
         traceRiver();
         ctx.strokeStyle = '#89c4dc';
         ctx.lineWidth = river.width * 0.64;
-        ctx.stroke();
-
-        // Shimmering animated water current dashes
-        traceRiver();
-        ctx.strokeStyle = 'rgba(235, 249, 255, 0.55)';
-        ctx.lineWidth = Math.max(1.6, river.width * 0.09);
-        ctx.setLineDash([10, 18]);
-        ctx.lineDashOffset = -this.ambientTime * 28;
         ctx.stroke();
 
         ctx.restore();
       }
     }
 
-    // 3. Architectural Pen-and-Ink Bridges (rich cedar timber planks & limestone abutments)
+    // 3. Architectural Pen-and-Ink Bridges
     if (terrain.bridges && terrain.bridges.length > 0) {
       for (const br of terrain.bridges) {
         const dx = br.x2 - br.x1;
@@ -3991,13 +4406,11 @@ export class PointWarEngine {
         ctx.translate(br.x1, br.y1);
         ctx.rotate(ang);
 
-        // Ink shadow on water
         ctx.fillStyle = 'rgba(18, 34, 48, 0.34)';
         ctx.beginPath();
         ctx.roundRect(-2, -w * 0.5 + 4, len + 4, w, 3);
         ctx.fill();
 
-        // Warm cedar-amber timber bridge deck with crisp ink outline
         const deckGrad = ctx.createLinearGradient(0, -w * 0.5, 0, w * 0.5);
         deckGrad.addColorStop(0, '#e3b36d');
         deckGrad.addColorStop(0.5, '#d1984d');
@@ -4010,7 +4423,6 @@ export class PointWarEngine {
         ctx.fill();
         ctx.stroke();
 
-        // Hand-inked wooden plank cross-slats
         ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -4020,7 +4432,6 @@ export class PointWarEngine {
         }
         ctx.stroke();
 
-        // Twin side wooden parapet guardrails
         ctx.fillStyle = '#c4863c';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.1;
@@ -4029,7 +4440,6 @@ export class PointWarEngine {
         ctx.fillRect(0, w * 0.5 - 1.7, len, 3.2);
         ctx.strokeRect(0, w * 0.5 - 1.7, len, 3.2);
 
-        // Stone bridgehead posts on both ends
         ctx.fillStyle = '#e7e1d0';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.4;
@@ -4066,8 +4476,8 @@ export class PointWarEngine {
     ctx.save();
     ctx.lineCap = 'round';
     for (const [aId, bId] of this.lanes) {
-      const a = this.nodes.find((n) => n.id === aId);
-      const b = this.nodes.find((n) => n.id === bId);
+      const a = this.nodeById.get(aId);
+      const b = this.nodeById.get(bId);
       if (!a || !b) continue;
 
       if (a.owner !== 'neutral' && a.owner === b.owner) {
@@ -4095,7 +4505,7 @@ export class PointWarEngine {
   private drawTelegraphs(ctx: CanvasRenderingContext2D) {
     for (const node of this.nodes) {
       if (!node.telegraph) continue;
-      const tgt = this.nodes.find((n) => n.id === node.telegraph!.targetId);
+      const tgt = this.nodeById.get(node.telegraph.targetId);
       if (!tgt) continue;
       const progress = 1 - node.telegraph.remaining / node.telegraph.duration;
       const angle = Math.atan2(tgt.y - node.y, tgt.x - node.x);
@@ -4122,10 +4532,81 @@ export class PointWarEngine {
     }
   }
 
+  private drawSupplyRoutes(ctx: CanvasRenderingContext2D) {
+    const playerVis = this.getFactionVisual('player');
+    for (const src of this.nodes) {
+      if (src.owner !== 'player' || !src.rallyTargetId) continue;
+      const tgt = this.nodeById.get(src.rallyTargetId);
+      if (!tgt || tgt.id === src.id) continue;
+
+      const sr = this.getVisualRadius(src);
+      const tr = this.getVisualRadius(tgt);
+      const dx = tgt.x - src.x;
+      const dy = tgt.y - src.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= sr + tr + 6) continue;
+
+      const ang = Math.atan2(dy, dx);
+      const sx = src.x + Math.cos(ang) * (sr + 5);
+      const sy = src.y + Math.sin(ang) * (sr + 5);
+      const ex = tgt.x - Math.cos(ang) * (tr + 8);
+      const ey = tgt.y - Math.sin(ang) * (tr + 8);
+      const isSelected = this.selectedIds.has(src.id);
+
+      ctx.save();
+      ctx.strokeStyle = tgt.owner === 'player' ? playerVis.dark : '#0284c7';
+      ctx.globalAlpha = isSelected ? 0.85 : 0.52;
+      ctx.lineWidth = isSelected ? 2.6 : 1.9;
+      ctx.setLineDash([5, 6]);
+      ctx.lineDashOffset = -this.ambientTime * 34;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      // Animated traveling chevron along the supply line
+      const flowT = (this.ambientTime * 0.65) % 1;
+      const cx = sx + (ex - sx) * flowT;
+      const cy = sy + (ey - sy) * flowT;
+      ctx.setLineDash([]);
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = tgt.owner === 'player' ? playerVis.color : '#0284c7';
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-4, -4.5);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-4, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawBoxSelect(ctx: CanvasRenderingContext2D) {
+    const x = Math.min(this.boxStartX, this.pointerWorldX);
+    const y = Math.min(this.boxStartY, this.pointerWorldY);
+    const w = Math.abs(this.pointerWorldX - this.boxStartX);
+    const h = Math.abs(this.pointerWorldY - this.boxStartY);
+    const vis = this.getFactionVisual('player');
+
+    ctx.save();
+    ctx.fillStyle = vis.glow;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = vis.dark;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
   private drawSelectionAndDrag(ctx: CanvasRenderingContext2D) {
     const hoveredTarget =
       this.hoveredNodeId !== null
-        ? this.nodes.find((n) => n.id === this.hoveredNodeId) ?? null
+        ? this.nodeById.get(this.hoveredNodeId) ?? null
         : null;
 
     const endX = hoveredTarget ? hoveredTarget.x : this.pointerWorldX;
@@ -4134,7 +4615,7 @@ export class PointWarEngine {
     let totalPreviewSend = 0;
 
     for (const id of this.selectedIds) {
-      const src = this.nodes.find((n) => n.id === id);
+      const src = this.nodeById.get(id);
       if (!src || src.owner !== 'player') continue;
       const sr = this.getVisualRadius(src);
 

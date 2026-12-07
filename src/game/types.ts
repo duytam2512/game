@@ -781,6 +781,8 @@ export interface GameNode {
     remaining: number;
     duration: number;
   };
+  rallyTargetId?: number | null;
+  rallyTimer?: number;
 }
 
 export interface ArtilleryShell {
@@ -896,6 +898,19 @@ export interface HudSnapshot {
   weatherIntensity: number;
   weatherSpeedMultiplier: number;
   comboCount: number;
+  morale: number;
+  moraleTier: 0 | 1 | 2 | 3 | 4;
+  rallyArmed: boolean;
+  selectedRallyCount: number;
+  inspectedNode: {
+    kind: NodeKind;
+    level: 1 | 2 | 3;
+    units: number;
+    cap: number;
+    rate: number;
+    owner: FactionId;
+    hasRally: boolean;
+  } | null;
 }
 
 export interface MatchOutcome {

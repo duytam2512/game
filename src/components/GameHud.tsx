@@ -15,6 +15,8 @@ import {
   Snowflake,
   Bomb,
   Shield,
+  Route,
+  Unlink,
 } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import {
@@ -48,6 +50,8 @@ interface GameHudProps {
   onZoomOut: () => void;
   onResetZoom: () => void;
   onSelectWeapon: (weapon: WeaponId) => void;
+  onToggleRally: () => void;
+  onClearRallies: () => void;
 }
 
 const WEAPON_ICON: Record<WeaponId, typeof Flame> = {
@@ -79,6 +83,8 @@ export function GameHud({
   onZoomOut,
   onResetZoom,
   onSelectWeapon,
+  onToggleRally,
+  onClearRallies,
 }: GameHudProps) {
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
@@ -94,6 +100,18 @@ export function GameHud({
     0,
     Math.min(100, (hud.weaponEnergy / Math.max(1, hud.maxWeaponEnergy)) * 100)
   );
+  const moraleBonusPct =
+    hud.moraleTier === 4
+      ? 35
+      : hud.moraleTier === 3
+        ? 24
+        : hud.moraleTier === 2
+          ? 16
+          : hud.moraleTier === 1
+            ? 8
+            : 0;
+  const moraleStarsText =
+    '★'.repeat(hud.moraleTier) + '☆'.repeat(4 - hud.moraleTier);
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between hud-safe-inset">
@@ -148,6 +166,21 @@ export function GameHud({
                 );
               })}
             </div>
+
+            {/* Compact Morale Tier Readout (inline unboxed metadata) */}
+            {(hud.morale > 0 || hud.moraleTier > 0) && (
+              <div className="mt-1 pt-1 border-t border-[#1f2429]/12 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono-num">
+                <span className="text-[#4f5963] font-semibold truncate">
+                  {t.moraleLabel}{' '}
+                  <span className={hud.moraleTier > 0 ? 'text-[#d97706]' : 'text-[#94a3b8]'}>
+                    {moraleStarsText}
+                  </span>
+                </span>
+                <span className="font-bold text-[#1f2429] shrink-0">
+                  {moraleBonusPct > 0 ? `+${moraleBonusPct}%` : `${hud.morale}%`}
+                </span>
+              </div>
+            )}
 
             {hud.weatherType !== 'clear' && hud.weatherIntensity > 0.12 && (
               <div className="mt-1 pt-1 border-t border-[#1f2429]/15 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-medium text-[#3b444d]">
@@ -272,6 +305,25 @@ export function GameHud({
             </button>
           </div>
         </div>
+
+        {/* Armed Rally Line Mode Banner */}
+        {!hud.activeWeapon && hud.rallyArmed && (
+          <div className="flex justify-center pointer-events-none">
+            <div className="pointer-events-auto bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#38bdf8] shadow-[2px_2px_0_#1f2429] rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-2 max-w-[92vw]">
+              <Route className="w-3.5 h-3.5 shrink-0 text-[#38bdf8] animate-pulse" />
+              <span className="truncate">
+                <span className="text-[#7dd3fc]">{t.rallyBtn}:</span> {t.rallyAimHint}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleRally}
+                className="ml-1 px-2 py-0.5 rounded bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#1f2429] text-[10px] sm:text-[11px] font-bold shrink-0 cursor-pointer touch-manipulation"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Armed Tactical Weapon Targeting Banner */}
         {hud.activeWeapon && (() => {
@@ -436,18 +488,61 @@ export function GameHud({
                   <span className="hidden sm:inline">(U)</span>
                 </button>
               )}
+
+              {hud.selectedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onToggleRally}
+                  aria-pressed={hud.rallyArmed}
+                  title={`${t.rallyBtn} (L)`}
+                  className={`min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] sm:shadow-[3px_3px_0_#1f2429] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                    hud.rallyArmed
+                      ? 'bg-[#0284c7] text-white'
+                      : 'bg-[#f7f6f0] hover:bg-[#efeee6] text-[#1f2429]'
+                  }`}
+                >
+                  <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>{t.rallyBtn}</span>
+                  <span className="hidden sm:inline text-[11px] opacity-75">(L)</span>
+                </button>
+              )}
+
+              {hud.selectedCount > 0 && hud.selectedRallyCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearRallies}
+                  title={t.rallyClearBtn}
+                  className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold text-[#dc2626] flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+                >
+                  <Unlink className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden min-[430px]:inline">{t.rallyClearBtn}</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Quiet Context Tip (Desktop/Tablet) */}
-          <div className="hidden md:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2">
-            {!hud.firstMoveMade
-              ? hasWaterTerrain
-                ? t.riverHint
-                : t.dragTip
-              : hud.upgradeableCount > 0
-                ? t.upgradeTip
-                : `${t.nodesCaptured}: ${hud.playerNodesCaptured} · ${t.unitsSent}: ${hud.playerUnitsSent}`}
+          {/* Quiet Context Tip & Live Base Inspector (Desktop/Tablet) */}
+          <div className="hidden md:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2 whitespace-nowrap">
+            {hud.inspectedNode ? (
+              <span className="font-mono-num">
+                <strong className="text-[#1f2429]">
+                  {t.nodeNames[hud.inspectedNode.kind]}
+                </strong>{' '}
+                · Lv{hud.inspectedNode.level} ·{' '}
+                <strong className="text-[#1d4ed8]">
+                  {hud.inspectedNode.units}/{hud.inspectedNode.cap}
+                </strong>
+                {hud.inspectedNode.owner !== 'neutral' &&
+                  ` · +${hud.inspectedNode.rate}/s`}
+                {hud.inspectedNode.hasRally ? ` · ${t.rallyBtn}` : ''}
+              </span>
+            ) : !hud.firstMoveMade ? (
+              hasWaterTerrain ? t.riverHint : t.dragTip
+            ) : hud.upgradeableCount > 0 ? (
+              t.upgradeTip
+            ) : (
+              `${t.nodesCaptured}: ${hud.playerNodesCaptured} · ${t.unitsSent}: ${hud.playerUnitsSent}`
+            )}
           </div>
         </div>
       </div>

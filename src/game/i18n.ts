@@ -150,6 +150,10 @@ export interface Translations {
   weatherSnow: string;
   weatherSpeedTag: string;
   guideBtn: string;
+  rallyBtn: string;
+  rallyClearBtn: string;
+  rallyAimHint: string;
+  moraleLabel: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -342,6 +346,10 @@ export const I18N: Record<Language, Translations> = {
     weatherSnow: 'Bão tuyết',
     weatherSpeedTag: 'tốc hành quân',
     guideBtn: 'Hướng Dẫn Chi Tiết',
+    rallyBtn: 'Tiếp tế',
+    rallyClearBtn: 'Hủy tuyến',
+    rallyAimHint: 'Chọn nhà đích để tự động tiếp tế quân định kỳ (hoặc nhấn lại để hủy)',
+    moraleLabel: 'Sĩ khí',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -532,6 +540,10 @@ export const I18N: Record<Language, Translations> = {
     weatherSnow: 'Snowfall',
     weatherSpeedTag: 'march spd',
     guideBtn: 'Detailed Guide',
+    rallyBtn: 'Rally',
+    rallyClearBtn: 'Clear Line',
+    rallyAimHint: 'Tap a target node to set an automatic supply line (tap again to cancel)',
+    moraleLabel: 'Morale',
   },
 };
 

@@ -81,7 +81,7 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
   const tabs: { id: GuideTab; label: string; icon: typeof Hand }[] = [
     { id: 'controls', label: isVi ? 'Điều Khiển' : 'Controls', icon: Hand },
     { id: 'units', label: isVi ? '12 Nhà & Quân' : 'Bases & Units', icon: Shield },
-    { id: 'weapons', label: isVi ? 'Vũ Khí (4)' : 'Weapons (4)', icon: Crosshair },
+    { id: 'weapons', label: isVi ? 'Vũ Khí (6)' : 'Weapons (6)', icon: Crosshair },
     { id: 'tactics', label: isVi ? 'Địa Hình & Mẹo' : 'Terrain & Tips', icon: Compass },
   ];
 
@@ -322,10 +322,10 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                     {[
                       ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
                       ['4 – 9', isVi ? 'Chọn 6 Vũ Khí' : 'Select 6 Weapons'],
-                      ['A', isVi ? 'Chọn tất cả nhà mình' : 'Select All Player Bases'],
-                      ['Space', isVi ? 'Tạm dừng / Tiếp tục' : 'Pause / Resume'],
-                      ['Esc', isVi ? 'Hủy ngắm vũ khí' : 'Cancel Weapon Aim'],
-                      ['1x / 1.5x / 2x', isVi ? 'Đổi tốc độ trận' : 'Match Speed Toggle'],
+                      ['A / L', isVi ? 'Chọn tất cả / Tiếp tế' : 'Select All / Rally'],
+                      ['U', isVi ? 'Nâng cấp nhà đang chọn' : 'Upgrade Selected'],
+                      [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
+                      ['Space / Esc', isVi ? 'Tạm dừng / Hủy chọn' : 'Pause / Cancel Mode'],
                     ].map(([k, desc]) => (
                       <div
                         key={k}
@@ -582,6 +582,18 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   {isVi
                     ? 'Khi quân hai phe chạm trán giữa đường, đơn vị hạng nặng (Hình Thoi, Bán Nguyệt) hoặc đang hưởng Xung Phong (viền vàng) có thể thắng áp đảo và sống sót đi tiếp thay vì đổi mạng 1-1. Chiếm liên tiếp các căn cứ trong 9 giây sẽ kích hoạt Chuỗi Combo (x2, x3...), hồi thêm tức thì lượng lớn Năng Lượng Vũ Khí!'
                     : 'When opposing squads collide mid-field, heavy classes (Diamond, Crescent) or Frenzy-rallied troops (gold aura) survive clashes with remaining power instead of trading 1-for-1. Capturing bases within 9s builds a Capture Combo (x2, x3...) that refunds large Weapon Energy surges!'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#eff6ff] border-[1.5px] border-[#2563eb] p-4 space-y-2 md:col-span-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1d4ed8]">
+                  <Zap className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Tuyến Tiếp Tế Tự Động & Sĩ Khí Quân Đoàn (4 Sao)' : 'Auto-Rally Supply Lines & 4-Star Army Morale'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Chọn 1 hoặc nhiều nhà rồi bấm nút Tiếp tế (phím L) hoặc Alt+Nhấp vào nhà đích để thiết lập tuyến hậu cần tự động chuyển 50% quân dự trữ lên tiền tuyến định kỳ. Đồng thời, chiếm nhà và thắng giao tranh giúp tích lũy Sĩ Khí (tối đa 4 sao ★★★★), tăng tới +30% tốc chạy, +35% sức mạnh và +25% tốc sinh quân toàn đội hình!'
+                    : 'Select one or more bases and tap Rally (key L) or Alt+Click any target base to establish an automatic supply line forwarding 50% reserves periodically. Capturing bases and winning duels builds Army Morale (up to 4 stars ★★★★), granting up to +30% speed, +35% power, and +25% troop production!'}
                 </p>
               </div>
 

@@ -61,6 +61,11 @@ const DEFAULT_HUD: HudSnapshot = {
   weatherIntensity: 0,
   weatherSpeedMultiplier: 1,
   comboCount: 0,
+  morale: 0,
+  moraleTier: 0,
+  rallyArmed: false,
+  selectedRallyCount: 0,
+  inspectedNode: null,
 };
 
 const DEFAULT_SKIRMISH: SkirmishConfig = {
@@ -443,6 +448,10 @@ export default function App() {
           engineRef.current?.setActiveWeapon(null);
           return;
         }
+        if (screen === 'PLAYING' && hud.rallyArmed) {
+          engineRef.current?.cancelRallyMode();
+          return;
+        }
         if (screen === 'PLAYING' || screen === 'PAUSED') {
           handleTogglePause();
         }
@@ -498,6 +507,7 @@ export default function App() {
     overlay,
     screen,
     hud.activeWeapon,
+    hud.rallyArmed,
     handleTogglePause,
     handleChangeRatio,
     handleToggleMute,
@@ -583,6 +593,13 @@ export default function App() {
           onSelectWeapon={(w: WeaponId) => {
             audio.playClick();
             engineRef.current?.setActiveWeapon(w);
+          }}
+          onToggleRally={() => {
+            audio.playClick();
+            engineRef.current?.toggleRallyMode();
+          }}
+          onClearRallies={() => {
+            engineRef.current?.clearSelectedRallies();
           }}
         />
       )}
