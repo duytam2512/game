@@ -323,6 +323,7 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                       ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
                       ['4 – 9', isVi ? 'Chọn 6 Vũ Khí' : 'Select 6 Weapons'],
                       ['A / L', isVi ? 'Chọn tất cả / Tiếp tế' : 'Select All / Rally'],
+                      ['F', isVi ? 'Đổi đội hình (Mũi tên/Thẳng/Tổ đội)' : 'Formation (Arrow/Line/Squad)'],
                       ['U', isVi ? 'Nâng cấp nhà đang chọn' : 'Upgrade Selected'],
                       [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
                       ['Space / Esc', isVi ? 'Tạm dừng / Hủy chọn' : 'Pause / Cancel Mode'],
@@ -595,6 +596,27 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                     ? 'Chọn 1 hoặc nhiều nhà rồi bấm nút Tiếp tế (phím L) hoặc Alt+Nhấp vào nhà đích để thiết lập tuyến hậu cần tự động chuyển 50% quân dự trữ lên tiền tuyến định kỳ. Đồng thời, chiếm nhà và thắng giao tranh giúp tích lũy Sĩ Khí (tối đa 4 sao ★★★★), tăng tới +30% tốc chạy, +35% sức mạnh và +25% tốc sinh quân toàn đội hình!'
                     : 'Select one or more bases and tap Rally (key L) or Alt+Click any target base to establish an automatic supply line forwarding 50% reserves periodically. Capturing bases and winning duels builds Army Morale (up to 4 stars ★★★★), granting up to +30% speed, +35% power, and +25% troop production!'}
                 </p>
+              </div>
+
+              <div className="rounded-xl bg-[#f5f3ff] border-[1.5px] border-[#7c3aed] p-4 space-y-2 md:col-span-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#6d28d9]">
+                  <Compass className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? '3 Đội Hình Hành Quân Chiến Thuật (Phím F)' : '3 Tactical Marching Formations (Key F)'}</span>
+                </div>
+                <ul className="space-y-1 text-xs leading-relaxed text-[#353d45]">
+                  <li>
+                    <strong className="text-[#1f2429]">{t.formations.arrow}:</strong>{' '}
+                    {t.formationDescs.arrow}
+                  </li>
+                  <li>
+                    <strong className="text-[#1f2429]">{t.formations.line}:</strong>{' '}
+                    {t.formationDescs.line}
+                  </li>
+                  <li>
+                    <strong className="text-[#1f2429]">{t.formations.squad}:</strong>{' '}
+                    {t.formationDescs.squad}
+                  </li>
+                </ul>
               </div>
 
               <div className="md:col-span-2 rounded-xl bg-[#ecfdf5] border-[1.5px] border-[#059669] p-4 space-y-1.5">

@@ -33,6 +33,7 @@ import {
   GameSpeed,
   HudSnapshot,
   Language,
+  MarchFormation,
   MatchOutcome,
   OfflineSaveData,
   SkirmishConfig,
@@ -65,6 +66,7 @@ const DEFAULT_HUD: HudSnapshot = {
   moraleTier: 0,
   rallyArmed: false,
   selectedRallyCount: 0,
+  formation: 'arrow',
   inspectedNode: null,
 };
 
@@ -600,6 +602,12 @@ export default function App() {
           }}
           onClearRallies={() => {
             engineRef.current?.clearSelectedRallies();
+          }}
+          onChangeFormation={(f: MarchFormation) => {
+            engineRef.current?.setFormation(f);
+          }}
+          onCycleFormation={() => {
+            engineRef.current?.cycleFormation();
           }}
         />
       )}

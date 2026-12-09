@@ -23,6 +23,7 @@ import {
   HudSnapshot,
   LEVEL_MULTIPLIER,
   MapTerrain,
+  MarchFormation,
   NODE_KIND_TO_LOGO_INDEX,
   NODE_STATS,
   NodeBlueprint,
@@ -134,6 +135,7 @@ export class PointWarEngine {
   private difficulty: Difficulty = 'normal';
   private speed: GameSpeed = 1;
   private dispatchRatio: DispatchRatio = 0.5;
+  private playerFormation: MarchFormation = 'arrow';
   private shiftHeld = false;
 
   // Match telemetry
@@ -163,6 +165,7 @@ export class PointWarEngine {
   private aiBrains: AiBrainState[] = [];
   private nextUnitId = 1;
   private nextShellId = 1;
+  private nextDispatchBatchId = 1;
 
   // Performance caches (rebuilt on map load / orientation flip)
   private waterMask: Uint8Array | null = null;
@@ -492,6 +495,8 @@ export class PointWarEngine {
       this.upgradeSelectedNodes();
     } else if (k === 'l') {
       this.toggleRallyMode();
+    } else if (k === 'f') {
+      this.cycleFormation();
     }
   };
 
@@ -1416,6 +1421,26 @@ export class PointWarEngine {
     this.dispatchRatio = ratio;
   }
 
+  setFormation(formation: MarchFormation) {
+    if (this.playerFormation === formation) return;
+    this.playerFormation = formation;
+    if (!this.isDemo) {
+      audio.playSelect();
+      this.emitHudNow();
+    }
+  }
+
+  cycleFormation(): MarchFormation {
+    const order: MarchFormation[] = ['arrow', 'line', 'squad'];
+    const next = order[(order.indexOf(this.playerFormation) + 1) % order.length];
+    this.playerFormation = next;
+    if (!this.isDemo) {
+      audio.playSelect();
+      this.emitHudNow();
+    }
+    return next;
+  }
+
   setSpeed(speed: GameSpeed) {
     this.speed = speed;
   }
@@ -2100,6 +2125,35 @@ export class PointWarEngine {
     }
   }
 
+  private resolveFormationForOwner(
+    owner: FactionId,
+    count: number,
+    src: GameNode,
+    target: GameNode
+  ): MarchFormation {
+    if (owner === 'player' && !this.isDemo) {
+      return this.playerFormation;
+    }
+
+    // Check if the direct lane crosses water; tight column crosses bridges cleanly
+    if (this.terrain) {
+      const midX = (src.x + target.x) * 0.5;
+      const midY = (src.y + target.y) * 0.5;
+      if (this.isPointOnBridge(midX, midY) || this.isPointInWater(midX, midY)) {
+        return 'line';
+      }
+    }
+
+    const brain = this.aiBrains.find((b) => b.faction === owner);
+    if (brain) {
+      if (brain.personality === 'rusher') return 'arrow';
+      if (brain.personality === 'fortress') return 'squad';
+      return count >= 18 ? 'arrow' : 'line';
+    }
+
+    return count >= 15 ? 'arrow' : 'squad';
+  }
+
   private queueDispatch(
     src: GameNode,
     target: GameNode,
@@ -2122,26 +2176,52 @@ export class PointWarEngine {
     src.pulseScale = 0.88;
 
     const stats = NODE_STATS[src.kind];
+    const formation = this.resolveFormationForOwner(src.owner, count, src, target);
     const morale = src.owner === 'player' ? this.getMoraleMultipliers() : { speed: 1, power: 1, prod: 1 };
+    const formationSpeedBonus =
+      formation === 'line' ? 1.1 : formation === 'arrow' ? 1.05 : 0.98;
+    const formationPowerBonus =
+      formation === 'arrow' ? 1.1 : formation === 'squad' ? 1.08 : 1.0;
+
     const speedMult =
       (!this.isDemo && src.owner === 'player'
         ? 1 + this.playerUpgrades.speed * 0.07
-        : 1) * morale.speed;
+        : 1) *
+      morale.speed *
+      formationSpeedBonus;
     const speed = BASE_UNIT_SPEED * stats.speedMult * speedMult;
 
-    const intervalBase = src.kind === 'arsenal' ? (count > 20 ? 0.024 : 0.033) : count > 24 ? 0.032 : 0.045;
+    // Longitudinal cadence between successive formation ranks so rows stay evenly spaced
+    const baseGapPx =
+      formation === 'line'
+        ? count > 20
+          ? 12.5
+          : 14.5
+        : formation === 'arrow'
+          ? count > 24
+            ? 10.5
+            : 12.5
+          : count > 24
+            ? 11.5
+            : 13.5;
+    const arsenalScale = src.kind === 'arsenal' ? 0.86 : 1;
+    const intervalBase = Math.max(0.055, Math.min(0.145, (baseGapPx / Math.max(60, speed)) * arsenalScale));
 
     this.pendingDispatches.push({
       owner: src.owner,
       fromId: src.id,
       targetId: target.id,
       remainingUnits: count,
+      totalUnits: count,
+      spawnedUnits: 0,
       speed,
-      power: stats.powerMult * morale.power,
+      power: stats.powerMult * morale.power * formationPowerBonus,
       shape: stats.unitShape,
+      formation,
       interval: intervalBase,
       timer: 0,
-      laneOffset: ((laneIndex % 3) - 1) * 7,
+      laneOffset: ((laneIndex % 3) - 1) * 12,
+      batchId: this.nextDispatchBatchId++,
     });
 
     return count;
@@ -2487,7 +2567,7 @@ export class PointWarEngine {
       this.moralePoints = Math.max(0, this.moralePoints - decay * dt);
     }
 
-    // 2. Pending dispatch streams -> spawn individual flying squad units
+    // 2. Pending dispatch streams -> spawn synchronized formation ranks (Arrow / Line / Squad)
     for (let i = this.pendingDispatches.length - 1; i >= 0; i--) {
       const pd = this.pendingDispatches[i];
       pd.timer -= dt;
@@ -2498,7 +2578,7 @@ export class PointWarEngine {
           pd.remainingUnits = 0;
           break;
         }
-        const batch = pd.remainingUnits > 18 ? 2 : 1;
+
         const dx = tgt.x - src.x;
         const dy = tgt.y - src.y;
         const dist = Math.hypot(dx, dy) || 1;
@@ -2507,12 +2587,77 @@ export class PointWarEngine {
         const px = -ny;
         const py = nx;
 
-        for (let b = 0; b < batch && pd.remainingUnits > 0; b++) {
-          const spread = (Math.random() - 0.5) * 16 + pd.laneOffset;
-          const startX = src.x + nx * (src.radius - 2) + px * spread;
-          const startY = src.y + ny * (src.radius - 2) + py * spread;
-          const ang = Math.atan2(tgt.y - startY, tgt.x - startX);
-          const spd = pd.speed * (0.94 + Math.random() * 0.12);
+        const spawnedSoFar = pd.spawnedUnits;
+        const rem = pd.remainingUnits;
+        let offsets: number[] = [0];
+        let leaderIdx = -1;
+        let squadId = pd.batchId * 100;
+        let gapMult = 1;
+
+        if (pd.formation === 'arrow') {
+          // V-chevron arrowheads of up to 7 units per flight: [0], [-11, 11], [-21, 21], [-31, 31]
+          const flightSize = 7;
+          const flightIdx = Math.floor(spawnedSoFar / flightSize);
+          const posInFlight = spawnedSoFar % flightSize;
+          squadId = pd.batchId * 100 + flightIdx;
+
+          if (posInFlight === 0) {
+            offsets = [0];
+            leaderIdx = 0;
+          } else if (posInFlight === 1) {
+            offsets = rem >= 2 ? [-10.5, 10.5] : [0];
+          } else if (posInFlight === 3) {
+            offsets = rem >= 2 ? [-20.5, 20.5] : [0];
+          } else {
+            offsets = rem >= 2 ? [-30.5, 30.5] : [0];
+          }
+
+          if (posInFlight + offsets.length >= flightSize && rem - offsets.length > 0) {
+            gapMult = 2.15;
+          }
+        } else if (pd.formation === 'line') {
+          // Disciplined straight single-file (<= 16 units) or tight twin column (> 16 units)
+          squadId = pd.batchId * 100 + Math.floor(spawnedSoFar / 8);
+          if (pd.totalUnits <= 16) {
+            offsets = [0];
+            if (spawnedSoFar === 0) leaderIdx = 0;
+          } else {
+            offsets = rem >= 2 ? [-5.5, 5.5] : [0];
+            if (spawnedSoFar === 0) leaderIdx = 0;
+          }
+        } else {
+          // Organized Squad Blocks ('squad'): cohesive 3x2 (<=16) or 3x3 (>16) fire-team platoons
+          const squadSize = pd.totalUnits <= 16 ? 6 : 9;
+          const squadIdx = Math.floor(spawnedSoFar / squadSize);
+          const posInSquad = spawnedSoFar % squadSize;
+          const rankInSquad = Math.floor(posInSquad / 3);
+          const toSpawn = Math.min(3, rem, squadSize - posInSquad);
+          squadId = pd.batchId * 100 + squadIdx;
+
+          if (toSpawn >= 3) {
+            offsets = [-11.5, 0, 11.5];
+            if (rankInSquad === 0) leaderIdx = 1;
+          } else if (toSpawn === 2) {
+            offsets = [-7, 7];
+            if (rankInSquad === 0) leaderIdx = 0;
+          } else {
+            offsets = [0];
+            if (rankInSquad === 0) leaderIdx = 0;
+          }
+
+          if (posInSquad + toSpawn >= squadSize && rem - toSpawn > 0) {
+            gapMult = 2.55;
+          }
+        }
+
+        const baseAng = Math.atan2(ny, nx);
+        const spd = pd.speed; // Uniform speed inside formation wave keeps ranks locked cleanly
+        const unitHp = pd.power * (pd.formation === 'squad' ? 1.14 : 1.0);
+
+        for (let b = 0; b < offsets.length && pd.remainingUnits > 0; b++) {
+          const lat = offsets[b] + pd.laneOffset;
+          const startX = src.x + nx * (src.radius - 2) + px * lat;
+          const startY = src.y + ny * (src.radius - 2) + py * lat;
 
           this.units.push({
             id: this.nextUnitId++,
@@ -2521,29 +2666,36 @@ export class PointWarEngine {
             targetId: pd.targetId,
             x: startX,
             y: startY,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
+            vx: Math.cos(baseAng) * spd,
+            vy: Math.sin(baseAng) * spd,
             speed: spd,
-            angle: ang,
+            angle: baseAng,
             alive: true,
             trailX: startX,
             trailY: startY,
             power: pd.power,
-            hp: pd.power,
-            maxHp: pd.power,
+            hp: unitHp,
+            maxHp: unitHp,
             buffed: this.isPointInFrenzyZone(startX, startY, pd.owner),
             shape: pd.shape,
+            formation: pd.formation,
+            squadId,
+            isSquadLeader: b === leaderIdx,
+            lateralOffset: lat,
+            aimOffsetX: px * lat,
+            aimOffsetY: py * lat,
           });
           pd.remainingUnits -= 1;
+          pd.spawnedUnits += 1;
         }
-        pd.timer += pd.interval;
+        pd.timer += pd.interval * gapMult;
       }
       if (pd.remainingUnits <= 0) {
         this.pendingDispatches.splice(i, 1);
       }
     }
 
-    // 3. Move flying units & check arrivals
+    // 3. Move flying units along locked formation lanes & check arrivals
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
@@ -2566,7 +2718,17 @@ export class PointWarEngine {
         continue;
       }
 
-      const desiredAngle = Math.atan2(dy, dx);
+      // Preserve lateral formation alignment across the field, then funnel smoothly onto the base
+      const aimScale =
+        u.aimOffsetX !== undefined && u.aimOffsetY !== undefined
+          ? dist > tgt.radius + 44
+            ? 1
+            : Math.max(0, (dist - tgt.radius - 8) / 36)
+          : 0;
+      const aimX = tgt.x + (u.aimOffsetX ?? 0) * aimScale;
+      const aimY = tgt.y + (u.aimOffsetY ?? 0) * aimScale;
+      const desiredAngle = Math.atan2(aimY - u.y, aimX - u.x);
+
       const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
       const weatherFactor = this.getWeatherSpeedMultiplier();
       const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
@@ -3317,6 +3479,7 @@ export class PointWarEngine {
       moraleTier: this.getMoraleTier(),
       rallyArmed: this.rallyArmed,
       selectedRallyCount,
+      formation: this.playerFormation,
       inspectedNode: inspectCandidate
         ? {
             kind: inspectCandidate.kind,
@@ -4665,7 +4828,7 @@ export class PointWarEngine {
           ctx.lineTo(tx, ty);
           ctx.stroke();
 
-          // Arrowhead
+          // Arrowhead & live formation cue along the drag lane
           ctx.setLineDash([]);
           ctx.fillStyle = lineColor;
           ctx.translate(tx, ty);
@@ -4678,6 +4841,43 @@ export class PointWarEngine {
           ctx.lineTo(-8 * ah, 6 * ah);
           ctx.closePath();
           ctx.fill();
+
+          // Subtle marching formation pattern glyph along the arrow shaft
+          const span = Math.hypot(tx - sx, ty - sy);
+          if (span > 54) {
+            ctx.translate(-span * 0.42, 0);
+            ctx.fillStyle = lineColor;
+            ctx.globalAlpha = 0.72;
+            const dot = 2.1 * ah;
+            if (this.playerFormation === 'arrow') {
+              const pts = [
+                [6 * ah, 0],
+                [0, -5 * ah],
+                [0, 5 * ah],
+                [-6 * ah, -10 * ah],
+                [-6 * ah, 10 * ah],
+              ];
+              for (const [gx, gy] of pts) {
+                ctx.beginPath();
+                ctx.arc(gx, gy, dot, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else if (this.playerFormation === 'line') {
+              for (const gx of [7 * ah, 0, -7 * ah, -14 * ah]) {
+                ctx.beginPath();
+                ctx.arc(gx, 0, dot, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else {
+              for (const gx of [4 * ah, -4 * ah]) {
+                for (const gy of [-5.5 * ah, 0, 5.5 * ah]) {
+                  ctx.beginPath();
+                  ctx.arc(gx, gy, dot * 0.9, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            }
+          }
           ctx.restore();
         }
       }
@@ -4729,11 +4929,70 @@ export class PointWarEngine {
       !this.isDemo && this.isCompactViewport()
         ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.72 / Math.max(0.24, this.scale)))
         : this.mobileVisualBoost;
+
+    // 0. Subtle tactical corner-brackets grouping cohesive 'squad' (tổ đội) fire-teams
+    const squadGroups = new Map<
+      number,
+      { sumX: number; sumY: number; count: number; angle: number; owner: FactionId }
+    >();
+    for (let i = 0; i < this.units.length; i++) {
+      const u = this.units[i];
+      if (!u.alive || u.formation !== 'squad' || !u.squadId) continue;
+      const g = squadGroups.get(u.squadId);
+      if (g) {
+        g.sumX += u.x;
+        g.sumY += u.y;
+        g.count += 1;
+      } else {
+        squadGroups.set(u.squadId, {
+          sumX: u.x,
+          sumY: u.y,
+          count: 1,
+          angle: u.angle,
+          owner: u.owner,
+        });
+      }
+    }
+    if (squadGroups.size > 0) {
+      for (const g of squadGroups.values()) {
+        if (g.count < 3) continue;
+        const cx = g.sumX / g.count;
+        const cy = g.sumY / g.count;
+        const vis = this.getFactionVisual(g.owner);
+        const hw = 18 * unitScale;
+        const hh = 19 * unitScale;
+        const tick = 5.5 * unitScale;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(g.angle);
+        ctx.strokeStyle = vis.dark;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        // Front-left, front-right, rear-left, rear-right tactical platoon brackets
+        ctx.moveTo(hw - tick, -hh);
+        ctx.lineTo(hw, -hh);
+        ctx.lineTo(hw, -hh + tick);
+        ctx.moveTo(hw - tick, hh);
+        ctx.lineTo(hw, hh);
+        ctx.lineTo(hw, hh - tick);
+        ctx.moveTo(-hw + tick, -hh);
+        ctx.lineTo(-hw, -hh);
+        ctx.lineTo(-hw, -hh + tick);
+        ctx.moveTo(-hw + tick, hh);
+        ctx.lineTo(-hw, hh);
+        ctx.lineTo(-hw, hh - tick);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
       const vis = this.getFactionVisual(u.owner);
-      const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.6 : 8.0) * unitScale;
+      const leaderMult = u.isSquadLeader ? 1.14 : 1;
+      const dotR = (u.speed > BASE_UNIT_SPEED * 1.2 ? 8.6 : 8.0) * unitScale * leaderMult;
 
       // Hand-inked water ripple wake when wading across rivers or sea straits
       if (this.terrain && this.isPointInWater(u.x, u.y)) {
@@ -4895,6 +5154,21 @@ export class PointWarEngine {
         ctx.lineWidth = 1.85;
         ctx.lineJoin = 'round';
         traceCrescent(0, 0, 1);
+        ctx.stroke();
+      }
+
+      // Gold command chevron pip on spearhead / squad leaders
+      if (u.isSquadLeader) {
+        if (shape === 'circle') ctx.rotate(u.angle);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(dotR + 3.2, 0);
+        ctx.lineTo(dotR + 0.2, -3.4);
+        ctx.moveTo(dotR + 3.2, 0);
+        ctx.lineTo(dotR + 0.2, 3.4);
         ctx.stroke();
       }
 

@@ -37,6 +37,8 @@ export type GameScreenState =
 
 export type DispatchRatio = 0.5 | 0.75 | 1;
 
+export type MarchFormation = 'arrow' | 'line' | 'squad';
+
 export type GameSpeed = 1 | 1.5 | 2;
 
 export type DivisionId =
@@ -829,6 +831,12 @@ export interface SquadUnit {
   maxHp: number;
   buffed?: boolean; // rallied by War Cry & Iron Shield
   shape: UnitShape;
+  formation?: MarchFormation;
+  squadId?: number;
+  isSquadLeader?: boolean;
+  lateralOffset?: number;
+  aimOffsetX?: number;
+  aimOffsetY?: number;
 }
 
 export interface PendingDispatch {
@@ -836,12 +844,16 @@ export interface PendingDispatch {
   fromId: number;
   targetId: number;
   remainingUnits: number;
+  totalUnits: number;
+  spawnedUnits: number;
   speed: number;
   power: number;
   shape: UnitShape;
+  formation: MarchFormation;
   interval: number;
   timer: number;
   laneOffset: number;
+  batchId: number;
 }
 
 export interface Particle {
@@ -902,6 +914,7 @@ export interface HudSnapshot {
   moraleTier: 0 | 1 | 2 | 3 | 4;
   rallyArmed: boolean;
   selectedRallyCount: number;
+  formation: MarchFormation;
   inspectedNode: {
     kind: NodeKind;
     level: 1 | 2 | 3;

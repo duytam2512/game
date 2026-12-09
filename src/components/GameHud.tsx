@@ -25,6 +25,7 @@ import {
   GameSpeed,
   HudSnapshot,
   Language,
+  MarchFormation,
   WEAPON_DEFS,
   WeaponId,
   resolveFactionVisual,
@@ -52,6 +53,54 @@ interface GameHudProps {
   onSelectWeapon: (weapon: WeaponId) => void;
   onToggleRally: () => void;
   onClearRallies: () => void;
+  onChangeFormation: (formation: MarchFormation) => void;
+  onCycleFormation: () => void;
+}
+
+const FORMATIONS: MarchFormation[] = ['arrow', 'line', 'squad'];
+
+function FormationGlyph({
+  formation,
+  active,
+}: {
+  formation: MarchFormation;
+  active?: boolean;
+}) {
+  const fill = active ? '#ffffff' : '#1f2429';
+  return (
+    <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
+      {formation === 'arrow' && (
+        <>
+          <circle cx="9" cy="3.2" r="2" fill={active ? '#fde047' : '#2563eb'} />
+          <circle cx="5.4" cy="8" r="1.7" fill={fill} />
+          <circle cx="12.6" cy="8" r="1.7" fill={fill} />
+          <circle cx="2.5" cy="13.2" r="1.65" fill={fill} />
+          <circle cx="15.5" cy="13.2" r="1.65" fill={fill} />
+        </>
+      )}
+      {formation === 'line' && (
+        <>
+          <circle cx="9" cy="2.7" r="1.9" fill={active ? '#fde047' : '#2563eb'} />
+          <circle cx="9" cy="6.9" r="1.65" fill={fill} />
+          <circle cx="9" cy="11.1" r="1.65" fill={fill} />
+          <circle cx="9" cy="15.3" r="1.65" fill={fill} />
+        </>
+      )}
+      {formation === 'squad' && (
+        <>
+          <circle cx="4.2" cy="4.4" r="1.6" fill={fill} />
+          <circle cx="9" cy="4.4" r="1.75" fill={active ? '#fde047' : '#2563eb'} />
+          <circle cx="13.8" cy="4.4" r="1.6" fill={fill} />
+          <circle cx="4.2" cy="9.2" r="1.6" fill={fill} />
+          <circle cx="9" cy="9.2" r="1.6" fill={fill} />
+          <circle cx="13.8" cy="9.2" r="1.6" fill={fill} />
+          <circle cx="4.2" cy="14" r="1.6" fill={fill} />
+          <circle cx="9" cy="14" r="1.6" fill={fill} />
+          <circle cx="13.8" cy="14" r="1.6" fill={fill} />
+        </>
+      )}
+    </svg>
+  );
 }
 
 const WEAPON_ICON: Record<WeaponId, typeof Flame> = {
@@ -85,6 +134,8 @@ export function GameHud({
   onSelectWeapon,
   onToggleRally,
   onClearRallies,
+  onChangeFormation,
+  onCycleFormation,
 }: GameHudProps) {
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
@@ -439,6 +490,19 @@ export function GameHud({
 
       {/* Bottom Perimeter Thumb Dock */}
       <div className="flex flex-col gap-1.5 sm:gap-2">
+        {/* Mobile 1-Tap Marching Formation Toggle stacked cleanly on bottom-right so it never crowds 360px thumb bar */}
+        <div className="flex sm:hidden justify-end">
+          <button
+            type="button"
+            onClick={onCycleFormation}
+            title={`${t.formationHotkeyHint}: ${t.formationDescs[hud.formation]}`}
+            className="btn-ink-paper pointer-events-auto min-h-[38px] px-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+          >
+            <FormationGlyph formation={hud.formation} />
+            <span>{t.formations[hud.formation]}</span>
+          </button>
+        </div>
+
         {/* Standard Action & Context Bar */}
         <div className="flex items-end justify-between gap-2 sm:gap-3">
           <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-1.5 sm:gap-2 pointer-events-auto">
@@ -521,28 +585,57 @@ export function GameHud({
             </div>
           </div>
 
-          {/* Quiet Context Tip & Live Base Inspector (Desktop/Tablet) */}
-          <div className="hidden md:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2 whitespace-nowrap">
-            {hud.inspectedNode ? (
-              <span className="font-mono-num">
-                <strong className="text-[#1f2429]">
-                  {t.nodeNames[hud.inspectedNode.kind]}
-                </strong>{' '}
-                · Lv{hud.inspectedNode.level} ·{' '}
-                <strong className="text-[#1d4ed8]">
-                  {hud.inspectedNode.units}/{hud.inspectedNode.cap}
-                </strong>
-                {hud.inspectedNode.owner !== 'neutral' &&
-                  ` · +${hud.inspectedNode.rate}/s`}
-                {hud.inspectedNode.hasRally ? ` · ${t.rallyBtn}` : ''}
-              </span>
-            ) : !hud.firstMoveMade ? (
-              hasWaterTerrain ? t.riverHint : t.dragTip
-            ) : hud.upgradeableCount > 0 ? (
-              t.upgradeTip
-            ) : (
-              `${t.nodesCaptured}: ${hud.playerNodesCaptured} · ${t.unitsSent}: ${hud.playerUnitsSent}`
-            )}
+          {/* Right Bottom Group: Formation Switcher (sm+) & Live Base Inspector (md+) */}
+          <div className="hidden sm:flex items-center gap-2 pointer-events-auto shrink-0">
+            <div
+              className="surface-hud flex items-center rounded-lg p-1 gap-0.5"
+              aria-label={t.formationLabel}
+              title={t.formationHotkeyHint}
+            >
+              {FORMATIONS.map((fmt) => {
+                const active = hud.formation === fmt;
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => onChangeFormation(fmt)}
+                    title={`${t.formations[fmt]} (F) — ${t.formationDescs[fmt]}`}
+                    aria-pressed={active}
+                    className={`px-2.5 min-h-[36px] text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                      active
+                        ? 'bg-[#1f2429] text-white shadow-xs'
+                        : 'text-[#4f5963] hover:text-[#1f2429]'
+                    }`}
+                  >
+                    <FormationGlyph formation={fmt} active={active} />
+                    <span>{t.formations[fmt]}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2 whitespace-nowrap">
+              {hud.inspectedNode ? (
+                <span className="font-mono-num">
+                  <strong className="text-[#1f2429]">
+                    {t.nodeNames[hud.inspectedNode.kind]}
+                  </strong>{' '}
+                  · Lv{hud.inspectedNode.level} ·{' '}
+                  <strong className="text-[#1d4ed8]">
+                    {hud.inspectedNode.units}/{hud.inspectedNode.cap}
+                  </strong>
+                  {hud.inspectedNode.owner !== 'neutral' &&
+                    ` · +${hud.inspectedNode.rate}/s`}
+                  {hud.inspectedNode.hasRally ? ` · ${t.rallyBtn}` : ''}
+                </span>
+              ) : !hud.firstMoveMade ? (
+                hasWaterTerrain ? t.riverHint : t.dragTip
+              ) : hud.upgradeableCount > 0 ? (
+                t.upgradeTip
+              ) : (
+                `${t.nodesCaptured}: ${hud.playerNodesCaptured} · ${t.unitsSent}: ${hud.playerUnitsSent}`
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -154,6 +154,10 @@ export interface Translations {
   rallyClearBtn: string;
   rallyAimHint: string;
   moraleLabel: string;
+  formationLabel: string;
+  formationHotkeyHint: string;
+  formations: Record<'arrow' | 'line' | 'squad', string>;
+  formationDescs: Record<'arrow' | 'line' | 'squad', string>;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -350,6 +354,18 @@ export const I18N: Record<Language, Translations> = {
     rallyClearBtn: 'Hủy tuyến',
     rallyAimHint: 'Chọn nhà đích để tự động tiếp tế quân định kỳ (hoặc nhấn lại để hủy)',
     moraleLabel: 'Sĩ khí',
+    formationLabel: 'Đội hình',
+    formationHotkeyHint: 'Đổi đội hình (F)',
+    formations: {
+      arrow: 'Mũi tên',
+      line: 'Đường thẳng',
+      squad: 'Tổ đội',
+    },
+    formationDescs: {
+      arrow: 'Đội hình chữ V xung kích (+5% tốc · +10% sức phá thành)',
+      line: 'Hành quân thẳng hàng xuyên cầu gọn gàng (+10% tốc hành quân)',
+      squad: 'Tách từng tổ đội ô vuông bọc lót (+14% giáp đấu tay đôi · +8% công)',
+    },
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -544,6 +560,18 @@ export const I18N: Record<Language, Translations> = {
     rallyClearBtn: 'Clear Line',
     rallyAimHint: 'Tap a target node to set an automatic supply line (tap again to cancel)',
     moraleLabel: 'Morale',
+    formationLabel: 'Formation',
+    formationHotkeyHint: 'Switch formation (F)',
+    formations: {
+      arrow: 'Arrow',
+      line: 'Line',
+      squad: 'Squad',
+    },
+    formationDescs: {
+      arrow: 'V-wedge spearhead assault (+5% speed · +10% breakthrough power)',
+      line: 'Single/twin tight straight column built for bridges (+10% march speed)',
+      squad: 'Cohesive tactical fire-team blocks (+14% duel durability · +8% strike)',
+    },
   },
 };
 
