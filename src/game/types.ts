@@ -41,6 +41,22 @@ export type MarchFormation = 'arrow' | 'line' | 'squad';
 
 export type GameSpeed = 0.75 | 1 | 1.5 | 2;
 
+export type MapRenderTheme = 'paper' | 'night' | 'blueprint';
+
+export type NodeSizePreset = 'compact' | 'normal' | 'large';
+
+export type SupplyCrateKind = 'energy' | 'reinforce' | 'morale' | 'overdrive';
+
+export interface SupplyCrate {
+  id: number;
+  x: number;
+  y: number;
+  kind: SupplyCrateKind;
+  life: number;
+  maxLife: number;
+  bobPhase: number;
+}
+
 export type DivisionId =
   | 'bronze'
   | 'silver'
@@ -790,6 +806,8 @@ export interface SkirmishConfig {
   mapStyle: MapStyle;
   hasRiver: boolean;
   terrainPreset?: SkirmishTerrainPreset;
+  startingEnergy?: 'standard' | 'high';
+  enableCrates?: boolean;
 }
 
 export interface ActiveMatchMeta {
@@ -963,6 +981,21 @@ export interface HudSnapshot {
   airMode: boolean;
   fighterCooldown: number;
   activeAircraftCount: number;
+  mapTheme: MapRenderTheme;
+  nodeSizePreset: NodeSizePreset;
+  isPortraitRotated: boolean;
+  overdriveSec: number;
+  supplyCrateCount: number;
+  minimap: {
+    worldW: number;
+    worldH: number;
+    viewX: number;
+    viewY: number;
+    viewW: number;
+    viewH: number;
+    nodes: { x: number; y: number; owner: FactionId }[];
+    crates: { x: number; y: number; kind: SupplyCrateKind }[];
+  };
   inspectedNode: {
     kind: NodeKind;
     level: 1 | 2 | 3;

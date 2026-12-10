@@ -22,6 +22,14 @@ import {
   ChevronDown,
   Plane,
   Send,
+  Map as MapIcon,
+  Compass,
+  RotateCw,
+  Maximize2,
+  Eye,
+  EyeOff,
+  Package,
+  X,
 } from 'lucide-react';
 import { ClubCrestBadge } from './CommanderEmblem';
 import { I18N, formatTime } from '../game/i18n';
@@ -32,7 +40,9 @@ import {
   GameSpeed,
   HudSnapshot,
   Language,
+  MapRenderTheme,
   MarchFormation,
+  NodeSizePreset,
   WEAPON_DEFS,
   WeaponId,
   resolveFactionClubLogoIndex,
@@ -49,6 +59,10 @@ interface GameHudProps {
   speed: GameSpeed;
   muted: boolean;
   musicMuted: boolean;
+  showMinimap: boolean;
+  zenHud: boolean;
+  onToggleMinimap: () => void;
+  onToggleZenHud: () => void;
   onChangeRatio: (r: DispatchRatio) => void;
   onToggleSpeed: () => void;
   onToggleMute: () => void;
@@ -59,6 +73,11 @@ interface GameHudProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  onSetMapTheme: (theme: MapRenderTheme) => void;
+  onSetNodeSizePreset: (preset: NodeSizePreset) => void;
+  onRotateMap: () => void;
+  onFocusHome: () => void;
+  onMinimapFocus: (wx: number, wy: number) => void;
   onSelectWeapon: (weapon: WeaponId) => void;
   onToggleRally: () => void;
   onClearRallies: () => void;
@@ -124,6 +143,185 @@ const WEAPON_ICON: Record<WeaponId, typeof Flame> = {
   frenzy: Shield,
 };
 
+function TacticalMinimap({
+  hud,
+  playerColorId,
+  label,
+  homeTitle,
+  hideTitle,
+  onFocusPoint,
+  onFocusHome,
+  onClose,
+}: {
+  hud: HudSnapshot;
+  playerColorId: string;
+  label: string;
+  homeTitle: string;
+  hideTitle: string;
+  onFocusPoint: (wx: number, wy: number) => void;
+  onFocusHome: () => void;
+  onClose: () => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const { worldW, worldH, viewX, viewY, viewW, viewH, nodes, crates } = hud.minimap;
+  const isPortraitMap = worldH > worldW;
+
+  const palette =
+    hud.mapTheme === 'night'
+      ? {
+          frame: 'bg-[#0b1420]/92 border-[#38bdf8] text-[#e2e8f0]',
+          header: 'border-[#38bdf8]/25 text-[#93c5fd]',
+          svgBg: '#09111b',
+          gridStroke: 'rgba(56, 189, 248, 0.16)',
+          viewStroke: '#fde047',
+          viewFill: 'rgba(253, 224, 71, 0.10)',
+          nodeOutline: '#09111b',
+        }
+      : hud.mapTheme === 'blueprint'
+        ? {
+            frame: 'bg-[#0c2d4d]/92 border-[#7dd3fc] text-[#e0f2fe]',
+            header: 'border-[#7dd3fc]/25 text-[#bae6fd]',
+            svgBg: '#0a2540',
+            gridStroke: 'rgba(186, 230, 253, 0.18)',
+            viewStroke: '#ffffff',
+            viewFill: 'rgba(255, 255, 255, 0.12)',
+            nodeOutline: '#0a2540',
+          }
+        : {
+            frame: 'bg-[#f6f5ef]/95 border-[#1f2429] text-[#1f2429]',
+            header: 'border-[#1f2429]/15 text-[#4f5963]',
+            svgBg: '#ede9da',
+            gridStroke: 'rgba(31, 36, 41, 0.12)',
+            viewStroke: '#2563eb',
+            viewFill: 'rgba(37, 99, 235, 0.10)',
+            nodeOutline: '#f6f5ef',
+          };
+
+  const forwardPointer = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    onFocusPoint(nx * worldW, ny * worldH);
+  };
+
+  const clampVx = Math.max(0, Math.min(worldW, viewX));
+  const clampVy = Math.max(0, Math.min(worldH, viewY));
+  const clampVw = Math.max(40, Math.min(worldW - clampVx, viewW));
+  const clampVh = Math.max(40, Math.min(worldH - clampVy, viewH));
+  const dotR = Math.max(18, Math.min(worldW, worldH) * 0.029);
+
+  return (
+    <div
+      className={`pointer-events-auto rounded-xl border-[1.5px] shadow-[2px_2px_0_#1f2429] p-1.5 backdrop-blur-xs select-none ${palette.frame} ${
+        isPortraitMap ? 'w-[84px] sm:w-[96px]' : 'w-[146px] sm:w-[178px]'
+      }`}
+    >
+      <div className={`flex items-center justify-between gap-1 pb-1 mb-1 border-b text-[9px] font-bold ${palette.header}`}>
+        <span className="truncate uppercase tracking-wider">{label}</span>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {hud.supplyCrateCount > 0 && (
+            <span className="inline-flex items-center gap-0.5 px-1 rounded bg-[#f59e0b]/25 text-[#f59e0b] font-mono-num">
+              <Package className="w-2.5 h-2.5" />
+              {hud.supplyCrateCount}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onFocusHome}
+            title={homeTitle}
+            className="w-4 h-4 rounded flex items-center justify-center hover:bg-black/10 cursor-pointer touch-manipulation"
+          >
+            <Compass className="w-2.5 h-2.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title={hideTitle}
+            className="w-4 h-4 rounded flex items-center justify-center hover:bg-black/10 cursor-pointer touch-manipulation"
+          >
+            <X className="w-2.5 h-2.5" />
+          </button>
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${worldW} ${worldH}`}
+        className={`w-full block rounded-md border border-black/20 cursor-crosshair touch-none ${
+          isPortraitMap ? 'max-h-[144px]' : 'max-h-[104px]'
+        }`}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+          forwardPointer(e);
+        }}
+        onPointerMove={(e) => {
+          if (!dragging) return;
+          forwardPointer(e);
+        }}
+        onPointerUp={(e) => {
+          if (dragging) {
+            setDragging(false);
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          }
+        }}
+        onPointerCancel={() => setDragging(false)}
+      >
+        <rect x={0} y={0} width={worldW} height={worldH} fill={palette.svgBg} />
+        <line x1={worldW * 0.5} y1={0} x2={worldW * 0.5} y2={worldH} stroke={palette.gridStroke} strokeWidth={4} />
+        <line x1={0} y1={worldH * 0.5} x2={worldW} y2={worldH * 0.5} stroke={palette.gridStroke} strokeWidth={4} />
+
+        {nodes.map((n, idx) => {
+          const vis = resolveFactionVisual(n.owner, playerColorId);
+          return (
+            <circle
+              key={idx}
+              cx={n.x}
+              cy={n.y}
+              r={dotR}
+              fill={vis.color}
+              stroke={palette.nodeOutline}
+              strokeWidth={6}
+            />
+          );
+        })}
+
+        {crates.map((c, idx) => (
+          <rect
+            key={`crate-${idx}`}
+            x={c.x - 16}
+            y={c.y - 16}
+            width={32}
+            height={32}
+            rx={4}
+            fill="#fbbf24"
+            stroke="#1f2429"
+            strokeWidth={6}
+            transform={`rotate(45 ${c.x} ${c.y})`}
+          />
+        ))}
+
+        <rect
+          x={clampVx}
+          y={clampVy}
+          width={clampVw}
+          height={clampVh}
+          fill={palette.viewFill}
+          stroke={palette.viewStroke}
+          strokeWidth={10}
+          rx={10}
+        />
+      </svg>
+    </div>
+  );
+}
+
+const MAP_THEMES: MapRenderTheme[] = ['paper', 'night', 'blueprint'];
+const NODE_SIZE_PRESETS: NodeSizePreset[] = ['compact', 'normal', 'large'];
+
 export function GameHud({
   meta,
   hud,
@@ -134,6 +332,10 @@ export function GameHud({
   speed,
   muted,
   musicMuted,
+  showMinimap,
+  zenHud,
+  onToggleMinimap,
+  onToggleZenHud,
   onChangeRatio,
   onToggleSpeed,
   onToggleMute,
@@ -144,6 +346,11 @@ export function GameHud({
   onZoomIn,
   onZoomOut,
   onResetZoom,
+  onSetMapTheme,
+  onSetNodeSizePreset,
+  onRotateMap,
+  onFocusHome,
+  onMinimapFocus,
   onSelectWeapon,
   onToggleRally,
   onClearRallies,
@@ -153,6 +360,7 @@ export function GameHud({
   onLaunchFighter,
 }: GameHudProps) {
   const [compactHud, setCompactHud] = useState(false);
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
   const sectorSeed = getSectorSeed(meta.sectorId);
@@ -161,6 +369,33 @@ export function GameHud({
   const hasWaterTerrain =
     meta.terrain?.theme === 'ocean' ||
     (meta.terrain?.rivers && meta.terrain.rivers.length > 0);
+
+  if (zenHud) {
+    return (
+      <div className="fixed inset-0 z-20 pointer-events-none flex items-start justify-end hud-safe-inset">
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          <button
+            type="button"
+            onClick={onToggleZenHud}
+            title={`${t.showHudBtn} (H)`}
+            className="btn-ink-paper min-h-[38px] px-3 rounded-xl sm:rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer touch-manipulation"
+          >
+            <Eye className="w-3.5 h-3.5 text-[#2563eb]" />
+            <span>{t.showHudBtn}</span>
+            <span className="hidden sm:inline text-[#64748b] font-mono-num">(H)</span>
+          </button>
+          <button
+            type="button"
+            onClick={onPause}
+            aria-label={t.pause}
+            className="btn-ink-paper min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl sm:rounded-lg cursor-pointer touch-manipulation"
+          >
+            <Pause className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const totalForce = hud.activeFactions.reduce(
     (sum, f) => sum + (hud.factionUnits[f] ?? 0),
@@ -273,21 +508,27 @@ export function GameHud({
               )}
             </div>
 
-            {/* Single Combined Morale & Weather Line (keeps vertical footprint tiny on mobile) */}
-            {!compactHud && (showMoraleRow || showWeatherRow) && (
+            {/* Single Combined Morale, Overdrive & Weather Line (keeps vertical footprint tiny on mobile) */}
+            {!compactHud && (showMoraleRow || showWeatherRow || hud.overdriveSec > 0) && (
               <div className="mt-0.5 pt-0.5 border-t border-[#1f2429]/12 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono-num">
-                {showMoraleRow ? (
-                  <span className="text-[#4f5963] font-semibold truncate">
-                    <span className={hud.moraleTier > 0 ? 'text-[#d97706]' : 'text-[#94a3b8]'}>
-                      {moraleStarsText}
-                    </span>{' '}
-                    <strong className="text-[#1f2429]">
-                      {moraleBonusPct > 0 ? `+${moraleBonusPct}%` : `${hud.morale}%`}
-                    </strong>
-                  </span>
-                ) : (
-                  <span />
-                )}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {showMoraleRow && (
+                    <span className="text-[#4f5963] font-semibold truncate">
+                      <span className={hud.moraleTier > 0 ? 'text-[#d97706]' : 'text-[#94a3b8]'}>
+                        {moraleStarsText}
+                      </span>{' '}
+                      <strong className="text-[#1f2429]">
+                        {moraleBonusPct > 0 ? `+${moraleBonusPct}%` : `${hud.morale}%`}
+                      </strong>
+                    </span>
+                  )}
+                  {hud.overdriveSec > 0 && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#fef3c7] border border-[#d97706]/50 text-[#b45309] font-bold text-[10px] shrink-0">
+                      <Zap className="w-2.5 h-2.5 fill-[#f59e0b]" />
+                      {t.overdriveTag} {Math.ceil(hud.overdriveSec)}s
+                    </span>
+                  )}
+                </div>
 
                 {showWeatherRow && (
                   <span className="flex items-center gap-1 font-semibold text-[#1f2429] shrink-0">
@@ -329,18 +570,143 @@ export function GameHud({
               ))}
             </div>
 
+            {/* Flexible Map View Controls Popover + Minimap Quick Toggle */}
+            <div className="relative flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMapMenuOpen((v) => !v)}
+                aria-expanded={mapMenuOpen}
+                title={t.mapViewBtn}
+                className={`min-h-[42px] sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                  mapMenuOpen ? 'bg-[#1f2429] text-white' : 'bg-[#f6f5ef] hover:bg-[#efeee6] text-[#1f2429]'
+                }`}
+              >
+                <MapIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">{t.mapViewBtn}</span>
+              </button>
+
+              {mapMenuOpen && (
+                <div className="surface-hud absolute right-0 top-[calc(100%+8px)] w-[250px] sm:w-[272px] rounded-xl p-3 flex flex-col gap-2.5 z-30 shadow-[4px_4px_0_#1f2429]">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#64748b] mb-1">
+                      {t.mapThemeLabel}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {MAP_THEMES.map((theme) => (
+                        <button
+                          key={theme}
+                          type="button"
+                          onClick={() => onSetMapTheme(theme)}
+                          className={`px-1.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer touch-manipulation ${
+                            hud.mapTheme === theme
+                              ? 'bg-[#2563eb] text-white border-[#1f2429]'
+                              : 'bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de]'
+                          }`}
+                        >
+                          {t.mapThemes[theme]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider font-bold text-[#64748b] mb-1">
+                      {t.nodeSizeLabel}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {NODE_SIZE_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => onSetNodeSizePreset(preset)}
+                          className={`px-1.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer touch-manipulation ${
+                            hud.nodeSizePreset === preset
+                              ? 'bg-[#1f2429] text-white border-[#1f2429]'
+                              : 'bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de]'
+                          }`}
+                        >
+                          {t.nodeSizes[preset]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#1f2429]/12">
+                    <button
+                      type="button"
+                      onClick={onRotateMap}
+                      className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 cursor-pointer touch-manipulation ${
+                        hud.isPortraitRotated
+                          ? 'bg-[#0284c7] text-white border-[#1f2429]'
+                          : 'bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de]'
+                      }`}
+                    >
+                      <RotateCw className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{t.rotateMapBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onFocusHome();
+                        setMapMenuOpen(false);
+                      }}
+                      className="px-2 py-1.5 rounded-lg text-[11px] font-bold border bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de] flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
+                    >
+                      <Compass className="w-3 h-3 shrink-0 text-[#2563eb]" />
+                      <span className="truncate">{t.centerHomeBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetZoom();
+                        setMapMenuOpen(false);
+                      }}
+                      className="px-2 py-1.5 rounded-lg text-[11px] font-bold border bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de] flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
+                    >
+                      <Maximize2 className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{t.fitMapBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleMinimap}
+                      className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 cursor-pointer touch-manipulation ${
+                        showMinimap
+                          ? 'bg-[#2563eb] text-white border-[#1f2429]'
+                          : 'bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de]'
+                      }`}
+                    >
+                      <MapIcon className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{t.minimapToggleBtn}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapMenuOpen(false);
+                      onToggleZenHud();
+                    }}
+                    className="w-full px-2 py-1.5 rounded-lg text-[11px] font-bold border bg-[#eae8de] hover:bg-[#dfddd2] text-[#1f2429] border-[#1f2429]/25 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+                  >
+                    <EyeOff className="w-3 h-3 shrink-0" />
+                    <span>{t.zenHudBtn}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Zoom Controls (- / 1.4x / +) */}
             <div className="surface-hud flex items-center rounded-xl sm:rounded-lg p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={onZoomOut}
-                disabled={hud.zoom <= 1.02}
+                disabled={hud.zoom <= 0.84}
                 aria-label={language === 'vi' ? 'Thu nhỏ bản đồ' : 'Zoom out'}
-                className="min-h-[38px] min-w-[34px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
+                className="min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              {hud.zoom > 1.05 && (
+              {Math.abs(hud.zoom - 1) > 0.04 && (
                 <button
                   type="button"
                   onClick={onResetZoom}
@@ -353,9 +719,9 @@ export function GameHud({
               <button
                 type="button"
                 onClick={onZoomIn}
-                disabled={hud.zoom >= 2.38}
+                disabled={hud.zoom >= 2.58}
                 aria-label={language === 'vi' ? 'Phóng to bản đồ' : 'Zoom in'}
-                className="min-h-[38px] min-w-[34px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
+                className="min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -575,6 +941,22 @@ export function GameHud({
 
       {/* Bottom Perimeter Thumb Dock */}
       <div className="flex flex-col gap-1.5 sm:gap-2">
+        {/* Interactive Tactical Minimap (bottom-left above dock, toggleable via N or Map menu) */}
+        {showMinimap && hud.minimap.nodes.length > 0 && (
+          <div className="flex items-end justify-start">
+            <TacticalMinimap
+              hud={hud}
+              playerColorId={playerColorId}
+              label={t.mapViewBtn}
+              homeTitle={t.centerHomeBtn}
+              hideTitle={t.minimapToggleBtn}
+              onFocusPoint={onMinimapFocus}
+              onFocusHome={onFocusHome}
+              onClose={onToggleMinimap}
+            />
+          </div>
+        )}
+
         {/* Mobile Compact Air Force + Marching Formation Strip */}
         <div className="flex sm:hidden items-center justify-end gap-1.5">
           <button

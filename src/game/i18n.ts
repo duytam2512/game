@@ -1,4 +1,4 @@
-import { Difficulty, Language, MapSize, MapStyle, NodeKind, SkirmishTerrainPreset, TerrainZoneKind } from './types';
+import { Difficulty, Language, MapRenderTheme, MapSize, MapStyle, NodeKind, NodeSizePreset, SkirmishTerrainPreset, TerrainZoneKind } from './types';
 
 export interface Translations {
   subtitle: string;
@@ -169,6 +169,25 @@ export interface Translations {
   terrainDescs: Record<TerrainZoneKind, string>;
   skirmishTerrainLabel: string;
   skirmishTerrains: Record<SkirmishTerrainPreset, string>;
+  mapViewBtn: string;
+  mapThemeLabel: string;
+  mapThemes: Record<MapRenderTheme, string>;
+  nodeSizeLabel: string;
+  nodeSizes: Record<NodeSizePreset, string>;
+  rotateMapBtn: string;
+  centerHomeBtn: string;
+  fitMapBtn: string;
+  minimapToggleBtn: string;
+  zenHudBtn: string;
+  showHudBtn: string;
+  overdriveTag: string;
+  skirmishEnergyLabel: string;
+  skirmishEnergyStandard: string;
+  skirmishEnergyHigh: string;
+  skirmishCratesLabel: string;
+  cratesOn: string;
+  cratesOff: string;
+  randomMapBtn: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -401,6 +420,33 @@ export const I18N: Record<Language, Translations> = {
       river: 'Sông & Cầu',
       all: 'Tổng hợp (Sông + Địa hình)',
     },
+    mapViewBtn: 'Bản đồ',
+    mapThemeLabel: 'Giao diện bản đồ',
+    mapThemes: {
+      paper: 'Giấy sáng',
+      night: 'Radar đêm',
+      blueprint: 'Bản vẽ xanh',
+    },
+    nodeSizeLabel: 'Cỡ nhà',
+    nodeSizes: {
+      compact: 'Nhỏ',
+      normal: 'Chuẩn',
+      large: 'Lớn',
+    },
+    rotateMapBtn: 'Xoay 90°',
+    centerHomeBtn: 'Về căn cứ (C)',
+    fitMapBtn: 'Toàn cảnh (0)',
+    minimapToggleBtn: 'Bản đồ nhỏ (N)',
+    zenHudBtn: 'Ẩn bớt HUD (H)',
+    showHudBtn: 'Mở HUD',
+    overdriveTag: 'Siêu tốc',
+    skirmishEnergyLabel: 'Năng lượng khởi đầu',
+    skirmishEnergyStandard: 'Chuẩn (45⚡)',
+    skirmishEnergyHigh: 'Tổng lực (85⚡)',
+    skirmishCratesLabel: 'Hòm tiếp tế trên bản đồ',
+    cratesOn: 'Bật (Rơi định kỳ)',
+    cratesOff: 'Tắt',
+    randomMapBtn: 'Ngẫu nhiên',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -631,6 +677,33 @@ export const I18N: Record<Language, Translations> = {
       river: 'River & Bridges',
       all: 'Combined (Rivers + Terrain)',
     },
+    mapViewBtn: 'Map View',
+    mapThemeLabel: 'Map Style',
+    mapThemes: {
+      paper: 'Atlas Paper',
+      night: 'Night Radar',
+      blueprint: 'Blueprint',
+    },
+    nodeSizeLabel: 'Base Scale',
+    nodeSizes: {
+      compact: 'Compact',
+      normal: 'Standard',
+      large: 'Large',
+    },
+    rotateMapBtn: 'Rotate 90°',
+    centerHomeBtn: 'Home Base (C)',
+    fitMapBtn: 'Fit Map (0)',
+    minimapToggleBtn: 'Minimap (N)',
+    zenHudBtn: 'Zen View (H)',
+    showHudBtn: 'Show HUD',
+    overdriveTag: 'Overdrive',
+    skirmishEnergyLabel: 'Starting Energy',
+    skirmishEnergyStandard: 'Standard (45⚡)',
+    skirmishEnergyHigh: 'High Command (85⚡)',
+    skirmishCratesLabel: 'Battlefield Supply Drops',
+    cratesOn: 'Enabled (Periodic)',
+    cratesOff: 'Disabled',
+    randomMapBtn: 'Random',
   },
 };
 

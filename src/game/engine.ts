@@ -24,11 +24,13 @@ import {
   GameSpeed,
   HudSnapshot,
   LEVEL_MULTIPLIER,
+  MapRenderTheme,
   MapTerrain,
   MarchFormation,
   NODE_KIND_TO_LOGO_INDEX,
   NODE_STATS,
   NodeBlueprint,
+  NodeSizePreset,
   Particle,
   PendingDispatch,
   PlayerUpgrades,
@@ -36,6 +38,8 @@ import {
   ScorchMark,
   Shockwave,
   SquadUnit,
+  SupplyCrate,
+  SupplyCrateKind,
   TerrainZoneKind,
   UPGRADE_COST,
   WEAPON_DEFS,
@@ -168,15 +172,37 @@ export class PointWarEngine {
   private userPanY = 0;
   private mobileVisualBoost = 1;
   private isPortraitRotated = false;
+  private manualPortraitOverride: boolean | null = null;
+  private mapTheme: MapRenderTheme = 'paper';
+  private nodeSizePreset: NodeSizePreset = 'normal';
   private devicePresetId: DevicePresetId = 'auto';
   private orientationPreference: OrientationPreference = 'auto';
   private resizeTimerId: number | null = null;
   private offsetX = 0;
   private offsetY = 0;
 
-  // Background texture
+  // Background texture & cached ground layer
   private bgImage: HTMLImageElement | null = null;
   private bgLoaded = false;
+  private bgCacheCanvas: HTMLCanvasElement | null = null;
+  private bgCacheKey = '';
+
+  // Supply crates & tactical overdrive buff
+  private crates: SupplyCrate[] = [];
+  private nextCrateId = 1;
+  private cratesEnabled = true;
+  private crateSpawnTimer = 8;
+  private playerOverdriveSec = 0;
+  private enemyOverdriveSec: Partial<Record<FactionId, number>> = {};
+
+  // Keyboard pan & double-tap smart zoom tracking
+  private arrowKeysHeld: Set<string> = new Set();
+  private lastEmptyTapTime = 0;
+  private lastEmptyTapX = 0;
+  private lastEmptyTapY = 0;
+  private emptyPointerDownClientX = 0;
+  private emptyPointerDownClientY = 0;
+  private emptyPointerDidMove = false;
 
   // Mode & state
   private isDemo = true;
@@ -504,11 +530,14 @@ export class PointWarEngine {
     this.canvas.removeEventListener('wheel', this.handleWheel);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.terrainCacheCanvas = null;
+    this.bgCacheCanvas = null;
     this.waterMask = null;
     this.terrainZoneMask = null;
     this.aircraft = [];
     this.parachutes = [];
     this.aaTracers = [];
+    this.crates = [];
+    this.arrowKeysHeld.clear();
     this.nodeById.clear();
     this.clashGrid.clear();
   }
@@ -536,6 +565,7 @@ export class PointWarEngine {
 
   private handleWindowBlur = () => {
     this.shiftHeld = false;
+    this.arrowKeysHeld.clear();
     this.isDragging = false;
     this.isBoxSelecting = false;
     this.boxSelectActive = false;
@@ -553,6 +583,17 @@ export class PointWarEngine {
     if (this.isDemo || this.paused || this.matchEnded) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
+    if (
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ArrowDown'
+    ) {
+      e.preventDefault();
+      this.arrowKeysHeld.add(e.key);
+      return;
+    }
+
     const k = e.key.toLowerCase();
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -569,10 +610,12 @@ export class PointWarEngine {
       this.toggleAirMode();
     } else if (k === 'g') {
       this.launchFighterPatrol();
+    } else if (k === 'c') {
+      this.focusPlayerHome();
     } else if (e.key === '=' || e.key === '+') {
-      this.stepZoom(0.32);
+      this.stepZoom(0.28);
     } else if (e.key === '-' || e.key === '_') {
-      this.stepZoom(-0.32);
+      this.stepZoom(-0.28);
     } else if (e.key === '0') {
       this.resetViewZoom();
     }
@@ -582,6 +625,7 @@ export class PointWarEngine {
     if (e.key === 'Shift') {
       this.shiftHeld = false;
     }
+    this.arrowKeysHeld.delete(e.key);
   };
 
   private handleContextMenu = (e: MouseEvent) => {
@@ -605,8 +649,40 @@ export class PointWarEngine {
     return this.viewWidth < 768 || this.viewHeight < 520;
   }
 
+  private getNodeSizeScale(): number {
+    return this.nodeSizePreset === 'compact' ? 0.86 : this.nodeSizePreset === 'large' ? 1.18 : 1;
+  }
+
   private getVisualRadius(node: GameNode): number {
-    return node.radius * this.mobileVisualBoost;
+    return node.radius * this.mobileVisualBoost * this.getNodeSizeScale();
+  }
+
+  setMapTheme(theme: MapRenderTheme) {
+    if (this.mapTheme === theme) return;
+    this.mapTheme = theme;
+    this.bgCacheKey = '';
+    this.rebuildTerrainCaches();
+    if (!this.isDemo) {
+      audio.playSelect();
+      this.emitHudNow();
+    }
+  }
+
+  setNodeSizePreset(preset: NodeSizePreset) {
+    if (this.nodeSizePreset === preset) return;
+    this.nodeSizePreset = preset;
+    if (!this.isDemo) {
+      audio.playSelect();
+      this.emitHudNow();
+    }
+  }
+
+  toggleMatchOrientation() {
+    if (this.isDemo) return;
+    this.manualPortraitOverride = !this.isPortraitRotated;
+    this.resize();
+    audio.playSelect();
+    this.emitHudNow();
   }
 
   private cloneTerrain(terrain?: MapTerrain): MapTerrain | undefined {
@@ -677,7 +753,9 @@ export class PointWarEngine {
   private applyPortraitOrientation(availW: number, availH: number) {
     const hasLandmasses = Boolean(this.terrain?.landmasses && this.terrain.landmasses.length > 0);
     let wantPortrait = false;
-    if (!hasLandmasses) {
+    if (this.manualPortraitOverride !== null) {
+      wantPortrait = this.manualPortraitOverride;
+    } else if (!hasLandmasses) {
       if (this.orientationPreference === 'landscape') {
         wantPortrait = false;
       } else if (this.orientationPreference === 'portrait') {
@@ -701,6 +779,17 @@ export class PointWarEngine {
       n.y = ny;
       if (typeof n.turretAngle === 'number') {
         n.turretAngle = rotAngle(n.turretAngle);
+      }
+    }
+
+    if (this.terrain?.landmasses) {
+      for (const land of this.terrain.landmasses) {
+        for (const pt of land.points) {
+          const nx = tx(pt.x, pt.y);
+          const ny = ty(pt.x, pt.y);
+          pt.x = nx;
+          pt.y = ny;
+        }
       }
     }
 
@@ -736,6 +825,41 @@ export class PointWarEngine {
         z.y = ny;
         z.angle = rotAngle(z.angle);
       }
+    }
+
+    for (const cr of this.crates) {
+      const nx = tx(cr.x, cr.y);
+      const ny = ty(cr.x, cr.y);
+      cr.x = nx;
+      cr.y = ny;
+    }
+
+    for (const m of this.landmines) {
+      const nx = tx(m.x, m.y);
+      const ny = ty(m.x, m.y);
+      m.x = nx;
+      m.y = ny;
+    }
+
+    for (const ez of this.empZones) {
+      const nx = tx(ez.x, ez.y);
+      const ny = ty(ez.x, ez.y);
+      ez.x = nx;
+      ez.y = ny;
+    }
+
+    for (const fz of this.frenzyZones) {
+      const nx = tx(fz.x, fz.y);
+      const ny = ty(fz.x, fz.y);
+      fz.x = nx;
+      fz.y = ny;
+    }
+
+    for (const st of this.incomingWeaponStrikes) {
+      const nx = tx(st.x, st.y);
+      const ny = ty(st.x, st.y);
+      st.x = nx;
+      st.y = ny;
     }
 
     for (const ac of this.aircraft) {
@@ -897,14 +1021,19 @@ export class PointWarEngine {
   }
 
   private applyViewTransform() {
-    this.userZoom = Math.max(1, Math.min(2.4, this.userZoom));
-    if (this.userZoom <= 1.01) {
+    this.userZoom = Math.max(0.82, Math.min(2.6, this.userZoom));
+    if (this.userZoom >= 0.985 && this.userZoom <= 1.015) {
       this.userZoom = 1;
       this.userPanX = 0;
       this.userPanY = 0;
+    } else if (this.userZoom < 1) {
+      const maxPanX = 90;
+      const maxPanY = 80;
+      this.userPanX = Math.max(-maxPanX, Math.min(maxPanX, this.userPanX));
+      this.userPanY = Math.max(-maxPanY, Math.min(maxPanY, this.userPanY));
     } else {
-      const maxPanX = this.viewWidth * 0.45 * (this.userZoom - 1) + 40;
-      const maxPanY = this.viewHeight * 0.45 * (this.userZoom - 1) + 40;
+      const maxPanX = this.viewWidth * 0.5 * (this.userZoom - 1) + 72;
+      const maxPanY = this.viewHeight * 0.5 * (this.userZoom - 1) + 72;
       this.userPanX = Math.max(-maxPanX, Math.min(maxPanX, this.userPanX));
       this.userPanY = Math.max(-maxPanY, Math.min(maxPanY, this.userPanY));
     }
@@ -928,13 +1057,13 @@ export class PointWarEngine {
     const worldX = (sx - this.offsetX) / prevScale;
     const worldY = (sy - this.offsetY) / prevScale;
 
-    const clampedZoom = Math.max(1, Math.min(2.4, nextZoom));
+    const clampedZoom = Math.max(0.82, Math.min(2.6, nextZoom));
     const nextScale = this.baseScale * clampedZoom;
     const cx = this.viewWidth * 0.5;
     const cy = this.viewHeight * 0.5;
 
     this.userZoom = clampedZoom;
-    if (clampedZoom <= 1.01) {
+    if (clampedZoom >= 0.985 && clampedZoom <= 1.015) {
       this.userZoom = 1;
       this.userPanX = 0;
       this.userPanY = 0;
@@ -965,6 +1094,36 @@ export class PointWarEngine {
     this.userPanY = 0;
     this.applyViewTransform();
     this.emitHudNow();
+  }
+
+  focusWorldPoint(wx: number, wy: number, targetZoom?: number) {
+    if (this.isDemo) return;
+    const nextZoom =
+      typeof targetZoom === 'number'
+        ? Math.max(0.82, Math.min(2.6, targetZoom))
+        : Math.max(1.22, this.userZoom);
+    const cx = this.viewWidth * 0.5;
+    const cy = this.viewHeight * 0.5;
+    this.userZoom = nextZoom;
+    const nextScale = this.baseScale * nextZoom;
+    const baseOffsetAtZoomX = cx + (this.baseOffsetX - cx) * nextZoom;
+    const baseOffsetAtZoomY = cy + (this.baseOffsetY - cy) * nextZoom;
+    this.userPanX = cx - wx * nextScale - baseOffsetAtZoomX;
+    this.userPanY = cy - wy * nextScale - baseOffsetAtZoomY;
+    this.applyViewTransform();
+    this.emitHudNow();
+  }
+
+  focusPlayerHome() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    const home = this.nodes
+      .filter((n) => n.owner === 'player')
+      .sort((a, b) => b.units - a.units)[0];
+    if (!home) return;
+    home.pulseScale = 1.2;
+    this.focusWorldPoint(home.x, home.y, 1.55);
+    this.spawnShockwave(home.x, home.y, home.radius + 32, '#93c5fd', 2.2);
+    audio.playSelect();
   }
 
   resize() {
@@ -1255,6 +1414,19 @@ export class PointWarEngine {
       return;
     }
 
+    if (e.button === 1) {
+      e.preventDefault();
+      this.activePointerId = e.pointerId;
+      this.isPanningView = true;
+      this.isDragging = false;
+      this.isBoxSelecting = false;
+      this.boxSelectActive = false;
+      this.lastPanClientX = e.clientX;
+      this.lastPanClientY = e.clientY;
+      this.emptyPointerDidMove = true;
+      return;
+    }
+
     const hit = this.findNodeAt(pt.x, pt.y, 18);
 
     // If Rally Supply Line mode is armed (or Alt-clicking a target with selection), link selected nodes to target
@@ -1310,10 +1482,13 @@ export class PointWarEngine {
       this.isPanningView = false;
       this.emitHudNow();
     } else {
-      // Empty ground: clear selection; allow marquee box-select at 1x (or Shift+drag), or 1-finger pan when zoomed
+      // Empty ground: clear selection; allow Alt+drag or zoomed 1-finger pan, or marquee box-select
       this.selectedIds.clear();
       this.isDragging = false;
-      if (this.userZoom > 1.03 && !this.shiftHeld) {
+      this.emptyPointerDownClientX = e.clientX;
+      this.emptyPointerDownClientY = e.clientY;
+      this.emptyPointerDidMove = false;
+      if ((e.altKey || this.userZoom > 1.03) && !this.shiftHeld) {
         this.isPanningView = true;
         this.isBoxSelecting = false;
         this.boxSelectActive = false;
@@ -1354,8 +1529,14 @@ export class PointWarEngine {
       if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
       const dx = e.clientX - this.lastPanClientX;
       const dy = e.clientY - this.lastPanClientY;
+      if (Math.hypot(e.clientX - this.emptyPointerDownClientX, e.clientY - this.emptyPointerDownClientY) > 7) {
+        this.emptyPointerDidMove = true;
+      }
       this.lastPanClientX = e.clientX;
       this.lastPanClientY = e.clientY;
+      if (this.userZoom >= 0.985 && this.userZoom <= 1.015) {
+        this.userZoom = 1.15;
+      }
       this.userPanX += dx;
       this.userPanY += dy;
       this.applyViewTransform();
@@ -1457,6 +1638,9 @@ export class PointWarEngine {
       if (this.activePointerId === null || e.pointerId === this.activePointerId) {
         this.isPanningView = false;
         this.activePointerId = null;
+        if (!this.emptyPointerDidMove && !this.paused && !this.matchEnded) {
+          this.handleEmptyGroundTap(e.clientX, e.clientY);
+        }
       }
       return;
     }
@@ -1488,6 +1672,8 @@ export class PointWarEngine {
         if (count > 0) {
           audio.playChainLink(Math.min(count, 6));
         }
+      } else if (!this.boxSelectActive && !this.paused && !this.matchEnded) {
+        this.handleEmptyGroundTap(e.clientX, e.clientY);
       }
       this.isBoxSelecting = false;
       this.boxSelectActive = false;
@@ -2092,6 +2278,28 @@ export class PointWarEngine {
     return resolveFactionVisual(faction, this.playerColorId);
   }
 
+  private handleEmptyGroundTap(clientX: number, clientY: number) {
+    const now = performance.now();
+    if (
+      now - this.lastEmptyTapTime < 340 &&
+      Math.hypot(clientX - this.lastEmptyTapX, clientY - this.lastEmptyTapY) < 26
+    ) {
+      this.lastEmptyTapTime = 0;
+      const rect = this.canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      if (Math.abs(this.userZoom - 1) > 0.14) {
+        this.resetViewZoom();
+      } else {
+        this.zoomAroundScreenPoint(1.65, sx, sy, 0, 0);
+      }
+      return;
+    }
+    this.lastEmptyTapTime = now;
+    this.lastEmptyTapX = clientX;
+    this.lastEmptyTapY = clientY;
+  }
+
   startDemo() {
     this.isDemo = true;
     this.paused = false;
@@ -2101,6 +2309,8 @@ export class PointWarEngine {
     this.userZoom = 1;
     this.userPanX = 0;
     this.userPanY = 0;
+    this.manualPortraitOverride = null;
+    this.arrowKeysHeld.clear();
     this.activePointers.clear();
     this.isPinching = false;
     this.isTouchPinching = false;
@@ -2117,6 +2327,10 @@ export class PointWarEngine {
     this.empZones = [];
     this.frenzyZones = [];
     this.landmines = [];
+    this.crates = [];
+    this.cratesEnabled = false;
+    this.playerOverdriveSec = 0;
+    this.enemyOverdriveSec = {};
     this.incomingWeaponStrikes = [];
     this.captureComboCount = 0;
     this.captureComboTimer = 0;
@@ -2130,6 +2344,7 @@ export class PointWarEngine {
     this.isBoxSelecting = false;
     this.boxSelectActive = false;
     this.airstrikeQueue = [];
+    this.bgCacheKey = '';
     this.initWeatherForMatch(undefined);
     this.resize();
   }
@@ -2140,6 +2355,8 @@ export class PointWarEngine {
     this.matchEnded = false;
     this.difficulty = meta.difficulty;
     this.matchSeed = getSectorSeed(meta.sectorId);
+    this.manualPortraitOverride = null;
+    this.arrowKeysHeld.clear();
 
     let resolvedTerrain = meta.terrain;
     if (
@@ -2188,9 +2405,15 @@ export class PointWarEngine {
     this.aircraft = [];
     this.parachutes = [];
     this.aaTracers = [];
+    this.crates = [];
+    this.cratesEnabled = meta.skirmishConfig?.enableCrates ?? true;
+    this.crateSpawnTimer = 7.5;
+    this.playerOverdriveSec = 0;
+    this.enemyOverdriveSec = {};
     this.hitstop = 0;
     this.shakeIntensity = 0;
-    this.weaponEnergy = 45 + (this.playerUpgrades.weapons ?? 0) * 6;
+    const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 85 : 45;
+    this.weaponEnergy = Math.min(this.maxWeaponEnergy, baseEnergy + (this.playerUpgrades.weapons ?? 0) * 6);
     this.activeWeapon = null;
     this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
     this.laserBeams = [];
@@ -2202,6 +2425,7 @@ export class PointWarEngine {
     this.captureComboTimer = 0;
     this.moralePoints = 0;
     this.airstrikeQueue = [];
+    this.bgCacheKey = '';
 
     this.loadNodes(blueprints, false);
     this.initWeatherForMatch(meta);
@@ -2559,12 +2783,14 @@ export class PointWarEngine {
     const formationPowerBonus =
       formation === 'arrow' ? 1.1 : formation === 'squad' ? 1.08 : 1.0;
 
+    const overdriveMult = this.isFactionOverdrive(src.owner) ? 1.22 : 1;
     const speedMult =
       (!this.isDemo && src.owner === 'player'
         ? 1 + this.playerUpgrades.speed * 0.07
         : 1) *
       morale.speed *
-      formationSpeedBonus;
+      formationSpeedBonus *
+      overdriveMult;
     const speed = BASE_UNIT_SPEED * stats.speedMult * speedMult;
 
     // Longitudinal cadence between successive formation ranks so rows stay evenly spaced
@@ -2591,7 +2817,7 @@ export class PointWarEngine {
       totalUnits: count,
       spawnedUnits: 0,
       speed,
-      power: stats.powerMult * morale.power * formationPowerBonus,
+      power: stats.powerMult * morale.power * formationPowerBonus * overdriveMult,
       shape: stats.unitShape,
       formation,
       interval: intervalBase,
@@ -2889,6 +3115,25 @@ export class PointWarEngine {
 
       this.ambientTime += rawDt;
 
+      // Smooth arrow-key tactical camera pan
+      if (!this.isDemo && !this.paused && !this.matchEnded && this.arrowKeysHeld.size > 0) {
+        let panDx = 0;
+        let panDy = 0;
+        if (this.arrowKeysHeld.has('ArrowLeft')) panDx += 1;
+        if (this.arrowKeysHeld.has('ArrowRight')) panDx -= 1;
+        if (this.arrowKeysHeld.has('ArrowUp')) panDy += 1;
+        if (this.arrowKeysHeld.has('ArrowDown')) panDy -= 1;
+        if (panDx !== 0 || panDy !== 0) {
+          if (this.userZoom >= 0.985 && this.userZoom <= 1.015) {
+            this.userZoom = 1.24;
+          }
+          const panSpeed = 480 * rawDt;
+          this.userPanX += panDx * panSpeed;
+          this.userPanY += panDy * panSpeed;
+          this.applyViewTransform();
+        }
+      }
+
       if (!this.paused) {
         if (this.hitstop > 0) {
           this.hitstop = Math.max(0, this.hitstop - rawDt);
@@ -3166,9 +3411,10 @@ export class PointWarEngine {
       const inFrenzy = this.isPointInFrenzyZone(u.x, u.y, u.owner);
       if (inFrenzy) u.buffed = true;
       const frenzySpeedFactor = inFrenzy ? 1.38 : u.buffed ? 1.2 : 1;
+      const overdriveFactor = this.isFactionOverdrive(u.owner) ? 1.22 : 1;
       const speedFactor = empFrozen
         ? 0.12
-        : waterFactor * terrainSpeedFactor * weatherFactor * frenzySpeedFactor;
+        : waterFactor * terrainSpeedFactor * weatherFactor * frenzySpeedFactor * overdriveFactor;
       u.angle = desiredAngle;
       u.vx = Math.cos(desiredAngle) * u.speed * speedFactor;
       u.vy = Math.sin(desiredAngle) * u.speed * speedFactor;
@@ -3266,11 +3512,12 @@ export class PointWarEngine {
       this.units.length = write;
     }
 
-    // 4.5 Long-range Artillery, Heavy Mortars, Laser Prisms, Weapons & Air Force
+    // 4.5 Long-range Artillery, Heavy Mortars, Laser Prisms, Weapons, Supply Crates & Air Force
     if (!this.matchEnded) {
       this.updateArtilleryNodes(dt, realDt);
       this.updateLaserTowers(dt);
       this.updateWeapons(dt, realDt);
+      this.updateSupplyCrates(dt);
     }
     this.updateAirForce(dt, realDt);
     this.updateArtilleryShells(dt);
@@ -3937,6 +4184,14 @@ export class PointWarEngine {
           ? this.nodeById.get(Array.from(this.selectedIds)[0]) ?? null
           : null;
 
+    const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
+    const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
+    const safeScale = Math.max(0.05, this.scale);
+    const viewX = (0 - this.offsetX) / safeScale;
+    const viewY = (0 - this.offsetY) / safeScale;
+    const viewW = this.viewWidth / safeScale;
+    const viewH = this.viewHeight / safeScale;
+
     this.callbacks.onHudUpdate({
       elapsedSec: this.elapsedSec,
       factionUnits,
@@ -3964,6 +4219,29 @@ export class PointWarEngine {
       airMode: this.airMode,
       fighterCooldown: this.fighterCooldown,
       activeAircraftCount: this.aircraft.length,
+      mapTheme: this.mapTheme,
+      nodeSizePreset: this.nodeSizePreset,
+      isPortraitRotated: this.isPortraitRotated,
+      overdriveSec: Math.ceil(this.playerOverdriveSec),
+      supplyCrateCount: this.crates.length,
+      minimap: {
+        worldW: wW,
+        worldH: wH,
+        viewX,
+        viewY,
+        viewW,
+        viewH,
+        nodes: this.nodes.map((n) => ({
+          x: Math.round(n.x),
+          y: Math.round(n.y),
+          owner: n.owner,
+        })),
+        crates: this.crates.map((c) => ({
+          x: Math.round(c.x),
+          y: Math.round(c.y),
+          kind: c.kind,
+        })),
+      },
       inspectedNode: inspectCandidate
         ? {
             kind: inspectCandidate.kind,
@@ -4048,6 +4326,162 @@ export class PointWarEngine {
       return base * highlandMult * (1 + bonus);
     }
     return base * highlandMult;
+  }
+
+  private isFactionOverdrive(faction: FactionId): boolean {
+    if (faction === 'neutral') return false;
+    if (faction === 'player') return this.playerOverdriveSec > 0;
+    return (this.enemyOverdriveSec[faction] ?? 0) > 0;
+  }
+
+  private updateSupplyCrates(dt: number) {
+    if (this.playerOverdriveSec > 0) {
+      this.playerOverdriveSec = Math.max(0, this.playerOverdriveSec - dt);
+    }
+    for (const f of ['crimson', 'amber', 'emerald'] as FactionId[]) {
+      const rem = this.enemyOverdriveSec[f] ?? 0;
+      if (rem > 0) {
+        this.enemyOverdriveSec[f] = Math.max(0, rem - dt);
+      }
+    }
+
+    if (this.isDemo || !this.cratesEnabled || this.matchEnded) return;
+
+    // Periodic drop in contested mid-lane territory
+    this.crateSpawnTimer -= dt;
+    if (this.crateSpawnTimer <= 0 && this.crates.length < 3) {
+      this.crateSpawnTimer = 13.5 + Math.random() * 5.5;
+      const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
+      const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
+
+      let chosenX: number | null = null;
+      let chosenY: number | null = null;
+
+      for (let attempt = 0; attempt < 22; attempt++) {
+        let cx = wW * (0.22 + Math.random() * 0.56);
+        let cy = wH * (0.22 + Math.random() * 0.56);
+        if (this.nodes.length >= 2) {
+          const a = this.nodes[Math.floor(Math.random() * this.nodes.length)];
+          const b = this.nodes[Math.floor(Math.random() * this.nodes.length)];
+          if (a.id !== b.id && a.owner !== b.owner) {
+            const t = 0.35 + Math.random() * 0.3;
+            cx = a.x + (b.x - a.x) * t + (Math.random() - 0.5) * 44;
+            cy = a.y + (b.y - a.y) * t + (Math.random() - 0.5) * 44;
+          }
+        }
+        if (cx < 80 || cx > wW - 80 || cy < 80 || cy > wH - 80) continue;
+        if (this.isPointInWater(cx, cy)) continue;
+        const nearNode = this.nodes.some((n) => Math.hypot(n.x - cx, n.y - cy) < n.radius + 46);
+        const nearCrate = this.crates.some((c) => Math.hypot(c.x - cx, c.y - cy) < 95);
+        if (!nearNode && !nearCrate) {
+          chosenX = cx;
+          chosenY = cy;
+          break;
+        }
+      }
+
+      if (chosenX !== null && chosenY !== null) {
+        const kinds: SupplyCrateKind[] = ['energy', 'reinforce', 'morale', 'overdrive'];
+        const kind = kinds[Math.floor(Math.random() * kinds.length)];
+        this.crates.push({
+          id: this.nextCrateId++,
+          x: chosenX,
+          y: chosenY,
+          kind,
+          life: 0,
+          maxLife: 24,
+          bobPhase: Math.random() * Math.PI * 2,
+        });
+        this.spawnShockwave(chosenX, chosenY, 44, '#f59e0b', 2.2);
+        this.spawnCallout(chosenX, chosenY - 18, 'SUPPLY!', '#fde047');
+        audio.playCrateDrop();
+      }
+    }
+
+    // Update crate lifetime & check squad collection
+    for (let i = this.crates.length - 1; i >= 0; i--) {
+      const c = this.crates[i];
+      c.life += dt;
+      if (c.life >= c.maxLife) {
+        this.crates.splice(i, 1);
+        continue;
+      }
+      if (c.life < 0.7) continue; // still parachuting down
+
+      let collector: FactionId | null = null;
+      for (let ui = 0; ui < this.units.length; ui++) {
+        const u = this.units[ui];
+        if (!u.alive || u.owner === 'neutral') continue;
+        const dx = u.x - c.x;
+        const dy = u.y - c.y;
+        if (dx * dx + dy * dy <= 24 * 24) {
+          collector = u.owner;
+          break;
+        }
+      }
+
+      if (collector) {
+        this.collectSupplyCrate(c, collector);
+        this.crates.splice(i, 1);
+      }
+    }
+  }
+
+  private collectSupplyCrate(crate: SupplyCrate, owner: FactionId) {
+    const vis = this.getFactionVisual(owner);
+    this.spawnShockwave(crate.x, crate.y, 58, vis.bright, 2.8);
+    this.spawnBurst(crate.x, crate.y, 16, '#fde047', 110);
+
+    if (owner === 'player') {
+      audio.playCratePickup();
+      if (crate.kind === 'energy') {
+        this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + 28);
+        this.spawnCallout(crate.x, crate.y - 16, '+28⚡ ENERGY', '#38bdf8');
+      } else if (crate.kind === 'reinforce') {
+        const nearest = this.nodes
+          .filter((n) => n.owner === 'player')
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - crate.x, a.y - crate.y) - Math.hypot(b.x - crate.x, b.y - crate.y)
+          )[0];
+        if (nearest) {
+          nearest.units = Math.min(this.getNodeCap(nearest) + 20, nearest.units + 12);
+          nearest.pulseScale = 1.24;
+          this.spawnShockwave(nearest.x, nearest.y, nearest.radius + 30, vis.bright, 2.4);
+          this.spawnCallout(nearest.x, nearest.y - nearest.radius - 10, '+12 UNITS', '#93c5fd');
+        }
+        this.spawnCallout(crate.x, crate.y - 16, '+12 TROOPS', '#93c5fd');
+      } else if (crate.kind === 'morale') {
+        this.moralePoints = Math.min(100, this.moralePoints + 24);
+        for (const u of this.units) {
+          if (u.alive && u.owner === 'player') u.buffed = true;
+        }
+        this.spawnCallout(crate.x, crate.y - 16, '+24 MORALE!', '#fde047');
+      } else {
+        this.playerOverdriveSec = Math.max(this.playerOverdriveSec, 8.5);
+        this.spawnCallout(crate.x, crate.y - 16, 'OVERDRIVE 8s!', '#fb923c');
+      }
+      this.emitHudNow();
+    } else {
+      const brain = this.aiBrains.find((b) => b.faction === owner);
+      if (crate.kind === 'energy' && brain) {
+        brain.weaponEnergy = Math.min(100, brain.weaponEnergy + 25);
+      } else if (crate.kind === 'reinforce') {
+        const nearest = this.nodes
+          .filter((n) => n.owner === owner)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - crate.x, a.y - crate.y) - Math.hypot(b.x - crate.x, b.y - crate.y)
+          )[0];
+        if (nearest) {
+          nearest.units = Math.min(this.getNodeCap(nearest) + 15, nearest.units + 10);
+          nearest.pulseScale = 1.2;
+        }
+      } else {
+        this.enemyOverdriveSec[owner] = Math.max(this.enemyOverdriveSec[owner] ?? 0, 7.5);
+      }
+      this.spawnCallout(crate.x, crate.y - 16, 'CAPTURED', vis.bright);
+    }
   }
 
   private updateWeapons(dt: number, realDt: number) {
@@ -4828,8 +5262,9 @@ export class PointWarEngine {
       this.drawBoxSelect(ctx);
     }
 
-    // 6. Shockwaves
+    // 6. Shockwaves & Battlefield Supply Crates
     this.drawShockwaves(ctx);
+    this.drawSupplyCrates(ctx);
 
     // 7. Flying squad units (Circle / Triangle / Diamond / Crescent)
     this.drawUnits(ctx);
@@ -4976,65 +5411,134 @@ export class PointWarEngine {
   private drawBackground(ctx: CanvasRenderingContext2D) {
     const biome = this.activeBiome;
     const isOcean = this.terrain?.theme === 'ocean' || biome.motif === 'waves';
+    const theme = this.mapTheme;
+    const cacheKey = `${this.viewWidth}x${this.viewHeight}@${this.dpr}|${biome.id}|${theme}|${isOcean ? 1 : 0}|${this.bgLoaded ? 1 : 0}`;
 
-    if (isOcean) {
-      // Vivid cartographic ocean/lagoon palette driven by active biome
-      const oceanGrad = ctx.createRadialGradient(
-        this.viewWidth * 0.5,
-        this.viewHeight * 0.45,
-        40,
-        this.viewWidth * 0.5,
-        this.viewHeight * 0.5,
-        Math.max(this.viewWidth, this.viewHeight) * 0.85
-      );
-      oceanGrad.addColorStop(0, biome.bgInner);
-      oceanGrad.addColorStop(0.55, biome.bgMid);
-      oceanGrad.addColorStop(1, biome.bgOuter);
-      ctx.fillStyle = oceanGrad;
-      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
-
-      // Subtle nautical latitude/longitude grid + dot chart
-      ctx.strokeStyle = biome.inkTint;
-      ctx.lineWidth = 1;
-      const gridStep = 112;
-      ctx.beginPath();
-      for (let x = (this.offsetX % gridStep + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, this.viewHeight);
+    if (typeof document !== 'undefined') {
+      if (!this.bgCacheCanvas) {
+        this.bgCacheCanvas = document.createElement('canvas');
       }
-      for (let y = (this.offsetY % gridStep + gridStep) % gridStep; y < this.viewHeight; y += gridStep) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.viewWidth, y);
-      }
-      ctx.stroke();
-
-      ctx.fillStyle = biome.inkTint;
-      const dotStep = 28;
-      for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
-        for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
-          ctx.fillRect(x, y, 1.4, 1.4);
+      if (this.bgCacheKey !== cacheKey) {
+        this.bgCacheCanvas.width = Math.max(1, Math.floor(this.viewWidth * this.dpr));
+        this.bgCacheCanvas.height = Math.max(1, Math.floor(this.viewHeight * this.dpr));
+        const bctx = this.bgCacheCanvas.getContext('2d');
+        if (bctx) {
+          bctx.save();
+          bctx.scale(this.dpr, this.dpr);
+          this.renderStaticBackgroundToContext(bctx, isOcean);
+          bctx.restore();
+          this.bgCacheKey = cacheKey;
         }
       }
+      if (this.bgCacheKey === cacheKey) {
+        ctx.drawImage(this.bgCacheCanvas, 0, 0, this.viewWidth, this.viewHeight);
+      }
+    } else {
+      this.renderStaticBackgroundToContext(ctx, isOcean);
+    }
 
-      // Hand-sketched sunlit ocean wave crests
-      ctx.strokeStyle = 'rgba(235, 248, 255, 0.36)';
-      ctx.lineWidth = 1.4;
+    // Lightweight world-locked grid lines (fast batched path) + subtle animated waves for ocean maps
+    ctx.save();
+    ctx.strokeStyle =
+      theme === 'night'
+        ? 'rgba(56, 189, 248, 0.1)'
+        : theme === 'blueprint'
+          ? 'rgba(186, 230, 253, 0.15)'
+          : biome.inkTint;
+    ctx.lineWidth = 1;
+    const gridStep = theme === 'blueprint' ? 76 : isOcean ? 112 : 96;
+    ctx.beginPath();
+    for (let x = ((this.offsetX % gridStep) + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, this.viewHeight);
+    }
+    for (let y = ((this.offsetY % gridStep) + gridStep) % gridStep; y < this.viewHeight; y += gridStep) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.viewWidth, y);
+    }
+    ctx.stroke();
+
+    if (isOcean && theme === 'paper') {
+      ctx.strokeStyle = 'rgba(235, 248, 255, 0.34)';
+      ctx.lineWidth = 1.35;
       ctx.lineCap = 'round';
       const drift = (this.ambientTime * 11) % 96;
       ctx.beginPath();
-      for (let y = 26; y < this.viewHeight; y += 52) {
+      for (let y = 26; y < this.viewHeight; y += 56) {
         for (let x = -96 + drift; x < this.viewWidth + 96; x += 96) {
-          const wy = y + ((Math.floor(x / 96) % 2) * 14);
+          const wy = y + (Math.floor(x / 96) % 2) * 14;
           ctx.moveTo(x, wy);
           ctx.quadraticCurveTo(x + 7, wy - 2.8, x + 14, wy);
           ctx.quadraticCurveTo(x + 21, wy + 2.8, x + 28, wy);
         }
       }
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private renderStaticBackgroundToContext(ctx: CanvasRenderingContext2D, isOcean: boolean) {
+    const biome = this.activeBiome;
+    const theme = this.mapTheme;
+    const cx = this.viewWidth * 0.5;
+    const cy = this.viewHeight * 0.48;
+    const maxR = Math.max(this.viewWidth, this.viewHeight) * 0.85;
+
+    if (theme === 'night') {
+      const grad = ctx.createRadialGradient(cx, cy, 30, cx, cy, maxR);
+      grad.addColorStop(0, isOcean ? '#0c2238' : '#111a2c');
+      grad.addColorStop(0.6, isOcean ? '#071728' : '#0a101d');
+      grad.addColorStop(1, '#040812');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (const frac of [0.18, 0.32, 0.46]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * frac, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       return;
     }
 
-    // Theater-specific biome ground gradient
+    if (theme === 'blueprint') {
+      const grad = ctx.createRadialGradient(cx, cy, 30, cx, cy, maxR);
+      grad.addColorStop(0, '#0f3661');
+      grad.addColorStop(0.65, '#0b294c');
+      grad.addColorStop(1, '#061a33');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.18)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * 0.28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+      return;
+    }
+
+    if (isOcean) {
+      const oceanGrad = ctx.createRadialGradient(
+        this.viewWidth * 0.5,
+        this.viewHeight * 0.45,
+        40,
+        this.viewWidth * 0.5,
+        this.viewHeight * 0.5,
+        maxR
+      );
+      oceanGrad.addColorStop(0, biome.bgInner);
+      oceanGrad.addColorStop(0.55, biome.bgMid);
+      oceanGrad.addColorStop(1, biome.bgOuter);
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+      return;
+    }
+
+    // Classic Paper / Parchment Biome Background
     const baseGrad = ctx.createRadialGradient(
       this.viewWidth * 0.5,
       this.viewHeight * 0.46,
@@ -5050,7 +5554,6 @@ export class PointWarEngine {
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
     if (this.bgLoaded && this.bgImage) {
-      // Blend architectural pen-and-ink sketchbook grain delicately into the biome
       const imgRatio = this.bgImage.width / this.bgImage.height;
       const viewRatio = this.viewWidth / this.viewHeight;
       let drawW = this.viewWidth;
@@ -5069,9 +5572,6 @@ export class PointWarEngine {
       ctx.globalAlpha = 1;
     }
 
-    // Soft atmospheric vignette keeping center bright and edges anchored
-    const cx = this.viewWidth * 0.5;
-    const cy = this.viewHeight * 0.48;
     const r = Math.max(this.viewWidth, this.viewHeight) * 0.78;
     const wash = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
     wash.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
@@ -5080,13 +5580,11 @@ export class PointWarEngine {
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
-    // Distinctive cartographic motif per biome
     ctx.save();
     ctx.strokeStyle = biome.inkTint;
     ctx.lineWidth = 1.25;
 
     if (biome.motif === 'contours') {
-      // Sweeping topographic elevation arcs across corners & center
       for (let i = 1; i <= 4; i++) {
         ctx.beginPath();
         ctx.ellipse(
@@ -5113,7 +5611,6 @@ export class PointWarEngine {
         ctx.stroke();
       }
     } else if (biome.motif === 'dunes') {
-      // Wind-carved ridge contour waves
       ctx.beginPath();
       for (let y = 44; y < this.viewHeight; y += 72) {
         ctx.moveTo(0, y);
@@ -5123,21 +5620,7 @@ export class PointWarEngine {
         }
       }
       ctx.stroke();
-    } else if (biome.motif === 'grid') {
-      // Tactical steel engineering blueprint sector lines
-      const gridStep = 96;
-      ctx.beginPath();
-      for (let x = (this.offsetX % gridStep + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, this.viewHeight);
-      }
-      for (let y = (this.offsetY % gridStep + gridStep) % gridStep; y < this.viewHeight; y += gridStep) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.viewWidth, y);
-      }
-      ctx.stroke();
-    } else {
-      // Classic compass & tactical range rings
+    } else if (biome.motif !== 'grid') {
       ctx.beginPath();
       ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * 0.24, 0, Math.PI * 2);
       ctx.stroke();
@@ -5146,14 +5629,6 @@ export class PointWarEngine {
       ctx.stroke();
     }
     ctx.restore();
-
-    ctx.fillStyle = biome.inkTint;
-    const dotStep = 26;
-    for (let y = (this.offsetY % dotStep + dotStep) % dotStep; y < this.viewHeight; y += dotStep) {
-      for (let x = (this.offsetX % dotStep + dotStep) % dotStep; x < this.viewWidth; x += dotStep) {
-        ctx.fillRect(x, y, 1.35, 1.35);
-      }
-    }
   }
 
   private drawTerrain(ctx: CanvasRenderingContext2D) {
@@ -5531,15 +6006,15 @@ export class PointWarEngine {
 
       if (a.owner !== 'neutral' && a.owner === b.owner) {
         const vis = this.getFactionVisual(a.owner);
-        ctx.strokeStyle = vis.color;
+        ctx.strokeStyle = this.mapTheme === 'paper' ? vis.color : vis.bright;
         ctx.lineWidth = 2.2;
-        ctx.globalAlpha = 0.38;
+        ctx.globalAlpha = 0.42;
         ctx.setLineDash([7, 6]);
       } else {
         // Architectural hand-sketched dashed footpaths (- - -)
-        ctx.strokeStyle = '#1f2429';
+        ctx.strokeStyle = this.mapTheme === 'paper' ? '#1f2429' : 'rgba(186, 230, 253, 0.48)';
         ctx.lineWidth = 1.4;
-        ctx.globalAlpha = 0.22;
+        ctx.globalAlpha = this.mapTheme === 'paper' ? 0.22 : 0.34;
         ctx.setLineDash([6, 8]);
       }
 
@@ -5662,6 +6137,10 @@ export class PointWarEngine {
     const endY = hoveredTarget ? hoveredTarget.y : this.pointerWorldY;
     const ratio = this.getEffectiveRatio();
     let totalPreviewSend = 0;
+    let totalPreviewPower = 0;
+    const morale = this.getMoraleMultipliers();
+    const formPower = this.playerFormation === 'arrow' ? 1.1 : this.playerFormation === 'squad' ? 1.08 : 1.0;
+    const odPower = this.playerOverdriveSec > 0 ? 1.22 : 1;
 
     for (const id of this.selectedIds) {
       const src = this.nodeById.get(id);
@@ -5672,7 +6151,7 @@ export class PointWarEngine {
 
       // Active crisp team selection ring
       ctx.save();
-      ctx.strokeStyle = playerVis.dark;
+      ctx.strokeStyle = this.mapTheme === 'paper' ? playerVis.dark : playerVis.bright;
       ctx.lineWidth = 2.4 * Math.min(1.4, this.mobileVisualBoost);
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -5688,6 +6167,7 @@ export class PointWarEngine {
           const send =
             ratio >= 0.99 ? Math.max(1, available - 1) : Math.max(1, Math.min(available - 1, Math.floor(available * ratio)));
           totalPreviewSend += send;
+          totalPreviewPower += send * NODE_STATS[src.kind].powerMult * morale.power * formPower * odPower;
         }
 
         const dx = endX - src.x;
@@ -5705,10 +6185,14 @@ export class PointWarEngine {
           const lineColor = this.airMode
             ? '#0284c7'
             : isReinforce
-              ? playerVis.dark
+              ? this.mapTheme === 'paper'
+                ? playerVis.dark
+                : playerVis.bright
               : hoveredTarget
-                ? '#dc2626'
-                : '#1f2429';
+                ? '#ef4444'
+                : this.mapTheme === 'paper'
+                  ? '#1f2429'
+                  : '#e2e8f0';
 
           ctx.save();
           ctx.strokeStyle = lineColor;
@@ -5775,11 +6259,33 @@ export class PointWarEngine {
       }
     }
 
-    // Target snap highlight + unit dispatch count preview
+    // Target snap highlight + live combat capture forecast / unit dispatch badge
     if (this.isDragging && this.dragDidSweepOrLeave && totalPreviewSend > 0) {
       const tr = hoveredTarget ? this.getVisualRadius(hoveredTarget) : 0;
+      let labelTxt = `${totalPreviewSend}`;
+      let strokeTint = '#f6f5ef';
+      let textTint = '#f6f5ef';
+
       if (hoveredTarget) {
-        const ringColor = hoveredTarget.owner === 'player' ? this.getFactionVisual('player').dark : '#dc2626';
+        const isFriendly = hoveredTarget.owner === 'player';
+        if (isFriendly) {
+          labelTxt = `+${totalPreviewSend}`;
+          strokeTint = '#38bdf8';
+          textTint = '#bae6fd';
+        } else {
+          const frenzyShield = this.isPointInFrenzyZone(hoveredTarget.x, hoveredTarget.y, hoveredTarget.owner) ? 1.45 : 1;
+          const highlandDef = this.getTerrainZoneAt(hoveredTarget.x, hoveredTarget.y) === 'highland' ? 1.18 : 1;
+          const effectiveDef = Math.ceil(
+            hoveredTarget.units * NODE_STATS[hoveredTarget.kind].defenseMult * frenzyShield * highlandDef
+          );
+          const atk = Math.round(totalPreviewPower);
+          const canCapture = atk >= effectiveDef + 1;
+          labelTxt = `${atk} ⚔ ${effectiveDef}`;
+          strokeTint = canCapture ? '#22c55e' : '#ef4444';
+          textTint = canCapture ? '#bbf7d0' : '#fecaca';
+        }
+
+        const ringColor = isFriendly ? this.getFactionVisual('player').dark : '#dc2626';
         ctx.save();
         ctx.strokeStyle = ringColor;
         ctx.lineWidth = 2.8 * Math.min(1.4, this.mobileVisualBoost);
@@ -5799,19 +6305,97 @@ export class PointWarEngine {
       ctx.font = `700 ${Math.round(13 * badgeScale)}px "JetBrains Mono", monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const txt = `${totalPreviewSend}`;
-      const metrics = ctx.measureText(txt);
+      const metrics = ctx.measureText(labelTxt);
       const bw = metrics.width + 14 * badgeScale;
-      const bh = 20 * badgeScale;
-      ctx.fillStyle = '#1f2429';
-      ctx.strokeStyle = '#f6f5ef';
-      ctx.lineWidth = 1.6;
+      const bh = 21 * badgeScale;
+      ctx.fillStyle = '#141920';
+      ctx.strokeStyle = strokeTint;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.roundRect(labelX - bw * 0.5, labelY - bh * 0.5, bw, bh, 4 * badgeScale);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f6f5ef';
-      ctx.fillText(txt, labelX, labelY + 0.5);
+      ctx.fillStyle = textTint;
+      ctx.fillText(labelTxt, labelX, labelY + 0.5);
+      ctx.restore();
+    }
+  }
+
+  private drawSupplyCrates(ctx: CanvasRenderingContext2D) {
+    if (this.crates.length === 0) return;
+    for (const c of this.crates) {
+      const dropFrac = Math.min(1, c.life / 0.7);
+      const altitude = (1 - dropFrac) * 44;
+      const bob = Math.sin(this.ambientTime * 4.2 + c.bobPhase) * 2.5;
+      const drawY = c.y - altitude + bob;
+      const pulse = 0.5 + 0.5 * Math.sin(this.ambientTime * 5 + c.bobPhase);
+
+      const accent =
+        c.kind === 'energy'
+          ? '#06b6d4'
+          : c.kind === 'reinforce'
+            ? '#2563eb'
+            : c.kind === 'morale'
+              ? '#eab308'
+              : '#ea580c';
+      const glyph =
+        c.kind === 'energy' ? '⚡' : c.kind === 'reinforce' ? '+' : c.kind === 'morale' ? '★' : '»';
+
+      ctx.save();
+      // Pulsing beacon ring on terrain
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.28 + pulse * 0.25;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 17 + pulse * 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ground drop shadow
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y + 4, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Parachute canopy while descending
+      if (altitude > 2) {
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = '#1f2429';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(c.x - 10, drawY - 14);
+        ctx.lineTo(c.x, drawY - 2);
+        ctx.moveTo(c.x + 10, drawY - 14);
+        ctx.lineTo(c.x, drawY - 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(c.x, drawY - 14, 10, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Armored supply crate box
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = accent;
+      ctx.strokeStyle = '#141920';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(c.x - 10, drawY - 10, 20, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(c.x - 7.5, drawY - 7.5, 15, 15);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 12px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(glyph, c.x, drawY + 0.5);
       ctx.restore();
     }
   }
@@ -6069,7 +6653,7 @@ export class PointWarEngine {
   }
 
   private drawNodes(ctx: CanvasRenderingContext2D) {
-    const boost = this.mobileVisualBoost;
+    const boost = this.mobileVisualBoost * this.getNodeSizeScale();
     const minReadableTextBoost =
       !this.isDemo && this.isCompactViewport()
         ? Math.min(3.1, 1.08 / Math.max(0.24, this.scale))

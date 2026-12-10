@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Award,
+  Shuffle,
 } from 'lucide-react';
 import { OrientationPreference } from '../game/deviceProfile';
 import { I18N, formatTime } from '../game/i18n';
@@ -47,6 +48,16 @@ interface CampaignModalProps {
 
 const PAGE_SIZE = 24;
 
+type SectorFilterMode = 'all' | 'unfinished' | 'missing3' | 'multi';
+type SectorSortMode = 'unfinishedFirst' | 'index' | 'easiest';
+
+const DIFFICULTY_RANK: Record<CampaignSector['difficulty'], number> = {
+  easy: 0,
+  normal: 1,
+  hard: 2,
+  grandmaster: 3,
+};
+
 export function CampaignModal({
   save,
   language,
@@ -60,6 +71,8 @@ export function CampaignModal({
   const t = I18N[language];
   const [category, setCategory] = useState<MapCategory>('campaign');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<SectorFilterMode>('all');
+  const [sortMode, setSortMode] = useState<SectorSortMode>('unfinishedFirst');
   const [page, setPage] = useState(1);
 
   const sectorsByCategory: Record<MapCategory, CampaignSector[]> = {
@@ -72,28 +85,40 @@ export function CampaignModal({
   const filteredSectors = useMemo(() => {
     const list = sectorsByCategory[category];
     const q = searchQuery.trim().toLowerCase();
-    const matched = !q
-      ? list
-      : list.filter((sector) => {
-          const idxStr = String(sector.index);
-          const name = (language === 'vi' ? sector.nameVi : sector.nameEn).toLowerCase();
-          const sub = (language === 'vi' ? sector.subtitleVi : sector.subtitleEn).toLowerCase();
-          const diff = t.difficulties[sector.difficulty].toLowerCase();
-          return (
-            idxStr.includes(q) ||
-            name.includes(q) ||
-            sub.includes(q) ||
-            diff.includes(q)
-          );
-        });
+    const matched = list.filter((sector) => {
+      const rec = save.mapRecords[sector.id];
+      if (filterMode === 'unfinished' && rec && rec.stars > 0) return false;
+      if (filterMode === 'missing3' && rec && rec.stars >= 3) return false;
+      if (filterMode === 'multi' && sector.factionsCount < 3) return false;
+
+      if (!q) return true;
+      const idxStr = String(sector.index);
+      const name = (language === 'vi' ? sector.nameVi : sector.nameEn).toLowerCase();
+      const sub = (language === 'vi' ? sector.subtitleVi : sector.subtitleEn).toLowerCase();
+      const diff = t.difficulties[sector.difficulty].toLowerCase();
+      return (
+        idxStr.includes(q) ||
+        name.includes(q) ||
+        sub.includes(q) ||
+        diff.includes(q)
+      );
+    });
 
     return [...matched].sort((a, b) => {
+      if (sortMode === 'index') {
+        return a.index - b.index;
+      }
+      if (sortMode === 'easiest') {
+        const dDiff = DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty];
+        if (dDiff !== 0) return dDiff;
+        return a.index - b.index;
+      }
       const aDone3 = (save.mapRecords[a.id]?.stars ?? 0) >= 3 ? 1 : 0;
       const bDone3 = (save.mapRecords[b.id]?.stars ?? 0) >= 3 ? 1 : 0;
       if (aDone3 !== bDone3) return aDone3 - bDone3;
       return a.index - b.index;
     });
-  }, [category, searchQuery, language, t.difficulties, save.mapRecords]);
+  }, [category, searchQuery, filterMode, sortMode, language, t.difficulties, save.mapRecords]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSectors.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -122,6 +147,13 @@ export function CampaignModal({
   const handleSelectCategory = (next: MapCategory) => {
     setCategory(next);
     setPage(1);
+  };
+
+  const handleLaunchRandom = () => {
+    const pool = filteredSectors.length > 0 ? filteredSectors : sectorsByCategory[category];
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    onSelectSector(pick);
   };
 
   const categorySectors = sectorsByCategory[category];
@@ -247,74 +279,141 @@ export function CampaignModal({
         </div>
 
         {/* Category Tabs + Search Filter */}
-        <div className="px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:500px)]:py-1.5 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full lg:w-auto">
-            {(
-              [
-                ['campaign', t.tabClassic, Map],
-                ['river', t.tabRiver, Waves],
-                ['world', t.tabWorld, Globe],
-                ['conquest', t.tabConquest, Compass],
-              ] as [MapCategory, string, typeof Map][]
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleSelectCategory(key)}
-                className={`flex-1 lg:flex-initial min-h-[38px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  category === key
-                    ? 'bg-[#1f2429] text-[#f5f4ee]'
-                    : 'text-[#4b5560] hover:text-[#1f2429]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
-            <div className="relative flex-1 lg:w-56">
-              <Search className="w-3.5 h-3.5 text-[#68737e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={
-                  language === 'vi' ? 'Tìm số map hoặc tên...' : 'Search map # or name...'
-                }
-                className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/50 focus:border-[#2563eb] text-xs font-medium text-[#1f2429] placeholder:text-[#7c8791] outline-none"
-              />
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:500px)]:py-1.5 border-b border-[#1f2429]/15 bg-[#e6e7df] flex flex-col gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-1 p-1 bg-[#f5f4ee] border-[1.5px] border-[#1f2429] rounded-xl sm:rounded-lg overflow-x-auto scrollbar-none w-full lg:w-auto">
+              {(
+                [
+                  ['campaign', t.tabClassic, Map],
+                  ['river', t.tabRiver, Waves],
+                  ['world', t.tabWorld, Globe],
+                  ['conquest', t.tabConquest, Compass],
+                ] as [MapCategory, string, typeof Map][]
+              ).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleSelectCategory(key)}
+                  className={`flex-1 lg:flex-initial min-h-[38px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    category === key
+                      ? 'bg-[#1f2429] text-[#f5f4ee]'
+                      : 'text-[#4b5560] hover:text-[#1f2429]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous page"
-                  className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="font-mono-num text-xs font-bold text-[#1f2429] px-1.5 whitespace-nowrap">
-                  {safePage}/{totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="Next page"
-                  className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+            <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
+              <div className="relative flex-1 lg:w-52">
+                <Search className="w-3.5 h-3.5 text-[#68737e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={
+                    language === 'vi' ? 'Tìm số map hoặc tên...' : 'Search map # or name...'
+                  }
+                  className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-[#f7f6f0] border-[1.5px] border-[#1f2429]/50 focus:border-[#2563eb] text-xs font-medium text-[#1f2429] placeholder:text-[#7c8791] outline-none"
+                />
               </div>
-            )}
+
+              <button
+                type="button"
+                onClick={handleLaunchRandom}
+                className="btn-ink-primary min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Shuffle className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.randomMapBtn}</span>
+              </button>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label="Previous page"
+                    className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono-num text-xs font-bold text-[#1f2429] px-1.5 whitespace-nowrap">
+                    {safePage}/{totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Next page"
+                    className="btn-ink-paper min-h-[36px] min-w-[34px] rounded-lg flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Filter & Sort Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+              {(
+                [
+                  ['all', language === 'vi' ? 'Tất cả' : 'All'],
+                  ['unfinished', language === 'vi' ? 'Chưa qua' : 'Unfinished'],
+                  ['missing3', language === 'vi' ? 'Chưa 3★' : 'Missing 3★'],
+                  ['multi', language === 'vi' ? '3–4 Phe' : '3–4P'],
+                ] as [SectorFilterMode, string][]
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setFilterMode(mode);
+                    setPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    filterMode === mode
+                      ? 'bg-[#2563eb] text-white border-[#1f2429]'
+                      : 'bg-[#f7f6f0] text-[#4b5560] border-[#1f2429]/25 hover:text-[#1f2429]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ['unfinishedFirst', language === 'vi' ? 'Ưu tiên chưa 3★' : 'Priority'],
+                  ['index', language === 'vi' ? 'Theo số #' : 'Order #'],
+                  ['easiest', language === 'vi' ? 'Dễ → Khó' : 'Easiest'],
+                ] as [SectorSortMode, string][]
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setSortMode(mode);
+                    setPage(1);
+                  }}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    sortMode === mode
+                      ? 'bg-[#1f2429] text-white border-[#1f2429]'
+                      : 'bg-[#f5f4ee] text-[#4b5560] border-[#1f2429]/20 hover:text-[#1f2429]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -497,6 +596,36 @@ export function CampaignModal({
                               />
                             </g>
                           ))}
+
+                          {/* Terrain Zones (Highlands, Forests, Marshes) */}
+                          {sector.terrain?.zones?.map((zone, zIdx) => {
+                            const zoneFill =
+                              zone.kind === 'highland'
+                                ? 'rgba(180, 120, 48, 0.25)'
+                                : zone.kind === 'forest'
+                                  ? 'rgba(22, 163, 74, 0.24)'
+                                  : 'rgba(15, 118, 110, 0.26)';
+                            const zoneStroke =
+                              zone.kind === 'highland'
+                                ? 'rgba(146, 64, 14, 0.45)'
+                                : zone.kind === 'forest'
+                                  ? 'rgba(21, 128, 61, 0.42)'
+                                  : 'rgba(15, 118, 110, 0.45)';
+                            return (
+                              <ellipse
+                                key={`zone-${zIdx}`}
+                                cx={zone.x}
+                                cy={zone.y}
+                                rx={zone.rx}
+                                ry={zone.ry}
+                                fill={zoneFill}
+                                stroke={zoneStroke}
+                                strokeWidth={5}
+                                strokeDasharray={zone.kind === 'highland' ? '14 8' : undefined}
+                                transform={`rotate(${(zone.angle * 180) / Math.PI} ${zone.x} ${zone.y})`}
+                              />
+                            );
+                          })}
 
                           {/* Hand-inked Rivers */}
                           {sector.terrain?.rivers?.map((river, rIdx) => (

@@ -33,8 +33,10 @@ import {
   GameSpeed,
   HudSnapshot,
   Language,
+  MapRenderTheme,
   MarchFormation,
   MatchOutcome,
+  NodeSizePreset,
   OfflineSaveData,
   SkirmishConfig,
   UpgradeKey,
@@ -70,6 +72,21 @@ const DEFAULT_HUD: HudSnapshot = {
   airMode: false,
   fighterCooldown: 0,
   activeAircraftCount: 0,
+  mapTheme: 'paper',
+  nodeSizePreset: 'normal',
+  isPortraitRotated: false,
+  overdriveSec: 0,
+  supplyCrateCount: 0,
+  minimap: {
+    worldW: 1200,
+    worldH: 680,
+    viewX: 0,
+    viewY: 0,
+    viewW: 1200,
+    viewH: 680,
+    nodes: [],
+    crates: [],
+  },
   inspectedNode: null,
 };
 
@@ -80,6 +97,8 @@ const DEFAULT_SKIRMISH: SkirmishConfig = {
   mapStyle: 'balanced',
   hasRiver: false,
   terrainPreset: 'tactical',
+  startingEnergy: 'standard',
+  enableCrates: true,
 };
 
 export default function App() {
@@ -101,6 +120,10 @@ export default function App() {
   const [ratio, setRatio] = useState<DispatchRatio>(0.5);
   const [speed, setSpeed] = useState<GameSpeed>(1);
   const [skirmishConfig, setSkirmishConfig] = useState<SkirmishConfig>(DEFAULT_SKIRMISH);
+  const [showMinimap, setShowMinimap] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+  );
+  const [zenHud, setZenHud] = useState<boolean>(false);
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
@@ -522,6 +545,10 @@ export default function App() {
           engineRef.current?.triggerWeaponHotkey('frenzy', e.shiftKey);
         } else if (lower === 's') {
           handleToggleSpeed();
+        } else if (lower === 'n') {
+          setShowMinimap((v) => !v);
+        } else if (lower === 'h') {
+          setZenHud((v) => !v);
         } else if (lower === 'm') {
           handleToggleMute();
         } else if (lower === 'r' && screen === 'PAUSED') {
@@ -614,6 +641,10 @@ export default function App() {
           speed={speed}
           muted={muted}
           musicMuted={musicMuted}
+          showMinimap={showMinimap}
+          zenHud={zenHud}
+          onToggleMinimap={() => setShowMinimap((v) => !v)}
+          onToggleZenHud={() => setZenHud((v) => !v)}
           onChangeRatio={handleChangeRatio}
           onToggleSpeed={handleToggleSpeed}
           onToggleMute={handleToggleMute}
@@ -624,6 +655,15 @@ export default function App() {
           onZoomIn={() => engineRef.current?.stepZoom(0.32)}
           onZoomOut={() => engineRef.current?.stepZoom(-0.32)}
           onResetZoom={() => engineRef.current?.resetViewZoom()}
+          onSetMapTheme={(theme: MapRenderTheme) => engineRef.current?.setMapTheme(theme)}
+          onSetNodeSizePreset={(preset: NodeSizePreset) =>
+            engineRef.current?.setNodeSizePreset(preset)
+          }
+          onRotateMap={() => engineRef.current?.toggleMatchOrientation()}
+          onFocusHome={() => engineRef.current?.focusPlayerHome()}
+          onMinimapFocus={(wx: number, wy: number) =>
+            engineRef.current?.focusWorldPoint(wx, wy)
+          }
           onSelectWeapon={(w: WeaponId) => {
             audio.playClick();
             engineRef.current?.setActiveWeapon(w);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Swords, Waves, Mountain } from 'lucide-react';
+import { X, Swords, Waves, Mountain, Zap, Package } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { Difficulty, Language, MapSize, MapStyle, SkirmishConfig, SkirmishTerrainPreset } from '../game/types';
 
@@ -21,9 +21,13 @@ export function SkirmishModal({
     ...initialConfig,
     terrainPreset:
       initialConfig.terrainPreset ?? (initialConfig.hasRiver ? 'river' : 'tactical'),
+    startingEnergy: initialConfig.startingEnergy ?? 'standard',
+    enableCrates: initialConfig.enableCrates ?? true,
   }));
   const activePreset: SkirmishTerrainPreset =
     config.terrainPreset ?? (config.hasRiver ? 'river' : 'plains');
+  const startingEnergy = config.startingEnergy ?? 'standard';
+  const enableCrates = config.enableCrates ?? true;
 
   return (
     <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
@@ -180,6 +184,59 @@ export function SkirmishModal({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Starting Energy & Battlefield Supply Drops */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-bold text-[#1f2429] mb-2">
+                {t.skirmishEnergyLabel}
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['standard', 'high'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setConfig((c) => ({ ...c, startingEnergy: tier }))}
+                    className={`min-h-[42px] px-2 rounded-lg text-[11px] font-bold border-[1.5px] flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      startingEnergy === tier
+                        ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#f59e0b]'
+                        : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
+                    }`}
+                  >
+                    <Zap className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
+                    <span className="truncate">
+                      {tier === 'high' ? t.skirmishEnergyHigh : t.skirmishEnergyStandard}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#1f2429] mb-2">
+                {t.skirmishCratesLabel}
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {([true, false] as const).map((enabled) => (
+                  <button
+                    key={String(enabled)}
+                    type="button"
+                    onClick={() => setConfig((c) => ({ ...c, enableCrates: enabled }))}
+                    className={`min-h-[42px] px-2 rounded-lg text-[11px] font-bold border-[1.5px] flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      enableCrates === enabled
+                        ? enabled
+                          ? 'bg-[#2563eb] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
+                          : 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee]'
+                        : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
+                    }`}
+                  >
+                    {enabled && <Package className="w-3.5 h-3.5 shrink-0" />}
+                    <span className="truncate">{enabled ? t.cratesOn : t.cratesOff}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
