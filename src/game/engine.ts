@@ -27,6 +27,7 @@ import {
   MapRenderTheme,
   MapTerrain,
   MarchFormation,
+  MatchReplay,
   NODE_KIND_TO_LOGO_INDEX,
   NODE_STATS,
   NodeBlueprint,
@@ -35,11 +36,19 @@ import {
   PendingDispatch,
   PlayerUpgrades,
   Point2D,
+  ReplayDispatchEvent,
+  ReplayHighlight,
+  ReplayHighlightKind,
+  ReplayKeyframe,
+  ReplayNodeMeta,
+  ReplayNodeTuple,
+  ReplayStrikeEvent,
   ScorchMark,
   Shockwave,
   SquadUnit,
   SupplyCrate,
   SupplyCrateKind,
+  TerrainZone,
   TerrainZoneKind,
   UPGRADE_COST,
   WEAPON_DEFS,
@@ -49,6 +58,8 @@ import {
   resolveFactionClubLogoIndex,
   resolveFactionVisual,
 } from './types';
+
+export type EngineRecordedReplay = Omit<MatchReplay, 'id' | 'timestamp' | 'stars' | 'score'>;
 
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
@@ -137,6 +148,7 @@ export interface EngineCallbacks {
     unitsSent: number;
     nodesCaptured: number;
     upgradesDone: number;
+    replay?: EngineRecordedReplay;
   }) => void;
 }
 
@@ -333,6 +345,18 @@ export class PointWarEngine {
     damage: number;
     splashRadius: number;
   }[] = [];
+
+  // Offline match replay & highlight recorder
+  private activeMatchMeta: ActiveMatchMeta | null = null;
+  private replayNodesMeta: ReplayNodeMeta[] = [];
+  private replayKeyframes: ReplayKeyframe[] = [];
+  private replayDispatches: ReplayDispatchEvent[] = [];
+  private replayStrikes: ReplayStrikeEvent[] = [];
+  private replayHighlights: ReplayHighlight[] = [];
+  private replayTerrain: MapTerrain | undefined = undefined;
+  private replayTerrainZones: TerrainZone[] | undefined = undefined;
+  private replaySampleTimer = 0;
+  private lastAssaultHighlightSec = -10;
 
   // Air Force Wing (Airlift transports, Fighter interceptors, Heavy Bombers, Parachute drops, AA)
   private airMode = false;
@@ -1725,7 +1749,7 @@ export class PointWarEngine {
     if (this.playerFormation === formation) return;
     this.playerFormation = formation;
     if (!this.isDemo) {
-      audio.playSelect();
+      audio.playFormationSwitch();
       this.emitHudNow();
     }
   }
@@ -1735,7 +1759,7 @@ export class PointWarEngine {
     const next = order[(order.indexOf(this.playerFormation) + 1) % order.length];
     this.playerFormation = next;
     if (!this.isDemo) {
-      audio.playSelect();
+      audio.playFormationSwitch();
       this.emitHudNow();
     }
     return next;
@@ -1809,6 +1833,7 @@ export class PointWarEngine {
     this.fighterCooldown = 9;
     this.firstMoveMade = true;
     audio.playJetFlyby();
+    audio.playRadioBark('fighter_launch');
     this.emitHudNow();
   }
 
@@ -1969,7 +1994,7 @@ export class PointWarEngine {
     }
     this.rallyArmed = false;
     if (linked > 0) {
-      audio.playChainLink(Math.min(linked, 5));
+      audio.playRallyOrder();
       this.spawnShockwave(target.x, target.y, target.radius + 32, '#2563eb', 2.4);
       this.spawnCallout(target.x, target.y - target.radius - 12, 'RALLY', '#93c5fd');
     } else if (cleared > 0) {
@@ -2235,6 +2260,36 @@ export class PointWarEngine {
         }
       }
     }
+
+    if (!this.isDemo) {
+      const pt = this.toCanonicalCoords(wx, wy);
+      const t = Number(this.elapsedSec.toFixed(1));
+      if (this.replayStrikes.length < 180) {
+        this.replayStrikes.push({
+          t,
+          weapon,
+          owner,
+          x: pt.x,
+          y: pt.y,
+          r: Math.round(def.radius),
+        });
+      }
+      if (owner === 'player' || weapon === 'orbital' || weapon === 'airstrike' || weapon === 'emp') {
+        const wDef = WEAPON_DEFS.find((w) => w.id === weapon);
+        const ownerLabelEn = owner === 'player' ? 'Player' : this.getFactionVisual(owner).nameEn;
+        const ownerLabelVi = owner === 'player' ? 'Bạn' : this.getFactionVisual(owner).nameVi;
+        this.pushReplayHighlight({
+          t,
+          kind: 'weapon',
+          x: pt.x,
+          y: pt.y,
+          owner,
+          weaponId: weapon,
+          titleEn: `${ownerLabelEn}: ${wDef?.nameEn ?? weapon}`,
+          titleVi: `${ownerLabelVi}: ${wDef?.nameVi ?? weapon}`,
+        });
+      }
+    }
   }
 
   selectAllPlayerNodes() {
@@ -2428,9 +2483,172 @@ export class PointWarEngine {
     this.bgCacheKey = '';
 
     this.loadNodes(blueprints, false);
+    this.initReplayRecorder(meta);
     this.initWeatherForMatch(meta);
     this.resize();
     this.emitHudNow();
+  }
+
+  private toCanonicalCoords(x: number, y: number): { x: number; y: number } {
+    if (!this.isPortraitRotated) {
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+    return {
+      x: Math.round(WORLD_WIDTH - y),
+      y: Math.round(x),
+    };
+  }
+
+  private encodeOwnerCode(owner: FactionId): number {
+    if (owner === 'player') return 1;
+    if (owner === 'crimson') return 2;
+    if (owner === 'amber') return 3;
+    if (owner === 'emerald') return 4;
+    return 0;
+  }
+
+  private initReplayRecorder(meta: ActiveMatchMeta) {
+    this.activeMatchMeta = meta;
+    this.replayNodesMeta = this.nodes.map((n) => ({
+      id: n.id,
+      x: Math.round(n.x),
+      y: Math.round(n.y),
+      r: Math.round(n.radius),
+      kind: n.kind,
+    }));
+    this.replayKeyframes = [];
+    this.replayDispatches = [];
+    this.replayStrikes = [];
+    this.replayHighlights = [];
+    this.replaySampleTimer = 0;
+    this.lastAssaultHighlightSec = -10;
+
+    if (this.terrain && meta.mode === 'skirmish') {
+      this.replayTerrain = {
+        theme: this.terrain.theme,
+        rivers: this.terrain.rivers?.map((r) => ({
+          width: Math.round(r.width),
+          points: r.points.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) })),
+        })),
+        bridges: this.terrain.bridges?.map((b) => ({
+          x1: Math.round(b.x1),
+          y1: Math.round(b.y1),
+          x2: Math.round(b.x2),
+          y2: Math.round(b.y2),
+          width: b.width ? Math.round(b.width) : undefined,
+        })),
+        zones: this.terrain.zones?.map((z) => ({
+          kind: z.kind,
+          x: Math.round(z.x),
+          y: Math.round(z.y),
+          rx: Math.round(z.rx),
+          ry: Math.round(z.ry),
+          angle: Number(z.angle.toFixed(2)),
+        })),
+      };
+      this.replayTerrainZones = undefined;
+    } else {
+      this.replayTerrain = undefined;
+      this.replayTerrainZones = this.terrain?.zones?.map((z) => ({
+        kind: z.kind,
+        x: Math.round(z.x),
+        y: Math.round(z.y),
+        rx: Math.round(z.rx),
+        ry: Math.round(z.ry),
+        angle: Number(z.angle.toFixed(2)),
+      }));
+    }
+
+    this.captureReplayKeyframe(0);
+  }
+
+  private captureReplayKeyframe(tSec: number) {
+    if (this.isDemo || this.replayNodesMeta.length === 0) return;
+    const tuples: ReplayNodeTuple[] = this.nodes.map((n) => [
+      this.encodeOwnerCode(n.owner),
+      Math.max(0, Math.round(n.units)),
+      n.level,
+    ]);
+    if (this.replayKeyframes.length >= 550) {
+      // Thin oldest keyframes by half above 550 frames (~7+ min matches) to keep localStorage fast
+      const thinned: ReplayKeyframe[] = [];
+      for (let i = 0; i < this.replayKeyframes.length; i++) {
+        if (i === 0 || i % 2 === 0 || i > this.replayKeyframes.length - 40) {
+          thinned.push(this.replayKeyframes[i]);
+        }
+      }
+      this.replayKeyframes = thinned;
+    }
+    this.replayKeyframes.push({
+      t: Number(tSec.toFixed(1)),
+      n: tuples,
+    });
+  }
+
+  private pushReplayHighlight(item: ReplayHighlight) {
+    if (this.isDemo) return;
+    if (this.replayHighlights.length >= 24) {
+      // Keep victory + highest priority events; replace oldest standard capture if full
+      const dropIdx = this.replayHighlights.findIndex(
+        (h) => h.kind === 'capture' || h.kind === 'crate'
+      );
+      if (dropIdx >= 0) {
+        this.replayHighlights.splice(dropIdx, 1);
+      } else {
+        return;
+      }
+    }
+    this.replayHighlights.push(item);
+  }
+
+  private buildMatchReplay(won: boolean): EngineRecordedReplay | undefined {
+    if (!this.activeMatchMeta || this.replayNodesMeta.length === 0) return undefined;
+    this.captureReplayKeyframe(this.elapsedSec);
+    if (won) {
+      const playerNodes = this.nodes.filter((n) => n.owner === 'player');
+      const cx =
+        playerNodes.length > 0
+          ? playerNodes.reduce((s, n) => s + n.x, 0) / playerNodes.length
+          : WORLD_WIDTH * 0.5;
+      const cy =
+        playerNodes.length > 0
+          ? playerNodes.reduce((s, n) => s + n.y, 0) / playerNodes.length
+          : WORLD_HEIGHT * 0.5;
+      const pt = this.toCanonicalCoords(cx, cy);
+      this.pushReplayHighlight({
+        t: Number(this.elapsedSec.toFixed(1)),
+        kind: 'victory' as ReplayHighlightKind,
+        x: pt.x,
+        y: pt.y,
+        owner: 'player',
+        titleEn: 'Total Conquest Victory!',
+        titleVi: 'Chiến Thắng Toàn Diện!',
+      });
+    }
+    return {
+      mode: this.activeMatchMeta.mode,
+      sectorId: this.activeMatchMeta.sectorId,
+      sectorIndex: this.activeMatchMeta.sectorIndex,
+      category: this.activeMatchMeta.category,
+      titleEn: this.activeMatchMeta.titleEn,
+      titleVi: this.activeMatchMeta.titleVi,
+      difficulty: this.activeMatchMeta.difficulty,
+      won,
+      durationSec: Math.max(1, Number(this.elapsedSec.toFixed(1))),
+      playerColorId: this.playerColorId,
+      clubLogoIndex: this.playerClubLogoIndex,
+      matchSeed: this.matchSeed,
+      activeFactions: [...this.activeFactions],
+      worldW: WORLD_WIDTH,
+      worldH: WORLD_HEIGHT,
+      terrain: this.replayTerrain,
+      terrainZones: this.replayTerrainZones,
+      nodesMeta: this.replayNodesMeta,
+      keyframes: this.replayKeyframes,
+      dispatches: this.replayDispatches,
+      strikes: this.replayStrikes,
+      highlights: this.replayHighlights,
+    };
   }
 
   private loadNodes(blueprints: NodeBlueprint[], demoMode: boolean) {
@@ -2640,6 +2858,7 @@ export class PointWarEngine {
     const ratio = this.getEffectiveRatio();
     let totalSent = 0;
     let totalAirlift = 0;
+    let sourcesCount = 0;
     let laneIdx = 0;
 
     for (const id of this.selectedIds) {
@@ -2653,25 +2872,69 @@ export class PointWarEngine {
           this.weaponEnergy = Math.max(0, this.weaponEnergy - 10);
           totalSent += sent;
           totalAirlift += sent;
+          sourcesCount++;
           continue;
         }
       }
 
       const sent = this.queueDispatch(src, target, ratio, laneIdx++);
-      totalSent += sent;
+      if (sent > 0) {
+        totalSent += sent;
+        sourcesCount++;
+      }
     }
 
     if (this.airMode && this.weaponEnergy < 10) {
       this.airMode = false;
     }
 
-    if (totalAirlift > 0) {
-      audio.playAirliftTakeoff();
-    } else if (totalSent > 0) {
-      audio.playDispatch(totalSent);
-    }
-
     if (totalSent > 0) {
+      const isHostileTarget = target.owner !== 'player';
+      const isMajorAssault =
+        isHostileTarget && (sourcesCount >= 2 || totalSent >= 26 || ratio >= 0.99 && totalSent >= 16);
+
+      if (totalAirlift > 0) {
+        audio.playAirliftTakeoff();
+        if (isMajorAssault) {
+          audio.playMajorAssault(totalSent, sourcesCount);
+          audio.playRadioBark('airlift');
+        }
+      } else if (isMajorAssault) {
+        audio.playMajorAssault(totalSent, sourcesCount);
+        audio.playRadioBark('major_assault');
+      } else {
+        audio.playDispatch(totalSent);
+      }
+
+      if (
+        !this.isDemo &&
+        isMajorAssault &&
+        this.elapsedSec - this.lastAssaultHighlightSec >= 3.5
+      ) {
+        this.lastAssaultHighlightSec = this.elapsedSec;
+        const pt = this.toCanonicalCoords(target.x, target.y);
+        this.pushReplayHighlight({
+          t: Number(this.elapsedSec.toFixed(1)),
+          kind: totalAirlift > 0 ? 'airlift' : 'assault',
+          x: pt.x,
+          y: pt.y,
+          owner: 'player',
+          units: totalSent,
+          titleEn:
+            totalAirlift > 0
+              ? `Airlift Assault (${totalSent} troops)`
+              : sourcesCount >= 2
+                ? `${sourcesCount}-Base Combined Push (${totalSent})`
+                : `Major Offensive (${totalSent} troops)`,
+          titleVi:
+            totalAirlift > 0
+              ? `Không vận tổng lực (${totalSent} quân)`
+              : sourcesCount >= 2
+                ? `Hợp kích ${sourcesCount} mũi (${totalSent} quân)`
+                : `Tổng công kích (${totalSent} quân)`,
+        });
+      }
+
       this.firstMoveMade = true;
       this.playerUnitsSent += totalSent;
     }
@@ -2722,6 +2985,18 @@ export class PointWarEngine {
     });
     this.spawnShockwave(src.x, src.y, src.radius + 26, '#0284c7', 2.0);
     this.spawnCallout(src.x, src.y - src.radius - 8, `AIR ${count}`, vis.bright);
+    if (!this.isDemo && this.replayDispatches.length < 520) {
+      const dist = Math.hypot(target.x - src.x, target.y - src.y);
+      this.replayDispatches.push({
+        t: Number(this.elapsedSec.toFixed(1)),
+        fromId: src.id,
+        toId: target.id,
+        owner: src.owner,
+        count,
+        air: true,
+        dur: Number(Math.max(0.5, Math.min(9, dist / 148)).toFixed(2)),
+      });
+    }
     return count;
   }
 
@@ -2825,6 +3100,18 @@ export class PointWarEngine {
       laneOffset: ((laneIndex % 3) - 1) * 12,
       batchId: this.nextDispatchBatchId++,
     });
+
+    if (!this.isDemo && this.replayDispatches.length < 520) {
+      const dist = Math.hypot(target.x - src.x, target.y - src.y);
+      this.replayDispatches.push({
+        t: Number(this.elapsedSec.toFixed(1)),
+        fromId: src.id,
+        toId: target.id,
+        owner: src.owner,
+        count,
+        dur: Number(Math.max(0.8, Math.min(14, dist / Math.max(30, speed))).toFixed(2)),
+      });
+    }
 
     return count;
   }
@@ -3581,8 +3868,15 @@ export class PointWarEngine {
       }
     }
 
-    // 8. Throttled HUD callback (~10 Hz)
+    // 8. Throttled HUD callback (~10 Hz) & compact replay keyframe sampler
     if (!this.isDemo) {
+      if (!this.matchEnded) {
+        this.replaySampleTimer += dt;
+        if (this.replaySampleTimer >= 0.8) {
+          this.replaySampleTimer = 0;
+          this.captureReplayKeyframe(this.elapsedSec);
+        }
+      }
       this.hudTimer += realDt;
       if (this.hudTimer >= 0.1) {
         this.hudTimer = 0;
@@ -3661,7 +3955,41 @@ export class PointWarEngine {
             this.moralePoints = Math.max(0, this.moralePoints - 16);
           }
           if (unit.owner === 'player' || previousOwner === 'player') {
-            audio.playCapture(unit.owner === 'player', isHeavy);
+            audio.playCapture(unit.owner === 'player', isHeavy, this.captureComboCount);
+            if (unit.owner === 'player') {
+              audio.playRadioBark(
+                isHeavy || this.captureComboCount >= 2 ? 'capture_heavy' : 'capture_node'
+              );
+              const pt = this.toCanonicalCoords(target.x, target.y);
+              const capKind: ReplayHighlightKind =
+                isHeavy || this.captureComboCount >= 2 ? 'heavy_capture' : 'capture';
+              const isEnemyTakeover = previousOwner !== 'neutral';
+              this.pushReplayHighlight({
+                t: Number(this.elapsedSec.toFixed(1)),
+                kind: capKind,
+                x: pt.x,
+                y: pt.y,
+                owner: 'player',
+                titleEn:
+                  this.captureComboCount >= 2
+                    ? `Combo x${this.captureComboCount} Capture!`
+                    : isHeavy
+                      ? `Fortress Captured (${target.kind})`
+                      : isEnemyTakeover
+                        ? 'Enemy Base Overrun'
+                        : 'Sector Captured',
+                titleVi:
+                  this.captureComboCount >= 2
+                    ? `Chuỗi x${this.captureComboCount} Chiếm Căn Cứ!`
+                    : isHeavy
+                      ? `Hạ Gục Pháo Đài (${target.kind})`
+                      : isEnemyTakeover
+                        ? 'Chiếm Đóng Căn Cứ Địch'
+                        : 'Chiếm Khu Vực Mới',
+              });
+            } else if (previousOwner === 'player') {
+              audio.playRadioBark('node_lost');
+            }
             this.shakeIntensity = Math.min(9, this.shakeIntensity + (isHeavy ? 6.5 : 3.2));
             if (isHeavy) {
               this.hitstop = 0.042;
@@ -3878,6 +4206,7 @@ export class PointWarEngine {
           const vis = this.getFactionVisual(brain.faction);
           this.spawnCallout(x, y - 22, w === 'orbital' ? 'LASER!' : 'STRIKE!', vis.bright);
           if (!this.isDemo) {
+            audio.playEnemyWarningPing();
             audio.playAirstrikeDrop();
           }
         } else {
@@ -4097,8 +4426,12 @@ export class PointWarEngine {
     if (!playerAlive || !enemiesAlive) {
       this.matchEnded = true;
       const won = playerAlive && !enemiesAlive;
-      if (won) audio.playVictory();
-      else audio.playDefeat();
+      if (won) {
+        audio.playVictory();
+        audio.playRadioBark('victory');
+      } else {
+        audio.playDefeat();
+      }
 
       let playerUnitsRemaining = 0;
       let playerNodesRemaining = 0;
@@ -4122,6 +4455,7 @@ export class PointWarEngine {
       }
 
       void realDt;
+      const recordedReplay = this.buildMatchReplay(won);
       this.emitHudNow();
       this.callbacks.onMatchEnd({
         won,
@@ -4132,6 +4466,7 @@ export class PointWarEngine {
         unitsSent: this.playerUnitsSent,
         nodesCaptured: this.playerNodesCaptured,
         upgradesDone: this.playerUpgradesDone,
+        replay: recordedReplay,
       });
     }
   }
@@ -4434,6 +4769,34 @@ export class PointWarEngine {
       } else {
         this.playerOverdriveSec = Math.max(this.playerOverdriveSec, 8.5);
         this.spawnCallout(crate.x, crate.y - 16, 'OVERDRIVE 8s!', '#fb923c');
+      }
+      if (!this.isDemo) {
+        const pt = this.toCanonicalCoords(crate.x, crate.y);
+        const crateTagEn =
+          crate.kind === 'energy'
+            ? '+28⚡ Energy Crate'
+            : crate.kind === 'reinforce'
+              ? '+12 Troops Crate'
+              : crate.kind === 'morale'
+                ? 'Morale Surge Crate'
+                : 'Overdrive Crate';
+        const crateTagVi =
+          crate.kind === 'energy'
+            ? 'Nhặt Hòm +28⚡ Năng Lượng'
+            : crate.kind === 'reinforce'
+              ? 'Nhặt Hòm +12 Quân Tiếp Viện'
+              : crate.kind === 'morale'
+                ? 'Nhặt Hòm Tăng Sĩ Khí'
+                : 'Nhặt Hòm Siêu Tốc 8s';
+        this.pushReplayHighlight({
+          t: Number(this.elapsedSec.toFixed(1)),
+          kind: 'crate',
+          x: pt.x,
+          y: pt.y,
+          owner: 'player',
+          titleEn: crateTagEn,
+          titleVi: crateTagVi,
+        });
       }
       this.emitHudNow();
     } else {

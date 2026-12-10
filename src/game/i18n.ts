@@ -187,6 +187,18 @@ export interface Translations {
   cratesOn: string;
   cratesOff: string;
   randomMapBtn: string;
+  watchReplay: string;
+  replayTitle: string;
+  replaySubtitle: string;
+  highlightsLabel: string;
+  noHighlights: string;
+  playReplay: string;
+  pauseReplay: string;
+  restartReplay: string;
+  prevHighlight: string;
+  nextHighlight: string;
+  replayBadge: string;
+  noReplaySaved: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -445,6 +457,18 @@ export const I18N: Record<Language, Translations> = {
     cratesOn: 'Bật (Rơi định kỳ)',
     cratesOff: 'Tắt',
     randomMapBtn: 'Ngẫu nhiên',
+    watchReplay: 'Xem Phát Lại & Highlight',
+    replayTitle: 'Phát Lại Trận Đấu & Highlight',
+    replaySubtitle: 'Tua lại diễn biến chiến trường, đội hình hành quân và các pha lật kèo quyết định.',
+    highlightsLabel: 'Khoảnh Khắc Nổi Bật',
+    noHighlights: 'Không có điểm nhấn đặc biệt trong trận này.',
+    playReplay: 'Phát',
+    pauseReplay: 'Tạm dừng',
+    restartReplay: 'Từ đầu',
+    prevHighlight: 'Pha trước',
+    nextHighlight: 'Pha sau',
+    replayBadge: 'Replay',
+    noReplaySaved: 'Bản phát lại của trận này không còn lưu trên máy.',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -701,6 +725,18 @@ export const I18N: Record<Language, Translations> = {
     cratesOn: 'Enabled (Periodic)',
     cratesOff: 'Disabled',
     randomMapBtn: 'Random',
+    watchReplay: 'Watch Replay & Highlights',
+    replayTitle: 'Match Replay & Highlight Theater',
+    replaySubtitle: 'Scrub through key troop surges, captures, airstrikes, and decisive conquest moments.',
+    highlightsLabel: 'Highlight Moments',
+    noHighlights: 'No major tactical highlights logged in this match.',
+    playReplay: 'Play',
+    pauseReplay: 'Pause',
+    restartReplay: 'Restart',
+    prevHighlight: 'Previous Highlight',
+    nextHighlight: 'Next Highlight',
+    replayBadge: 'Replay',
+    noReplaySaved: 'Saved replay data is no longer stored for this older match.',
   },
 };
 

@@ -1,6 +1,88 @@
 // Pure Web Audio API procedural sound effects & epic war soundtrack (100% offline, zero external files)
 
 export type MusicMode = 'none' | 'menu' | 'battle';
+export type RadioVoiceLang = 'vi' | 'en';
+export type RadioBarkKind =
+  | 'major_assault'
+  | 'capture_node'
+  | 'capture_heavy'
+  | 'node_lost'
+  | 'fighter_launch'
+  | 'airlift'
+  | 'victory';
+
+const RADIO_BARKS: Record<RadioVoiceLang, Record<RadioBarkKind, string[]>> = {
+  en: {
+    major_assault: [
+      'Command here. All squads, full assault!',
+      'Spearhead moving out. Crush that sector!',
+      'Armor and infantry, push forward!',
+      'Break their line now!',
+    ],
+    capture_node: [
+      'Sector secured. Holding position!',
+      'Objective captured. Area clear!',
+      'Target taken! Perimeter locked!',
+      'Base is ours, moving up!',
+    ],
+    capture_heavy: [
+      'Heavy fortress captured! Keep pushing!',
+      'Stronghold breached! Press the advantage!',
+      'Strategic hub secured!',
+    ],
+    node_lost: [
+      'Warning! We lost a sector!',
+      'Alert! Friendly base has fallen!',
+      'Under heavy fire! Retake that node!',
+    ],
+    fighter_launch: [
+      'Falcon Wing airborne. Engaging targets!',
+      'Fighters scrambled. Clearing the skies!',
+    ],
+    airlift: [
+      'Transport away. Airborne troops inbound!',
+      'Airlift launched. Dropping behind lines!',
+    ],
+    victory: [
+      'All hostile sectors neutralized. Victory is ours!',
+    ],
+  },
+  vi: {
+    major_assault: [
+      'Chỉ huy đây. Toàn quân tổng công kích!',
+      'Mũi nhọn xuất kích. Đánh chiếm mục tiêu!',
+      'Các tổ đội tiến công tổng lực!',
+      'Ép sát cứ điểm, phá vỡ phòng tuyến!',
+    ],
+    capture_node: [
+      'Đã chiếm cứ điểm. Giữ vững trận địa!',
+      'Mục tiêu đã thuộc về ta!',
+      'Chiếm nhà thành công, sẵn sàng tiến tiếp!',
+      'Cứ điểm an toàn!',
+    ],
+    capture_heavy: [
+      'Đã hạ pháo đài trọng yếu! Thừa thắng xông lên!',
+      'Chiếm thành công cứ điểm thép!',
+      'Đột phá ngoạn mục! Năng lượng đang dâng cao!',
+    ],
+    node_lost: [
+      'Cảnh báo! Mất một cứ điểm!',
+      'Nhà tiền tuyến vừa thất thủ, chi viện ngay!',
+      'Báo động! Tập hợp quân phản công!',
+    ],
+    fighter_launch: [
+      'Phi đội tiêm kích cất cánh!',
+      'Xuất kích không quân, yểm trợ hỏa lực!',
+    ],
+    airlift: [
+      'Không vận cất cánh, đang thả quân!',
+      'Máy bay vận tải bay vượt tuyến!',
+    ],
+    victory: [
+      'Toàn bộ cứ điểm địch đã bị tiêu diệt. Chiến thắng!',
+    ],
+  },
+};
 
 interface MelodyNote {
   freq: number;
@@ -81,9 +163,22 @@ class TacticalAudio {
   private lastCannonAt = 0;
   private lastBoomAt = 0;
   private lastLaserZapAt = 0;
+  private voiceLang: RadioVoiceLang = 'vi';
+  private radioMuted = false;
+  private lastRadioAt = 0;
+  private lastRadioByKind: Partial<Record<RadioBarkKind, number>> = {};
+  private barkIndices: Partial<Record<RadioBarkKind, number>> = {};
+  private duckTimeoutId: number | null = null;
+
+  setLanguage(lang: RadioVoiceLang) {
+    this.voiceLang = lang;
+  }
 
   setMuted(muted: boolean) {
     this.muted = muted;
+    if (muted) {
+      this.stopRadio();
+    }
     this.syncMusicPlayback();
   }
 
@@ -98,6 +193,28 @@ class TacticalAudio {
 
   isMusicMuted(): boolean {
     return this.musicMuted;
+  }
+
+  setRadioMuted(radioMuted: boolean) {
+    this.radioMuted = radioMuted;
+    if (radioMuted) {
+      this.stopRadio();
+    }
+  }
+
+  isRadioMuted(): boolean {
+    return this.radioMuted;
+  }
+
+  stopRadio() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+    this.restoreMusicDuck();
   }
 
   setMusicMode(mode: MusicMode) {
@@ -1120,37 +1237,65 @@ class TacticalAudio {
     this.playBombExplosion(false);
   }
 
-  playCapture(isPlayer: boolean, heavy: boolean) {
+  playCapture(isPlayer: boolean, heavy: boolean, combo = 1) {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const out = ctx.destination;
 
     const punch = ctx.createOscillator();
     const punchGain = ctx.createGain();
     punch.type = 'sine';
     punch.frequency.setValueAtTime(heavy ? 150 : 185, now);
-    punch.frequency.exponentialRampToValueAtTime(48, now + (heavy ? 0.22 : 0.14));
-    punchGain.gain.setValueAtTime(heavy ? 0.16 : 0.11, now);
-    punchGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.24 : 0.16));
+    punch.frequency.exponentialRampToValueAtTime(42, now + (heavy ? 0.25 : 0.15));
+    punchGain.gain.setValueAtTime(heavy ? 0.19 : 0.12, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.27 : 0.17));
     punch.connect(punchGain);
-    punchGain.connect(ctx.destination);
+    punchGain.connect(out);
     punch.start(now);
-    punch.stop(now + 0.25);
+    punch.stop(now + 0.28);
 
-    const notes = isPlayer ? [523.25, 659.25] : [311.13, 246.94];
+    // Metallic armor gate slam on heavy fortress capture
+    if (heavy && this.snareBuffer) {
+      const crunch = ctx.createBufferSource();
+      crunch.buffer = this.snareBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, now);
+      bp.Q.value = 1.2;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.14, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      crunch.connect(bp);
+      bp.connect(cg);
+      cg.connect(out);
+      crunch.start(now);
+      crunch.stop(now + 0.17);
+    }
+
+    const notes = isPlayer
+      ? heavy || combo >= 2
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : [523.25, 659.25, 783.99]
+      : [311.13, 246.94, 196.0];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      const t = now + idx * 0.055;
+      osc.type = isPlayer ? 'triangle' : 'sawtooth';
+      const t = now + idx * 0.052;
       osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.065, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      gain.gain.setValueAtTime(isPlayer ? 0.075 : 0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       osc.start(t);
-      osc.stop(t + 0.19);
+      osc.stop(t + 0.22);
     });
+
+    // Tactical radio capture confirmation squelch tail
+    if (isPlayer) {
+      this.playRadioSquelch(false, 0.14);
+    }
   }
 
   playUpgrade() {
@@ -1463,6 +1608,299 @@ class TacticalAudio {
       osc.start(t);
       osc.stop(t + 0.24);
     });
+  }
+
+  // Major multi-base / heavy-wave charge SFX: snare roll + war bugle blast + bass impact
+  playMajorAssault(unitCount: number, sourceCount: number) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination as unknown as GainNode;
+    const weight = Math.min(1, unitCount / 55 + Math.max(0, sourceCount - 1) * 0.18);
+
+    // 1. Tactical radio squelch + crisp military snare double-tap
+    this.playRadioSquelch(true, 0);
+    this.triggerTaikoKick(ctx, out, now + 0.02, 0.24 + weight * 0.1);
+    this.triggerSnare(ctx, out, now + 0.03, 0.14, false);
+    this.triggerSnare(ctx, out, now + 0.11, 0.18, true);
+
+    // 2. Short urgent assault bugle triad (D4 -> F4 -> A4)
+    this.triggerBrassNote(ctx, out, now + 0.02, 293.66, 0.1, 0.11, false);
+    this.triggerBrassNote(ctx, out, now + 0.11, 349.23, 0.1, 0.12, false);
+    this.triggerBrassNote(ctx, out, now + 0.2, 440.0, 0.28, 0.14 + weight * 0.04, true);
+  }
+
+  // Sharp mechanical cadence click + command whistle on formation switch
+  playFormationSwitch() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    [540, 760].forEach((freq, idx) => {
+      const t = now + idx * 0.042;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.065, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.065);
+    });
+  }
+
+  // Tactical field-radio waypoint confirmation on Rally line link
+  playRallyOrder() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    [940, 1420].forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.07, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    });
+  }
+
+  // Incoming hostile strike radar double-ping
+  playEnemyWarningPing() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    [780, 560].forEach((freq, idx) => {
+      const t = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    });
+  }
+
+  // Walkie-talkie PTT squelch open/close burst + Roger chirp
+  private playRadioSquelch(open: boolean, delaySec = 0) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime + delaySec;
+    const out = ctx.destination;
+
+    // Bandpass radio static burst
+    const staticSrc = ctx.createBufferSource();
+    staticSrc.buffer = this.createNoiseBuffer(ctx, open ? 0.07 : 0.09);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(open ? 1950 : 1450, t);
+    bp.Q.value = 1.8;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.001, t);
+    sg.gain.linearRampToValueAtTime(open ? 0.075 : 0.06, t + 0.008);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.065 : 0.085));
+    staticSrc.connect(bp);
+    bp.connect(sg);
+    sg.connect(out);
+    staticSrc.start(t);
+    staticSrc.stop(t + 0.095);
+
+    // High telemetry Roger chirp
+    const chirp = ctx.createOscillator();
+    const cg = ctx.createGain();
+    chirp.type = 'sine';
+    chirp.frequency.setValueAtTime(open ? 1820 : 1480, t);
+    chirp.frequency.setValueAtTime(open ? 2160 : 1120, t + 0.025);
+    cg.gain.setValueAtTime(0.045, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    chirp.connect(cg);
+    cg.connect(out);
+    chirp.start(t);
+    chirp.stop(t + 0.065);
+  }
+
+  // Procedural formant-vocoder fallback if SpeechSynthesis voices are unavailable
+  private playSynthRadioVoice(kind: RadioBarkKind) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.06;
+    const out = ctx.destination;
+    const pattern =
+      kind === 'node_lost'
+        ? [175, 160, 145]
+        : kind === 'capture_heavy' || kind === 'victory'
+          ? [165, 190, 210, 235]
+          : [160, 175, 195, 180];
+
+    pattern.forEach((pitch, i) => {
+      const t = now + i * 0.115;
+      const dur = 0.085;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(pitch, t);
+      osc.frequency.linearRampToValueAtTime(pitch * (i === pattern.length - 1 ? 0.92 : 1.06), t + dur);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1150 + (i % 2) * 520, t);
+      bp.Q.value = 3.2;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.07, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      osc.start(t);
+      osc.stop(t + dur + 0.01);
+    });
+    this.playRadioSquelch(false, 0.06 + pattern.length * 0.115);
+  }
+
+  private duckMusicForRadio(durationMs = 1750) {
+    if (!this.ctx || !this.musicBus || this.muted || this.musicMuted || this.musicMode === 'none') {
+      return;
+    }
+    try {
+      const normalGain = this.musicMode === 'battle' ? 0.42 : 0.25;
+      this.musicBus.gain.setTargetAtTime(normalGain * 0.42, this.ctx.currentTime, 0.05);
+      if (this.duckTimeoutId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(this.duckTimeoutId);
+      }
+      if (typeof window !== 'undefined') {
+        this.duckTimeoutId = window.setTimeout(() => {
+          this.restoreMusicDuck();
+        }, durationMs);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  private restoreMusicDuck() {
+    if (this.duckTimeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.duckTimeoutId);
+      this.duckTimeoutId = null;
+    }
+    if (!this.ctx || !this.musicBus || this.muted || this.musicMuted || this.musicMode === 'none') {
+      return;
+    }
+    try {
+      const target = this.musicMode === 'battle' ? 0.42 : 0.25;
+      this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
+    } catch {
+      // Ignore
+    }
+  }
+
+  playRadioBark(kind: RadioBarkKind) {
+    if (this.muted || this.radioMuted) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    const nowMs = Date.now();
+    const minGlobalGap = kind === 'victory' || kind === 'node_lost' ? 2100 : 3200;
+    const minSameKindGap = kind === 'victory' ? 4000 : 5800;
+    if (nowMs - this.lastRadioAt < minGlobalGap) return;
+    const prevKindAt = this.lastRadioByKind[kind] ?? 0;
+    if (nowMs - prevKindAt < minSameKindGap) return;
+
+    this.lastRadioAt = nowMs;
+    this.lastRadioByKind[kind] = nowMs;
+
+    const cursor = this.barkIndices[kind] ?? 0;
+    this.barkIndices[kind] = cursor + 1;
+
+    // 1. Immediate walkie-talkie PTT squelch + subtle music duck
+    this.playRadioSquelch(true, 0);
+    this.duckMusicForRadio(1850);
+
+    // 2. Spoken army radio voice via browser SpeechSynthesis (with clean fallback)
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof SpeechSynthesisUtterance !== 'undefined'
+    ) {
+      try {
+        const synth = window.speechSynthesis;
+        const voices = synth.getVoices ? synth.getVoices() : [];
+        let chosenLang: RadioVoiceLang = this.voiceLang;
+        let matchedVoice: SpeechSynthesisVoice | undefined;
+
+        if (voices.length > 0) {
+          const wantPrefix = chosenLang === 'vi' ? 'vi' : 'en';
+          matchedVoice =
+            voices.find((v) => v.lang.toLowerCase().startsWith(wantPrefix)) ??
+            voices.find((v) => v.lang.toLowerCase().includes(wantPrefix));
+          if (!matchedVoice && chosenLang === 'vi') {
+            const enVoice = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+            if (enVoice) {
+              chosenLang = 'en';
+              matchedVoice = enVoice;
+            }
+          }
+        }
+
+        const pool = RADIO_BARKS[chosenLang][kind];
+        const line = pool[cursor % pool.length];
+
+        if (voices.length === 0 && !('onvoiceschanged' in synth)) {
+          this.playSynthRadioVoice(kind);
+          return;
+        }
+
+        synth.cancel();
+        const utter = new SpeechSynthesisUtterance(line);
+        utter.lang = chosenLang === 'vi' ? 'vi-VN' : 'en-US';
+        if (matchedVoice) {
+          utter.voice = matchedVoice;
+        }
+        utter.pitch = 0.86;
+        utter.rate = chosenLang === 'vi' ? 1.12 : 1.15;
+        utter.volume = 0.78;
+
+        let finished = false;
+        const finishRadio = () => {
+          if (finished) return;
+          finished = true;
+          this.playRadioSquelch(false, 0);
+          this.restoreMusicDuck();
+        };
+        utter.onend = finishRadio;
+        utter.onerror = () => {
+          if (!finished) {
+            finished = true;
+            this.playSynthRadioVoice(kind);
+            this.restoreMusicDuck();
+          }
+        };
+        if (typeof window !== 'undefined') {
+          window.setTimeout(finishRadio, 2400);
+        }
+        synth.speak(utter);
+        return;
+      } catch {
+        // Fall through to synthesized radio cadence
+      }
+    }
+
+    this.playSynthRadioVoice(kind);
   }
 }
 

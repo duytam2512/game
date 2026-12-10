@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { X, Star, Edit3, Check, RotateCcw, Search, ChevronLeft, ChevronRight, Palette } from 'lucide-react';
+import { X, Star, Edit3, Check, RotateCcw, Search, ChevronLeft, ChevronRight, Palette, Play } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
-import { buildLeaderboard } from '../game/storage';
+import { buildLeaderboard, listMatchReplayIds } from '../game/storage';
 import {
   DIVISIONS,
   Language,
@@ -18,6 +18,7 @@ interface LeaderboardModalProps {
   language: Language;
   onUpdateProfile: (callsign: string, emblemIndex: number) => void;
   onOpenClubCustomize?: () => void;
+  onWatchReplay?: (matchId: string) => void;
   onResetSave: () => void;
   onClose: () => void;
 }
@@ -33,6 +34,7 @@ export function LeaderboardModal({
   language,
   onUpdateProfile,
   onOpenClubCustomize,
+  onWatchReplay,
   onResetSave,
   onClose,
 }: LeaderboardModalProps) {
@@ -47,6 +49,7 @@ export function LeaderboardModal({
   const [draftEmblem, setDraftEmblem] = useState(save.profile.emblemIndex);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const replayIds = useMemo(() => listMatchReplayIds(), [save.history]);
   const allRows = useMemo(() => buildLeaderboard(save), [save]);
   const playerRow = allRows.find((r) => r.isPlayer)!;
   const playerDiv = getDivisionForRating(save.profile.rating);
@@ -514,39 +517,58 @@ export function LeaderboardModal({
                       <th className="py-2.5 px-3 hidden sm:table-cell">{t.colMode}</th>
                       <th className="py-2.5 px-2 sm:px-3 text-right">{t.clearTime}</th>
                       <th className="py-2.5 px-3 text-right hidden sm:table-cell">{t.score}</th>
-                      <th className="py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right">{t.colDelta}</th>
+                      <th className="py-2.5 px-2 sm:px-3 text-right">{t.colDelta}</th>
+                      <th className="py-2.5 pl-1 pr-3.5 sm:pl-2 sm:pr-6 text-right">{t.replayBadge}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1f2429]/10 text-xs sm:text-sm">
-                    {save.history.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#efeee6]">
-                        <td className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3 text-xs font-bold whitespace-nowrap">
-                          <span className={item.won ? 'text-[#047857]' : 'text-[#dc2626]'}>
-                            {item.won ? t.winLabel : t.lossLabel}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 sm:px-3 text-[#1f2429] font-bold">
-                          {language === 'vi' ? item.titleVi : item.titleEn}
-                        </td>
-                        <td className="py-2.5 px-3 text-xs text-[#525c66] hidden sm:table-cell">
-                          {item.mode === 'campaign' ? t.modeCampaign : t.modeSkirmish} ·{' '}
-                          {t.difficulties[item.difficulty]}
-                        </td>
-                        <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs text-[#3b444d] whitespace-nowrap">
-                          {formatTime(item.elapsedSec)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono-num text-xs font-bold text-[#1f2429] hidden sm:table-cell">
-                          {item.score.toLocaleString()}
-                        </td>
-                        <td
-                          className={`py-2.5 pl-2 pr-3.5 sm:pl-3 sm:pr-6 text-right font-mono-num text-xs font-bold whitespace-nowrap ${
-                            item.ratingDelta >= 0 ? 'text-[#047857]' : 'text-[#dc2626]'
-                          }`}
-                        >
-                          {item.ratingDelta >= 0 ? `+${item.ratingDelta}` : item.ratingDelta} RP
-                        </td>
-                      </tr>
-                    ))}
+                    {save.history.map((item) => {
+                      const canReplay = Boolean(onWatchReplay && replayIds.has(item.id));
+                      return (
+                        <tr key={item.id} className="hover:bg-[#efeee6]">
+                          <td className="py-2.5 pl-3.5 sm:pl-6 pr-2 sm:pr-3 text-xs font-bold whitespace-nowrap">
+                            <span className={item.won ? 'text-[#047857]' : 'text-[#dc2626]'}>
+                              {item.won ? t.winLabel : t.lossLabel}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-3 text-[#1f2429] font-bold">
+                            {language === 'vi' ? item.titleVi : item.titleEn}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-[#525c66] hidden sm:table-cell">
+                            {item.mode === 'campaign' ? t.modeCampaign : t.modeSkirmish} ·{' '}
+                            {t.difficulties[item.difficulty]}
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs text-[#3b444d] whitespace-nowrap">
+                            {formatTime(item.elapsedSec)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono-num text-xs font-bold text-[#1f2429] hidden sm:table-cell">
+                            {item.score.toLocaleString()}
+                          </td>
+                          <td
+                            className={`py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs font-bold whitespace-nowrap ${
+                              item.ratingDelta >= 0 ? 'text-[#047857]' : 'text-[#dc2626]'
+                            }`}
+                          >
+                            {item.ratingDelta >= 0 ? `+${item.ratingDelta}` : item.ratingDelta} RP
+                          </td>
+                          <td className="py-2 pl-1 pr-3.5 sm:pl-2 sm:pr-6 text-right whitespace-nowrap">
+                            {canReplay ? (
+                              <button
+                                type="button"
+                                onClick={() => onWatchReplay?.(item.id)}
+                                title={t.watchReplay}
+                                className="btn-ink-paper min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 text-[#2563eb] cursor-pointer"
+                              >
+                                <Play className="w-3 h-3 fill-current shrink-0" />
+                                <span className="hidden sm:inline">{t.replayBadge}</span>
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-[#8c959e]">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               )}

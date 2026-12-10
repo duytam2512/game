@@ -6,6 +6,7 @@ import { GuideModal } from './components/GuideModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { MatchModal } from './components/MatchModal';
 import { OfflineStatusBanner } from './components/PWAInstallButton';
+import { ReplayModal } from './components/ReplayModal';
 import { SkirmishModal } from './components/SkirmishModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { UpgradesModal } from './components/UpgradesModal';
@@ -19,10 +20,13 @@ import { PointWarEngine } from './game/engine';
 import { useAppUpdateSync } from './hooks/useAppUpdateSync';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
 import {
+  clearAllReplays,
   createDefaultSave,
+  loadMatchReplay,
   loadOfflineSave,
   purchaseArmyUpgrade,
   recordMatchResult,
+  saveMatchReplay,
   saveOfflineData,
 } from './game/storage';
 import {
@@ -36,6 +40,7 @@ import {
   MapRenderTheme,
   MarchFormation,
   MatchOutcome,
+  MatchReplay,
   NodeSizePreset,
   OfflineSaveData,
   SkirmishConfig,
@@ -111,6 +116,7 @@ export default function App() {
   const [speed, setSpeed] = useState<GameSpeed>(1);
   const [skirmishConfig, setSkirmishConfig] = useState<SkirmishConfig>(DEFAULT_SKIRMISH);
   const [zenHud, setZenHud] = useState<boolean>(false);
+  const [activeReplay, setActiveReplay] = useState<MatchReplay | null>(null);
 
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
@@ -145,10 +151,22 @@ export default function App() {
       onMatchEnd: (res) => {
         const meta = activeMetaRef.current;
         if (!meta) return;
+        const { replay, ...statsResult } = res;
         const { updatedSave, outcome: matchOutcome } = recordMatchResult(saveRef.current, {
-          ...res,
+          ...statsResult,
           meta,
+          hasReplay: Boolean(replay),
+          highlightCount: replay?.highlights.length ?? 0,
         });
+        if (replay && matchOutcome.matchId) {
+          saveMatchReplay({
+            ...replay,
+            id: matchOutcome.matchId,
+            timestamp: Date.now(),
+            stars: matchOutcome.stars,
+            score: matchOutcome.score,
+          });
+        }
         setSave(updatedSave);
         setOutcome(matchOutcome);
         setScreen(res.won ? 'VICTORY' : 'DEFEAT');
@@ -175,12 +193,18 @@ export default function App() {
   }, [clubLogoIndex, playerColorId]);
 
   useEffect(() => {
+    audio.setLanguage(language);
+  }, [language]);
+
+  useEffect(() => {
     if (screen === 'PLAYING') {
       audio.setMusicMode('battle');
     } else if (screen === 'TITLE_MENU') {
       audio.setMusicMode('menu');
+      audio.stopRadio();
     } else {
       audio.setMusicMode('none');
+      audio.stopRadio();
     }
   }, [screen]);
 
@@ -310,6 +334,7 @@ export default function App() {
   const handleTogglePause = useCallback(() => {
     if (screen === 'PLAYING') {
       audio.playClick();
+      audio.stopRadio();
       engineRef.current?.setPaused(true);
       setScreen('PAUSED');
     } else if (screen === 'PAUSED') {
@@ -457,6 +482,7 @@ export default function App() {
 
   const handleResetSave = useCallback(() => {
     audio.playClick();
+    clearAllReplays();
     const fresh = createDefaultSave();
     fresh.profile.language = saveRef.current.profile.language;
     fresh.profile.muted = saveRef.current.profile.muted;
@@ -468,9 +494,17 @@ export default function App() {
     setSave(fresh);
   }, []);
 
+  const handleOpenReplayById = useCallback((matchId: string) => {
+    const found = loadMatchReplay(matchId);
+    if (!found) return;
+    audio.playClick();
+    setActiveReplay(found);
+  }, []);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activeReplay) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'Escape') {
@@ -547,6 +581,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activeReplay,
     overlay,
     screen,
     hud.activeWeapon,
@@ -694,6 +729,7 @@ export default function App() {
               audio.playClick();
               setOverlay('leaderboard');
             }}
+            onWatchReplay={handleOpenReplayById}
             onOpenGuide={() => {
               audio.playClick();
               setOverlay('guide');
@@ -755,6 +791,7 @@ export default function App() {
             audio.playClick();
             setOverlay('club');
           }}
+          onWatchReplay={handleOpenReplayById}
           onResetSave={handleResetSave}
           onClose={() => {
             audio.playClick();
@@ -789,8 +826,21 @@ export default function App() {
         />
       )}
 
+      {/* Offline Match Replay & Highlight Theater */}
+      {activeReplay && (
+        <ReplayModal
+          replay={activeReplay}
+          language={language}
+          playerCallsign={save.profile.callsign}
+          onClose={() => {
+            audio.playClick();
+            setActiveReplay(null);
+          }}
+        />
+      )}
+
       {/* Offline Mode Indicator only on idle Title Menu so it never overlaps gameplay HUD */}
-      {screen === 'TITLE_MENU' && overlay === 'none' && (
+      {screen === 'TITLE_MENU' && overlay === 'none' && !activeReplay && (
         <OfflineStatusBanner language={language} />
       )}
     </main>

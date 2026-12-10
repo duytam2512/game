@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw, BookOpen } from 'lucide-react';
+import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw, BookOpen, Film } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { getTacticalAdvice } from '../game/tacticalAdvice';
 import {
@@ -29,6 +29,7 @@ interface MatchModalProps {
   onNextSector: () => void;
   onOpenUpgrades: () => void;
   onOpenLeaderboard: () => void;
+  onWatchReplay?: (matchId: string) => void;
   onOpenGuide?: () => void;
   onReturnMenu: () => void;
 }
@@ -48,6 +49,7 @@ export function MatchModal({
   onNextSector,
   onOpenUpgrades,
   onOpenLeaderboard,
+  onWatchReplay,
   onOpenGuide,
   onReturnMenu,
 }: MatchModalProps) {
@@ -362,6 +364,22 @@ export function MatchModal({
                 >
                   <RotateCcw className="w-4 h-4" />
                   {t.playAgain}
+                </button>
+              )}
+
+              {outcome.hasReplay && outcome.matchId && onWatchReplay && (
+                <button
+                  type="button"
+                  onClick={() => onWatchReplay(outcome.matchId!)}
+                  className="btn-ink-paper min-h-[44px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Film className="w-4 h-4 text-[#2563eb]" />
+                  <span>{t.watchReplay}</span>
+                  {(outcome.highlightCount ?? 0) > 0 && (
+                    <span className="font-mono-num text-[11px] text-[#525c66]">
+                      · {outcome.highlightCount} {language === 'vi' ? 'pha' : 'clips'}
+                    </span>
+                  )}
                 </button>
               )}
 

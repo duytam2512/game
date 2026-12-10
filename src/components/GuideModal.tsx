@@ -5,6 +5,7 @@ import {
   Coins,
   Compass,
   Crosshair,
+  Film,
   Flame,
   Hand,
   Keyboard,
@@ -681,6 +682,18 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   {isVi
                     ? 'Mở nút Bản đồ góc trên phải để đổi ngay 3 giao diện (Giấy sáng · Radar đêm · Bản vẽ xanh), chỉnh cỡ nhà (Nhỏ/Chuẩn/Lớn), xoay bản đồ 90°, hoặc bật Chế độ sạch HUD (H). Nhấp đúp khoảng trống để phóng to/thu gọn nhanh!'
                     : 'Open the top-right Map View menu anytime to switch themes (Paper · Night Radar · Blueprint), resize bases (Compact/Standard/Large), rotate the map 90°, or enable Zen View (H). Double-tap empty ground to smart-zoom!'}
+                </p>
+              </div>
+
+              <div className="md:col-span-2 rounded-xl bg-[#eef4ff] border-[1.5px] border-[#2563eb] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1d4ed8]">
+                  <Film className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Ghi Hình Phát Lại & Khoảnh Khắc Highlight Ngoại Tuyến' : 'Offline Match Replay & Highlight Theater'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Mỗi trận đấu tự động ghi lại diễn biến chiếm căn cứ, đòn không kích/laser và các pha tổng công. Sau khi thắng trận (hoặc vào Bảng Xếp Hạng → Lịch Sử Đấu), nhấn Xem Phát Lại để tua 1x–4x và nhảy thẳng tới từng pha Highlight!'
+                    : 'Every match automatically records troop surges, node captures, and weapon strikes locally. Open Watch Replay right from Victory/Defeat or via Leaderboards → Match History to scrub playback at 1x–4x and jump directly to Highlight clips!'}
                 </p>
               </div>
 

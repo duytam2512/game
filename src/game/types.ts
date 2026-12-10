@@ -1019,6 +1019,9 @@ export interface MatchOutcome {
   previousRank: number;
   isNewBestTime: boolean;
   isNewBestScore: boolean;
+  matchId?: string;
+  hasReplay?: boolean;
+  highlightCount?: number;
 }
 
 export interface MapRecord {
@@ -1044,6 +1047,96 @@ export interface MatchHistoryItem {
   ratingDelta: number;
   nodesCaptured: number;
   unitsSent: number;
+  hasReplay?: boolean;
+  highlightCount?: number;
+}
+
+export type ReplayHighlightKind =
+  | 'assault'
+  | 'capture'
+  | 'heavy_capture'
+  | 'weapon'
+  | 'crate'
+  | 'airlift'
+  | 'victory';
+
+export interface ReplayNodeMeta {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  kind: NodeKind;
+}
+
+/**
+ * Compact node snapshot aligned by index to `nodesMeta`:
+ * [ownerCode (0=neutral,1=player,2=crimson,3=amber,4=emerald), unitsInt, level]
+ */
+export type ReplayNodeTuple = [number, number, 1 | 2 | 3];
+
+export interface ReplayKeyframe {
+  t: number;
+  n: ReplayNodeTuple[];
+}
+
+export interface ReplayDispatchEvent {
+  t: number;
+  fromId: number;
+  toId: number;
+  owner: FactionId;
+  count: number;
+  air?: boolean;
+  dur: number;
+}
+
+export interface ReplayStrikeEvent {
+  t: number;
+  weapon: WeaponId;
+  owner: FactionId;
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface ReplayHighlight {
+  t: number;
+  kind: ReplayHighlightKind;
+  x: number;
+  y: number;
+  owner?: FactionId;
+  weaponId?: WeaponId;
+  units?: number;
+  titleEn: string;
+  titleVi: string;
+}
+
+export interface MatchReplay {
+  id: string;
+  timestamp: number;
+  mode: 'campaign' | 'skirmish';
+  sectorId: string;
+  sectorIndex?: number;
+  category?: MapCategory;
+  titleEn: string;
+  titleVi: string;
+  difficulty: Difficulty;
+  won: boolean;
+  durationSec: number;
+  stars: 0 | 1 | 2 | 3;
+  score: number;
+  playerColorId: string;
+  clubLogoIndex: number;
+  matchSeed: number;
+  activeFactions: FactionId[];
+  worldW: number;
+  worldH: number;
+  terrain?: MapTerrain;
+  terrainZones?: TerrainZone[];
+  nodesMeta: ReplayNodeMeta[];
+  keyframes: ReplayKeyframe[];
+  dispatches: ReplayDispatchEvent[];
+  strikes: ReplayStrikeEvent[];
+  highlights: ReplayHighlight[];
 }
 
 export interface RivalCommander {

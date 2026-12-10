@@ -5,6 +5,7 @@ import {
   LeaderboardRow,
   MatchHistoryItem,
   MatchOutcome,
+  MatchReplay,
   OfflineSaveData,
   PlayerProfile,
   RivalCommander,
@@ -14,6 +15,8 @@ import {
 } from './types';
 
 const STORAGE_KEY = 'point_war_offline_save_v1';
+const REPLAY_STORAGE_KEY = 'point_war_replays_v1';
+const MAX_STORED_REPLAYS = 14;
 
 const INITIAL_RIVALS: RivalCommander[] = [
   { id: 'ai-01', callsign: 'Kestrel_VN', tag: 'VN', rating: 2790, wins: 142, matches: 168, avgTimeSec: 54, totalCaptures: 1840, emblemIndex: 0 },
@@ -147,6 +150,73 @@ export function saveOfflineData(data: OfflineSaveData) {
   }
 }
 
+function readReplayStore(): MatchReplay[] {
+  try {
+    const raw = localStorage.getItem(REPLAY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MatchReplay[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeReplayStore(replays: MatchReplay[]): boolean {
+  const ordered = [...replays].sort((a, b) => b.timestamp - a.timestamp);
+  // Prioritize keeping victories when trimming above MAX_STORED_REPLAYS
+  const trimToLimit = (list: MatchReplay[], limit: number): MatchReplay[] => {
+    if (list.length <= limit) return list;
+    const wins = list.filter((r) => r.won);
+    const losses = list.filter((r) => !r.won);
+    const maxWinsToKeep = Math.min(wins.length, Math.max(limit - 3, Math.ceil(limit * 0.75)));
+    const keptWins = wins.slice(0, maxWinsToKeep);
+    const keptLosses = losses.slice(0, Math.max(0, limit - keptWins.length));
+    const combined = [...keptWins, ...keptLosses];
+    if (combined.length < limit) {
+      for (const w of wins.slice(maxWinsToKeep)) {
+        if (combined.length >= limit) break;
+        combined.push(w);
+      }
+    }
+    return combined.sort((a, b) => b.timestamp - a.timestamp);
+  };
+
+  let candidate = trimToLimit(ordered, MAX_STORED_REPLAYS);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      localStorage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(candidate));
+      return true;
+    } catch {
+      if (candidate.length <= 1) return false;
+      candidate = trimToLimit(candidate, Math.max(1, Math.floor(candidate.length * 0.6)));
+    }
+  }
+  return false;
+}
+
+export function saveMatchReplay(replay: MatchReplay): boolean {
+  const existing = readReplayStore().filter((r) => r.id !== replay.id);
+  return writeReplayStore([replay, ...existing]);
+}
+
+export function loadMatchReplay(matchId: string): MatchReplay | null {
+  if (!matchId) return null;
+  const all = readReplayStore();
+  return all.find((r) => r.id === matchId) ?? null;
+}
+
+export function listMatchReplayIds(): Set<string> {
+  return new Set(readReplayStore().map((r) => r.id));
+}
+
+export function clearAllReplays() {
+  try {
+    localStorage.removeItem(REPLAY_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
 export function buildLeaderboard(save: OfflineSaveData): LeaderboardRow[] {
   const p = save.profile;
   const playerMatches = p.wins + p.losses;
@@ -212,6 +282,8 @@ export function recordMatchResult(
     unitsSent: number;
     nodesCaptured: number;
     upgradesDone: number;
+    hasReplay?: boolean;
+    highlightCount?: number;
   }
 ): { updatedSave: OfflineSaveData; outcome: MatchOutcome } {
   const prevRank = getPlayerRank(currentSave);
@@ -331,8 +403,9 @@ export function recordMatchResult(
     }
   }
 
+  const matchId = `m-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const historyEntry: MatchHistoryItem = {
-    id: `m-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: matchId,
     timestamp: Date.now(),
     mode: params.meta.mode,
     sectorId: params.meta.sectorId,
@@ -345,6 +418,8 @@ export function recordMatchResult(
     ratingDelta,
     nodesCaptured: params.nodesCaptured,
     unitsSent: params.unitsSent,
+    hasReplay: params.hasReplay,
+    highlightCount: params.highlightCount,
   };
 
   const updatedSave: OfflineSaveData = {
@@ -381,6 +456,9 @@ export function recordMatchResult(
     previousRank: prevRank,
     isNewBestTime,
     isNewBestScore,
+    matchId,
+    hasReplay: params.hasReplay,
+    highlightCount: params.highlightCount,
   };
 
   return { updatedSave, outcome };
