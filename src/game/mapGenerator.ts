@@ -6,6 +6,8 @@ import {
   NodeBlueprint,
   NodeKind,
   Point2D,
+  TerrainZone,
+  TerrainZoneKind,
 } from './types';
 
 const WORLD_WIDTH = 1200;
@@ -74,6 +76,90 @@ function isInsideAnyLandmass(x: number, y: number, terrain?: MapTerrain): boolea
     if (pointInPolygon(x, y, land.points)) return true;
   }
   return false;
+}
+
+export function getSectorSeed(sectorId: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < sectorId.length; i++) {
+    h ^= sectorId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) || 1337;
+}
+
+export function generateTacticalTerrainZones(
+  seed: number,
+  nodes: NodeBlueprint[],
+  terrain?: MapTerrain,
+  density: 'normal' | 'dense' = 'normal'
+): TerrainZone[] {
+  const rng = mulberry32(seed ^ 0x9e3779b9);
+  const zones: TerrainZone[] = [];
+  const targetCount = density === 'dense' ? 6 : 4;
+  const kinds: TerrainZoneKind[] =
+    density === 'dense'
+      ? ['highland', 'forest', 'marsh', 'forest', 'highland', 'marsh']
+      : ['highland', 'forest', 'marsh', 'forest'];
+
+  const starts = nodes.filter((n) => n.owner !== 'neutral');
+
+  for (let kIdx = 0; kIdx < targetCount; kIdx++) {
+    const kind = kinds[(kIdx + Math.floor(rng() * 2)) % kinds.length];
+    let placed = false;
+    for (let attempt = 0; attempt < 90 && !placed; attempt++) {
+      const zx = 175 + rng() * (WORLD_WIDTH - 350);
+      const zy = 135 + rng() * (WORLD_HEIGHT - 270);
+      if (isNearRivers(zx, zy, terrain)) continue;
+      if (!isInsideAnyLandmass(zx, zy, terrain)) continue;
+
+      const rx =
+        kind === 'highland'
+          ? 86 + rng() * 34
+          : kind === 'forest'
+            ? 94 + rng() * 42
+            : 80 + rng() * 32;
+      const ry =
+        kind === 'highland'
+          ? 64 + rng() * 26
+          : kind === 'forest'
+            ? 68 + rng() * 32
+            : 58 + rng() * 26;
+
+      // Never bog down starting bases directly in marsh
+      if (kind === 'marsh') {
+        let hitsOwned = false;
+        for (const s of starts) {
+          if (Math.hypot(s.x - zx, s.y - zy) < rx + 62) {
+            hitsOwned = true;
+            break;
+          }
+        }
+        if (hitsOwned) continue;
+      }
+
+      let overlaps = false;
+      for (const ez of zones) {
+        const minGap = (ez.rx + rx) * 0.62;
+        if (Math.hypot(ez.x - zx, ez.y - zy) < minGap) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+
+      zones.push({
+        kind,
+        x: Math.round(zx),
+        y: Math.round(zy),
+        rx: Math.round(rx),
+        ry: Math.round(ry),
+        angle: Number(((rng() - 0.5) * 1.4).toFixed(2)),
+      });
+      placed = true;
+    }
+  }
+
+  return zones;
 }
 
 const ALL_KINDS: NodeKind[] = [
@@ -450,8 +536,10 @@ export function generateExtraCampaignSectors(): CampaignSector[] {
     const rng = mulberry32(10000 + index * 7919);
     const count = Math.min(19, 10 + Math.floor(idx / 3) + (item.factions === 4 ? 2 : 0));
     const nodes = buildSeededNodes(rng, item.factions, count, idx % 2 === 0, undefined, item.pool);
+    const sectorId = `sector-${String(index).padStart(2, '0')}`;
+    const zones = generateTacticalTerrainZones(10000 + index * 7919, nodes, undefined, idx % 3 === 0 ? 'dense' : 'normal');
     return {
-      id: `sector-${String(index).padStart(2, '0')}`,
+      id: sectorId,
       index,
       category: 'campaign',
       nameEn: item.en,
@@ -461,6 +549,7 @@ export function generateExtraCampaignSectors(): CampaignSector[] {
       difficulty: item.diff,
       parTimeSec: 68 + item.factions * 9 + Math.floor(idx * 1.1),
       factionsCount: item.factions,
+      terrain: { theme: 'tactical', zones },
       nodes,
     };
   });
@@ -482,6 +571,7 @@ export function generateExtraRiverSectors(): CampaignSector[] {
       index < 20 ? 'normal' : index < 36 ? 'hard' : 'grandmaster';
     const nodeCount = 9 + (index % 5) + (factions === 4 ? 3 : 0);
     const nodes = buildSeededNodes(rng, factions, nodeCount, false, terrain, ALL_KINDS);
+    terrain.zones = generateTacticalTerrainZones(25000 + index * 6131, nodes, terrain, 'normal');
     const enName = `${RIVER_PREFIX_EN[index % RIVER_PREFIX_EN.length]} ${RIVER_SUFFIX_EN[(index * 3) % RIVER_SUFFIX_EN.length]} ${index}`;
     const viName = `${RIVER_PREFIX_VI[index % RIVER_PREFIX_VI.length]} ${RIVER_SUFFIX_VI[(index * 3) % RIVER_SUFFIX_VI.length]} ${index}`;
 
@@ -647,6 +737,8 @@ export function generateExtraWorldSectors(): CampaignSector[] {
       });
     }
 
+    terrain.zones = generateTacticalTerrainZones(42000 + index * 4999, nodes, terrain, 'normal');
+
     return {
       id: `world-${c.code.toLowerCase()}-${index}`,
       index,
@@ -688,10 +780,18 @@ export function generateConquestSectors(count = 850): CampaignSector[] {
       i < 140 ? 'easy' : i < 380 ? 'normal' : i < 650 ? 'hard' : 'grandmaster';
 
     const hasRiver = i % 3 === 1;
-    const terrain = hasRiver ? buildSeededRiverTerrain(rng, i) : undefined;
+    const terrain: MapTerrain = hasRiver
+      ? buildSeededRiverTerrain(rng, i)
+      : { theme: 'tactical' };
     const nodeCount = 8 + (i % 9) + (factions === 4 ? 2 : 0);
     const pool = i % 4 === 0 ? HEAVY_KINDS : i % 4 === 2 ? TECH_KINDS : ALL_KINDS;
     const nodes = buildSeededNodes(rng, factions, nodeCount, i % 2 === 0, terrain, pool);
+    terrain.zones = generateTacticalTerrainZones(
+      70000 + mapNumber * 3571,
+      nodes,
+      terrain,
+      i % 2 === 0 ? 'dense' : 'normal'
+    );
 
     const zEn = ZONE_NAMES_EN[i % ZONE_NAMES_EN.length];
     const zVi = ZONE_NAMES_VI[i % ZONE_NAMES_VI.length];

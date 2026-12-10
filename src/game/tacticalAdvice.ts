@@ -84,12 +84,28 @@ export function getTacticalAdvice(
     );
   }
 
-  // 2. Map composition / special base advice
+  // 2. Map composition / terrain zones / air force advice
+  const zones = terrain?.zones ?? [];
+  const hasHighland = zones.some((z) => z.kind === 'highland');
+  const hasMarsh = zones.some((z) => z.kind === 'marsh');
+
   if (hasArtillery) {
     tips.push(
       isVi
         ? 'Bản đồ có Pháo Tầm Xa: ưu tiên chiếm hoặc vô hiệu hóa trạm pháo sớm vì đạn pháo nổ lan sẽ bào mòn quân đồn trú rất nhanh.'
         : 'Artillery batteries are active here: contest or capture Artillery bases early, as their long-range splash shells rapidly drain garrisons.'
+    );
+  } else if (hasMarsh || hasRivers) {
+    tips.push(
+      isVi
+        ? 'Bật Không vận (phím K) tốn 10 năng lượng để máy bay chở quân bay thẳng qua sông và đầm lầy (0.64x tốc độ), đồng thời dùng Tiêm kích (G) đánh chặn máy bay địch.'
+        : 'Toggle Airlift (key K, 10 energy) to fly squads straight over rivers and marshes (0.64x speed), and scramble Fighters (G) to intercept hostile planes.'
+    );
+  } else if (hasHighland) {
+    tips.push(
+      isVi
+        ? 'Nhà đặt trên Cao nguyên được +18% giáp và tầm bắn pháo/AA/radar, còn Rừng rậm giảm 58% sát thương pháo nổ lan.'
+        : 'Bases on Highlands gain +18% defense and turret/AA range, while Forest canopies absorb 58% of artillery and airstrike splash damage.'
     );
   } else if (hasForge && hasCitadel) {
     tips.push(
@@ -106,8 +122,8 @@ export function getTacticalAdvice(
   } else if (multiFaction) {
     tips.push(
       isVi
-        ? `Trận ${meta.factionsCount} phe: để các phe AI tự tiêu hao lẫn nhau ở trung tâm, sau đó tung đòn chớp nhoáng chiếm các nhà còn ít quân.`
-        : `${meta.factionsCount}-faction battle: let rival AI factions wear each other down in the center, then strike depleted houses immediately.`
+        ? `Trận ${meta.factionsCount} phe: để các phe AI tự tiêu hao lẫn nhau ở trung tâm, sau đó tung đòn chớp nhoáng hoặc điều Không vận (K) chiếm nhà còn ít quân.`
+        : `${meta.factionsCount}-faction battle: let rival AI factions wear each other down in the center, then strike or Airlift (K) depleted houses immediately.`
     );
   }
 

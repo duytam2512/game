@@ -8,6 +8,8 @@ import {
   Flame,
   Hand,
   Keyboard,
+  Mountain,
+  Plane,
   Shield,
   Sparkles,
   Swords,
@@ -323,6 +325,7 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                       ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
                       ['Q–Y / 4–9', isVi ? 'Nhấn 1 lần ngắm · Nhấn tiếp bắn ngay' : 'Arm Weapon · 2nd Tap Quick-Cast'],
                       ['A / Tab / L', isVi ? 'Tất cả / Chọn nhà đầy / Tiếp tế' : 'All / Next Ready / Rally'],
+                      ['K / G', isVi ? 'Không vận chở quân / Tiêm kích' : 'Airlift Transport / Fighters'],
                       ['F / S', isVi ? 'Đổi đội hình / Tốc độ 0.75x–2x' : 'Formation / Speed 0.75x–2x'],
                       ['U / + / -', isVi ? 'Nâng cấp / Thu phóng bản đồ' : 'Upgrade / Map Zoom'],
                       [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
@@ -562,15 +565,48 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429]/40 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-sm font-bold text-[#7c3aed]">
-                  <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>{isVi ? 'Logo CLB, Đánh Nhanh & Tối ưu máy' : 'Club Crest, Victory & Device Fit'}</span>
+              <div className="rounded-xl bg-[#f0fdf4] border-[1.5px] border-[#15803d] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#15803d]">
+                  <Mountain className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Địa hình Chiến thuật: Cao nguyên · Rừng · Đầm lầy' : 'Tactical Terrain: Highlands · Forest · Marsh'}</span>
+                </div>
+                <ul className="space-y-1 text-xs leading-relaxed text-[#353d45]">
+                  <li>
+                    <strong className="text-[#92400e]">{t.terrainLabels.highland}:</strong>{' '}
+                    {t.terrainDescs.highland}
+                  </li>
+                  <li>
+                    <strong className="text-[#166534]">{t.terrainLabels.forest}:</strong>{' '}
+                    {t.terrainDescs.forest}
+                  </li>
+                  <li>
+                    <strong className="text-[#0f766e]">{t.terrainLabels.marsh}:</strong>{' '}
+                    {t.terrainDescs.marsh}
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl bg-[#f0f9ff] border-[1.5px] border-[#0284c7] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0369a1]">
+                  <Plane className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Không Quân & Phòng Không (K / G)' : 'Air Force Wing & Anti-Air (K / G)'}</span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Tùy chỉnh 12 huy hiệu CLB và 8 màu áo thi đấu ở màn hình chính (AI tự động đổi màu khác biệt để không bao giờ trùng màu trong trận). Nút Tải & Máy giúp cài chơi offline toàn màn hình và chỉnh giao diện khớp với màn hình điện thoại.'
-                    : 'Pick from 12 club crests and 8 team colors on the title card (AI rivals automatically shift hues to stay visually distinct). Use Install / Device to play full-screen offline and tune safe-area margins.'}
+                    ? 'Bật Không vận (K, 10⚡) để điều máy bay chở quân bay thẳng vượt sông, đầm lầy và bãi mìn. Phóng Tiêm kích (G, 22⚡) để bắn hạ máy bay vận tải/ném bom địch và quét bộ binh. Tháp Laser, Đài Radar và Pháo đài cấp 2+ sẽ tự bắn phòng không!'
+                    : 'Toggle Airlift (K, 10⚡) to fly transport planes straight across rivers, marshes, and mines. Scramble Fighters (G, 22⚡) to shoot down enemy planes and strafe troops. Laser Prisms, Radars, and Lv2+ defensive bases auto-fire Anti-Air!'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#fcfbf7] border-[1.5px] border-[#1f2429]/40 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#7c3aed]">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{isVi ? 'Logo Đội Bóng Riêng Từng Phe & Tối ưu máy' : 'Distinct Team Football Crests & Device Fit'}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#353d45]">
+                  {isVi
+                    ? 'Mỗi phe tham chiến sở hữu một huy hiệu đội bóng riêng (ATM, RMD, BAY, JUV, ARS, UTD...) in trực tiếp lên toàn bộ nhà và thanh phe. Bạn có thể chọn logo & màu áo ở màn hình chính; AI tự chọn logo và màu áo hoàn toàn khác biệt.'
+                    : 'Every faction displays its own football club crest (ATM, RMD, BAY, JUV, ARS, UTD...) across all owned bases and the match scoreboard. Pick your club crest and kit color on the main menu—AI factions always pick distinct emblems.'}
                 </p>
               </div>
 

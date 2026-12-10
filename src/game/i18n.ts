@@ -1,4 +1,4 @@
-import { Difficulty, Language, MapSize, MapStyle, NodeKind } from './types';
+import { Difficulty, Language, MapSize, MapStyle, NodeKind, SkirmishTerrainPreset, TerrainZoneKind } from './types';
 
 export interface Translations {
   subtitle: string;
@@ -160,6 +160,15 @@ export interface Translations {
   formationDescs: Record<'arrow' | 'line' | 'squad', string>;
   collapseHud: string;
   expandHud: string;
+  airliftBtn: string;
+  airliftShort: string;
+  fighterBtn: string;
+  fighterShort: string;
+  airModeHint: string;
+  terrainLabels: Record<TerrainZoneKind, string>;
+  terrainDescs: Record<TerrainZoneKind, string>;
+  skirmishTerrainLabel: string;
+  skirmishTerrains: Record<SkirmishTerrainPreset, string>;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -370,6 +379,28 @@ export const I18N: Record<Language, Translations> = {
     },
     collapseHud: 'Thu gọn bảng thông tin',
     expandHud: 'Mở rộng bảng thông tin',
+    airliftBtn: 'Không vận',
+    airliftShort: 'Vận tải',
+    fighterBtn: 'Tiêm kích',
+    fighterShort: 'Chiến đấu',
+    airModeHint: 'Kéo từ nhà bạn sang mục tiêu để máy bay chở quân bay thẳng vượt sông/đầm lầy (10⚡)',
+    terrainLabels: {
+      highland: 'Cao nguyên',
+      forest: 'Rừng rậm',
+      marsh: 'Đầm lầy',
+    },
+    terrainDescs: {
+      highland: '+18% giáp & tầm bắn pháo/laser/radar · hành quân dốc chậm hơn (0.74x)',
+      forest: 'Giảm 58% sát thương đạn pháo & không kích · hành quân 0.86x',
+      marsh: 'Bùn lầy làm chậm mạnh tốc độ hành quân (0.64x) — nên dùng Không vận bay qua',
+    },
+    skirmishTerrainLabel: 'Địa hình & Sông ngòi',
+    skirmishTerrains: {
+      plains: 'Đồng bằng thoáng',
+      tactical: 'Núi, Rừng & Đầm lầy',
+      river: 'Sông & Cầu',
+      all: 'Tổng hợp (Sông + Địa hình)',
+    },
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -578,6 +609,28 @@ export const I18N: Record<Language, Translations> = {
     },
     collapseHud: 'Collapse HUD panel',
     expandHud: 'Expand HUD panel',
+    airliftBtn: 'Airlift',
+    airliftShort: 'Airlift',
+    fighterBtn: 'Fighters',
+    fighterShort: 'Fighters',
+    airModeHint: 'Drag from your base to any target to fly troops straight over water & marshes (10⚡)',
+    terrainLabels: {
+      highland: 'Highland',
+      forest: 'Forest',
+      marsh: 'Marsh',
+    },
+    terrainDescs: {
+      highland: '+18% base defense & turret/AA range · uphill march 0.74x',
+      forest: 'Absorbs 58% splash damage from shells & airstrikes · march 0.86x',
+      marsh: 'Deep mud slows ground march (0.64x) — fly over with Airlift',
+    },
+    skirmishTerrainLabel: 'Battlefield Terrain',
+    skirmishTerrains: {
+      plains: 'Open Plains',
+      tactical: 'Highlands, Forest & Marsh',
+      river: 'River & Bridges',
+      all: 'Combined (Rivers + Terrain)',
+    },
   },
 };
 

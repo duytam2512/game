@@ -4,12 +4,14 @@ import {
   OrientationPreference,
   getDevicePreset,
 } from './deviceProfile';
+import { getSectorSeed, generateTacticalTerrainZones } from './mapGenerator';
 import { WORLD_HEIGHT, WORLD_WIDTH, generateTitleDemoMap } from './maps';
 import {
   ActiveMatchMeta,
   ArtilleryShell,
   BATTLEFIELD_BIOMES,
   BattlefieldBiomeDef,
+  CLUB_LOGO_DEFS,
   DEFAULT_UPGRADES,
   DIFFICULTY_PARAMS,
   Difficulty,
@@ -34,17 +36,19 @@ import {
   ScorchMark,
   Shockwave,
   SquadUnit,
+  TerrainZoneKind,
   UPGRADE_COST,
   WEAPON_DEFS,
   WeaponId,
   WeatherType,
   getBattlefieldBiome,
+  resolveFactionClubLogoIndex,
   resolveFactionVisual,
 } from './types';
 
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
-const BASE_UNIT_SPEED = 78;
+const BASE_UNIT_SPEED = 54;
 const MAP_LAYOUT_SPREAD = 1.24;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
@@ -70,6 +74,52 @@ interface WeatherSplash {
   life: number;
   maxLife: number;
   maxRadius: number;
+}
+
+interface Aircraft {
+  id: number;
+  kind: 'transport' | 'bomber' | 'fighter';
+  owner: FactionId;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  targetNodeId: number | null;
+  angle: number;
+  speed: number;
+  altitude: number;
+  hp: number;
+  maxHp: number;
+  cargoUnits: number;
+  cargoPower: number;
+  cargoShape: SquadUnit['shape'];
+  fireCooldown: number;
+  life: number;
+  maxLife: number;
+  orbitAngle: number;
+  payloadDropped: boolean;
+}
+
+interface ParachuteDrop {
+  x: number;
+  y: number;
+  altitude: number;
+  owner: FactionId;
+  targetNodeId: number;
+  units: number;
+  power: number;
+  shape: SquadUnit['shape'];
+  vx: number;
+}
+
+interface AaTracer {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 export interface EngineCallbacks {
@@ -149,6 +199,7 @@ export class PointWarEngine {
 
   // Terrain & permanent player army upgrades
   private terrain: MapTerrain | undefined = undefined;
+  private matchSeed = 1;
   private activeBiome: BattlefieldBiomeDef = BATTLEFIELD_BIOMES.parchment;
   private playerUpgrades: PlayerUpgrades = { ...DEFAULT_UPGRADES };
   private playerClubLogoIndex = 0;
@@ -170,6 +221,7 @@ export class PointWarEngine {
 
   // Performance caches (rebuilt on map load / orientation flip)
   private waterMask: Uint8Array | null = null;
+  private terrainZoneMask: Uint8Array | null = null;
   private maskOriginX = -240;
   private maskOriginY = -240;
   private maskCols = 0;
@@ -255,6 +307,14 @@ export class PointWarEngine {
     damage: number;
     splashRadius: number;
   }[] = [];
+
+  // Air Force Wing (Airlift transports, Fighter interceptors, Heavy Bombers, Parachute drops, AA)
+  private airMode = false;
+  private fighterCooldown = 0;
+  private aircraft: Aircraft[] = [];
+  private parachutes: ParachuteDrop[] = [];
+  private aaTracers: AaTracer[] = [];
+  private nextAircraftId = 1;
 
   // Pooled FX
   private particles: Particle[] = [];
@@ -445,6 +505,10 @@ export class PointWarEngine {
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.terrainCacheCanvas = null;
     this.waterMask = null;
+    this.terrainZoneMask = null;
+    this.aircraft = [];
+    this.parachutes = [];
+    this.aaTracers = [];
     this.nodeById.clear();
     this.clashGrid.clear();
   }
@@ -501,6 +565,10 @@ export class PointWarEngine {
       this.toggleRallyMode();
     } else if (k === 'f') {
       this.cycleFormation();
+    } else if (k === 'k') {
+      this.toggleAirMode();
+    } else if (k === 'g') {
+      this.launchFighterPatrol();
     } else if (e.key === '=' || e.key === '+') {
       this.stepZoom(0.32);
     } else if (e.key === '-' || e.key === '_') {
@@ -566,6 +634,13 @@ export class PointWarEngine {
         x2: spreadX(b.x2),
         y2: spreadY(b.y2),
         width: b.width ? b.width * MAP_LAYOUT_SPREAD : undefined,
+      })),
+      zones: terrain.zones?.map((z) => ({
+        ...z,
+        x: spreadX(z.x),
+        y: spreadY(z.y),
+        rx: z.rx * MAP_LAYOUT_SPREAD,
+        ry: z.ry * MAP_LAYOUT_SPREAD,
       })),
     };
   }
@@ -651,6 +726,35 @@ export class PointWarEngine {
         br.x2 = nx2;
         br.y2 = ny2;
       }
+    }
+
+    if (this.terrain?.zones) {
+      for (const z of this.terrain.zones) {
+        const nx = tx(z.x, z.y);
+        const ny = ty(z.x, z.y);
+        z.x = nx;
+        z.y = ny;
+        z.angle = rotAngle(z.angle);
+      }
+    }
+
+    for (const ac of this.aircraft) {
+      const nx = tx(ac.x, ac.y);
+      const ny = ty(ac.x, ac.y);
+      const ntx = tx(ac.targetX, ac.targetY);
+      const nty = ty(ac.targetX, ac.targetY);
+      ac.x = nx;
+      ac.y = ny;
+      ac.targetX = ntx;
+      ac.targetY = nty;
+      ac.angle = rotAngle(ac.angle);
+    }
+
+    for (const pd of this.parachutes) {
+      const nx = tx(pd.x, pd.y);
+      const ny = ty(pd.x, pd.y);
+      pd.x = nx;
+      pd.y = ny;
     }
 
     for (const u of this.units) {
@@ -1463,6 +1567,7 @@ export class PointWarEngine {
     if (this.isDemo || this.paused || this.matchEnded) return;
     this.isAimingWeapon = false;
     this.rallyArmed = false;
+    this.airMode = false;
     this.isBoxSelecting = false;
     this.boxSelectActive = false;
     if (!weapon || this.activeWeapon === weapon) {
@@ -1489,6 +1594,94 @@ export class PointWarEngine {
       this.pointerWorldY = centerWorld.y;
     }
     this.emitHudNow();
+  }
+
+  toggleAirMode() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    this.activeWeapon = null;
+    this.isAimingWeapon = false;
+    this.rallyArmed = false;
+    if (!this.airMode && this.weaponEnergy < 10) {
+      this.emitHudNow();
+      return;
+    }
+    this.airMode = !this.airMode;
+    audio.playSelect();
+    this.emitHudNow();
+  }
+
+  launchFighterPatrol() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    if (this.fighterCooldown > 0.05 || this.weaponEnergy < 22) {
+      this.emitHudNow();
+      return;
+    }
+    const deployed = this.spawnFighterWingForFaction('player', 2);
+    if (!deployed) return;
+
+    this.weaponEnergy = Math.max(0, this.weaponEnergy - 22);
+    this.fighterCooldown = 9;
+    this.firstMoveMade = true;
+    audio.playJetFlyby();
+    this.emitHudNow();
+  }
+
+  private spawnFighterWingForFaction(owner: FactionId, count = 2): boolean {
+    const myNodes = this.nodes
+      .filter((n) => n.owner === owner)
+      .sort((a, b) => b.units - a.units);
+    if (myNodes.length === 0) return false;
+
+    const launchBase = myNodes[0];
+    const hostilePlane = this.aircraft.find(
+      (a) => a.owner !== owner && a.owner !== 'neutral' && a.hp > 0
+    );
+    const enemyNodes = this.nodes.filter(
+      (n) => n.owner !== owner && n.owner !== 'neutral'
+    );
+    const frontTarget = hostilePlane
+      ? { x: hostilePlane.x, y: hostilePlane.y }
+      : enemyNodes.length > 0
+        ? enemyNodes.sort(
+            (a, b) =>
+              Math.hypot(a.x - launchBase.x, a.y - launchBase.y) -
+              Math.hypot(b.x - launchBase.x, b.y - launchBase.y)
+          )[0]
+        : { x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5 };
+
+    const baseAng = Math.atan2(frontTarget.y - launchBase.y, frontTarget.x - launchBase.x);
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) * 0.5) * 32;
+      const px = -Math.sin(baseAng) * offset;
+      const py = Math.cos(baseAng) * offset;
+      this.aircraft.push({
+        id: this.nextAircraftId++,
+        kind: 'fighter',
+        owner,
+        x: launchBase.x + px,
+        y: launchBase.y + py,
+        targetX: frontTarget.x + px,
+        targetY: frontTarget.y + py,
+        targetNodeId: null,
+        angle: baseAng,
+        speed: 205,
+        altitude: 42,
+        hp: 46,
+        maxHp: 46,
+        cargoUnits: 0,
+        cargoPower: 0,
+        cargoShape: 'triangle',
+        fireCooldown: 0.25 + i * 0.12,
+        life: 0,
+        maxLife: 10.5,
+        orbitAngle: baseAng + i * Math.PI,
+        payloadDropped: false,
+      });
+    }
+    const vis = this.getFactionVisual(owner);
+    this.spawnShockwave(launchBase.x, launchBase.y, launchBase.radius + 36, '#0284c7', 2.4);
+    this.spawnCallout(launchBase.x, launchBase.y - launchBase.radius - 12, 'FIGHTERS x2', vis.bright);
+    return true;
   }
 
   triggerWeaponHotkey(weapon: WeaponId, instantFire = false) {
@@ -1634,7 +1827,38 @@ export class PointWarEngine {
     const ownerVis = this.getFactionVisual(owner);
 
     if (weapon === 'airstrike') {
-      if (!this.isDemo) audio.playAirstrikeDrop();
+      if (!this.isDemo) {
+        audio.playAirstrikeDrop();
+        audio.playJetFlyby();
+      }
+      // Spawn visible Heavy Bomber flyover passing across the strike point
+      const entryX = wx < WORLD_WIDTH * 0.5 ? -90 : WORLD_WIDTH + 90;
+      const entryY = Math.max(40, Math.min(WORLD_HEIGHT - 40, wy - 120));
+      const bomberAng = Math.atan2(wy - entryY, wx - entryX);
+      this.aircraft.push({
+        id: this.nextAircraftId++,
+        kind: 'bomber',
+        owner,
+        x: entryX,
+        y: entryY,
+        targetX: wx + Math.cos(bomberAng) * 420,
+        targetY: wy + Math.sin(bomberAng) * 420,
+        targetNodeId: null,
+        angle: bomberAng,
+        speed: 235,
+        altitude: 48,
+        hp: 68,
+        maxHp: 68,
+        cargoUnits: 0,
+        cargoPower: 0,
+        cargoShape: 'circle',
+        fireCooldown: 99,
+        life: 0,
+        maxLife: 4.5,
+        orbitAngle: 0,
+        payloadDropped: true,
+      });
+
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI) / 2 + Math.random() * 0.6;
         const r = i === 0 ? 8 : 26 + Math.random() * 28;
@@ -1700,7 +1924,8 @@ export class PointWarEngine {
               ? 1 + this.playerUpgrades.armor * 0.07
               : 1;
           const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
-          const defMult = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield;
+          const highlandDef = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
+          const defMult = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield * highlandDef;
           const dealt = Math.max(3, orbitalDmg / defMult);
           const before = Math.floor(node.units);
           node.units = Math.max(1, node.units - dealt);
@@ -1728,32 +1953,32 @@ export class PointWarEngine {
       this.spawnCallout(wx, wy - 18, `+${dropCount}`, ownerVis.bright);
 
       if (targetNode) {
-        for (let i = 0; i < dropCount; i++) {
-          const ang = (i / dropCount) * Math.PI * 2;
-          const sx = wx + Math.cos(ang) * (10 + (i % 3) * 8);
-          const sy = wy + Math.sin(ang) * (10 + (i % 3) * 8);
-          const flyAng = Math.atan2(targetNode.y - sy, targetNode.x - sx);
-          this.units.push({
-            id: this.nextUnitId++,
-            owner,
-            fromId: targetNode.id,
-            targetId: targetNode.id,
-            x: sx,
-            y: sy,
-            vx: Math.cos(flyAng) * BASE_UNIT_SPEED * 1.35,
-            vy: Math.sin(flyAng) * BASE_UNIT_SPEED * 1.35,
-            speed: BASE_UNIT_SPEED * 1.35,
-            angle: flyAng,
-            alive: true,
-            trailX: sx,
-            trailY: sy,
-            power: 1.25,
-            hp: 1.25,
-            maxHp: 1.25,
-            buffed: this.isPointInFrenzyZone(sx, sy, owner),
-            shape: 'crescent',
-          });
-        }
+        const startX = wx < WORLD_WIDTH * 0.5 ? wx - 165 : wx + 165;
+        const startY = Math.max(30, wy - 75);
+        const flyAng = Math.atan2(targetNode.y - startY, targetNode.x - startX);
+        this.aircraft.push({
+          id: this.nextAircraftId++,
+          kind: 'transport',
+          owner,
+          x: startX,
+          y: startY,
+          targetX: targetNode.x,
+          targetY: targetNode.y,
+          targetNodeId: targetNode.id,
+          angle: flyAng,
+          speed: 205,
+          altitude: 34,
+          hp: 42,
+          maxHp: 42,
+          cargoUnits: dropCount,
+          cargoPower: 1.25,
+          cargoShape: 'crescent',
+          fireCooldown: 99,
+          life: 0,
+          maxLife: 4.5,
+          orbitAngle: 0,
+          payloadDropped: false,
+        });
       }
     } else if (weapon === 'minefield') {
       if (!this.isDemo) audio.playMinePlant();
@@ -1881,6 +2106,7 @@ export class PointWarEngine {
     this.isTouchPinching = false;
     this.isPanningView = false;
     this.terrain = undefined;
+    this.matchSeed = 1337;
     this.activeBiome = BATTLEFIELD_BIOMES.parchment;
     this.playerUpgrades = { ...DEFAULT_UPGRADES };
     this.loadNodes(generateTitleDemoMap(), true);
@@ -1896,6 +2122,11 @@ export class PointWarEngine {
     this.captureComboTimer = 0;
     this.moralePoints = 0;
     this.rallyArmed = false;
+    this.airMode = false;
+    this.fighterCooldown = 0;
+    this.aircraft = [];
+    this.parachutes = [];
+    this.aaTracers = [];
     this.isBoxSelecting = false;
     this.boxSelectActive = false;
     this.airstrikeQueue = [];
@@ -1908,12 +2139,31 @@ export class PointWarEngine {
     this.paused = false;
     this.matchEnded = false;
     this.difficulty = meta.difficulty;
-    this.terrain = this.cloneTerrain(meta.terrain);
+    this.matchSeed = getSectorSeed(meta.sectorId);
+
+    let resolvedTerrain = meta.terrain;
+    if (
+      meta.sectorId !== 'sector-01' &&
+      (!resolvedTerrain?.zones || resolvedTerrain.zones.length === 0)
+    ) {
+      const baseTerrain: MapTerrain = resolvedTerrain
+        ? { ...resolvedTerrain }
+        : { theme: 'tactical' };
+      baseTerrain.zones = generateTacticalTerrainZones(
+        this.matchSeed,
+        blueprints,
+        baseTerrain,
+        'normal'
+      );
+      resolvedTerrain = baseTerrain;
+    }
+
+    this.terrain = this.cloneTerrain(resolvedTerrain);
     this.activeBiome = getBattlefieldBiome({
       sectorId: meta.sectorId,
       index: meta.sectorIndex,
       category: meta.category,
-      terrain: meta.terrain,
+      terrain: resolvedTerrain,
     });
     this.playerUpgrades = upgrades ? { ...upgrades } : { ...DEFAULT_UPGRADES };
     this.elapsedSec = 0;
@@ -1933,6 +2183,11 @@ export class PointWarEngine {
     this.isBoxSelecting = false;
     this.boxSelectActive = false;
     this.rallyArmed = false;
+    this.airMode = false;
+    this.fighterCooldown = 0;
+    this.aircraft = [];
+    this.parachutes = [];
+    this.aaTracers = [];
     this.hitstop = 0;
     this.shakeIntensity = 0;
     this.weaponEnergy = 45 + (this.playerUpgrades.weapons ?? 0) * 6;
@@ -2160,21 +2415,90 @@ export class PointWarEngine {
   private dispatchFromSelected(target: GameNode) {
     const ratio = this.getEffectiveRatio();
     let totalSent = 0;
+    let totalAirlift = 0;
     let laneIdx = 0;
 
     for (const id of this.selectedIds) {
       if (id === target.id) continue;
       const src = this.nodeById.get(id);
       if (!src || src.owner !== 'player') continue;
+
+      if (this.airMode && !this.isDemo && this.weaponEnergy >= 10) {
+        const sent = this.queueAirliftSortie(src, target, ratio);
+        if (sent > 0) {
+          this.weaponEnergy = Math.max(0, this.weaponEnergy - 10);
+          totalSent += sent;
+          totalAirlift += sent;
+          continue;
+        }
+      }
+
       const sent = this.queueDispatch(src, target, ratio, laneIdx++);
       totalSent += sent;
+    }
+
+    if (this.airMode && this.weaponEnergy < 10) {
+      this.airMode = false;
+    }
+
+    if (totalAirlift > 0) {
+      audio.playAirliftTakeoff();
+    } else if (totalSent > 0) {
+      audio.playDispatch(totalSent);
     }
 
     if (totalSent > 0) {
       this.firstMoveMade = true;
       this.playerUnitsSent += totalSent;
-      audio.playDispatch(totalSent);
     }
+  }
+
+  private queueAirliftSortie(src: GameNode, target: GameNode, ratio: number): number {
+    if (src.id === target.id) return 0;
+    const available = Math.floor(src.units);
+    if (available < 2) return 0;
+
+    let count = Math.floor(available * ratio);
+    if (ratio >= 0.99) {
+      count = Math.max(1, available - 1);
+    }
+    count = Math.max(1, Math.min(available - 1, count));
+    if (count <= 0) return 0;
+
+    src.units -= count;
+    src.pulseScale = 0.88;
+
+    const stats = NODE_STATS[src.kind];
+    const morale = src.owner === 'player' ? this.getMoraleMultipliers() : { speed: 1, power: 1, prod: 1 };
+    const ang = Math.atan2(target.y - src.y, target.x - src.x);
+    const vis = this.getFactionVisual(src.owner);
+
+    this.aircraft.push({
+      id: this.nextAircraftId++,
+      kind: 'transport',
+      owner: src.owner,
+      x: src.x,
+      y: src.y,
+      targetX: target.x,
+      targetY: target.y,
+      targetNodeId: target.id,
+      angle: ang,
+      speed: 148,
+      altitude: 34,
+      hp: 30 + count * 0.7,
+      maxHp: 30 + count * 0.7,
+      cargoUnits: count,
+      cargoPower: stats.powerMult * morale.power * 1.06,
+      cargoShape: stats.unitShape,
+      fireCooldown: 99,
+      life: 0,
+      maxLife: 16,
+      orbitAngle: 0,
+      payloadDropped: false,
+    });
+    this.spawnShockwave(src.x, src.y, src.radius + 26, '#0284c7', 2.0);
+    this.spawnCallout(src.x, src.y - src.radius - 8, `AIR ${count}`, vis.bright);
+    return count;
   }
 
   private resolveFormationForOwner(
@@ -2257,7 +2581,7 @@ export class PointWarEngine {
             ? 11.5
             : 13.5;
     const arsenalScale = src.kind === 'arsenal' ? 0.86 : 1;
-    const intervalBase = Math.max(0.055, Math.min(0.145, (baseGapPx / Math.max(60, speed)) * arsenalScale));
+    const intervalBase = Math.max(0.055, Math.min(0.165, (baseGapPx / Math.max(40, speed)) * arsenalScale));
 
     this.pendingDispatches.push({
       owner: src.owner,
@@ -2463,9 +2787,44 @@ export class PointWarEngine {
     return this.computeIsPointInWater(px, py);
   }
 
+  private computeTerrainZoneAt(px: number, py: number): TerrainZoneKind | null {
+    const zones = this.terrain?.zones;
+    if (!zones || zones.length === 0) return null;
+    for (let i = zones.length - 1; i >= 0; i--) {
+      const z = zones[i];
+      const dx = px - z.x;
+      const dy = py - z.y;
+      const c = Math.cos(-z.angle);
+      const s = Math.sin(-z.angle);
+      const lx = dx * c - dy * s;
+      const ly = dx * s + dy * c;
+      if ((lx * lx) / (z.rx * z.rx) + (ly * ly) / (z.ry * z.ry) <= 1) {
+        return z.kind;
+      }
+    }
+    return null;
+  }
+
+  private getTerrainZoneAt(px: number, py: number): TerrainZoneKind | null {
+    if (!this.terrain?.zones || this.terrain.zones.length === 0) return null;
+    if (this.terrainZoneMask) {
+      const gx = Math.floor((px - this.maskOriginX) / this.maskCellSize);
+      const gy = Math.floor((py - this.maskOriginY) / this.maskCellSize);
+      if (gx >= 0 && gx < this.maskCols && gy >= 0 && gy < this.maskRows) {
+        const val = this.terrainZoneMask[gy * this.maskCols + gx];
+        if (val === 1) return 'highland';
+        if (val === 2) return 'forest';
+        if (val === 3) return 'marsh';
+        return null;
+      }
+    }
+    return this.computeTerrainZoneAt(px, py);
+  }
+
   private rebuildTerrainCaches() {
     if (!this.terrain) {
       this.waterMask = null;
+      this.terrainZoneMask = null;
       this.terrainCacheCanvas = null;
       return;
     }
@@ -2479,6 +2838,9 @@ export class PointWarEngine {
     this.maskCols = Math.ceil((wW + pad * 2) / cell);
     this.maskRows = Math.ceil((wH + pad * 2) / cell);
     const mask = new Uint8Array(this.maskCols * this.maskRows);
+    const hasZones = Boolean(this.terrain.zones && this.terrain.zones.length > 0);
+    const zMask = hasZones ? new Uint8Array(this.maskCols * this.maskRows) : null;
+
     for (let r = 0; r < this.maskRows; r++) {
       const wy = this.maskOriginY + (r + 0.5) * cell;
       const rowOffset = r * this.maskCols;
@@ -2487,9 +2849,16 @@ export class PointWarEngine {
         if (this.computeIsPointInWater(wx, wy)) {
           mask[rowOffset + c] = 1;
         }
+        if (zMask) {
+          const zk = this.computeTerrainZoneAt(wx, wy);
+          if (zk === 'highland') zMask[rowOffset + c] = 1;
+          else if (zk === 'forest') zMask[rowOffset + c] = 2;
+          else if (zk === 'marsh') zMask[rowOffset + c] = 3;
+        }
       }
     }
     this.waterMask = mask;
+    this.terrainZoneMask = zMask;
 
     if (typeof document !== 'undefined') {
       const cacheScale = 2;
@@ -2783,12 +3152,23 @@ export class PointWarEngine {
       const desiredAngle = Math.atan2(aimY - u.y, aimX - u.x);
 
       const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
+      const terrainZone = this.getTerrainZoneAt(u.x, u.y);
+      const terrainSpeedFactor =
+        terrainZone === 'marsh'
+          ? 0.64
+          : terrainZone === 'highland'
+            ? 0.74
+            : terrainZone === 'forest'
+              ? 0.86
+              : 1;
       const weatherFactor = this.getWeatherSpeedMultiplier();
       const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
       const inFrenzy = this.isPointInFrenzyZone(u.x, u.y, u.owner);
       if (inFrenzy) u.buffed = true;
       const frenzySpeedFactor = inFrenzy ? 1.38 : u.buffed ? 1.2 : 1;
-      const speedFactor = empFrozen ? 0.12 : waterFactor * weatherFactor * frenzySpeedFactor;
+      const speedFactor = empFrozen
+        ? 0.12
+        : waterFactor * terrainSpeedFactor * weatherFactor * frenzySpeedFactor;
       u.angle = desiredAngle;
       u.vx = Math.cos(desiredAngle) * u.speed * speedFactor;
       u.vy = Math.sin(desiredAngle) * u.speed * speedFactor;
@@ -2886,12 +3266,13 @@ export class PointWarEngine {
       this.units.length = write;
     }
 
-    // 4.5 Long-range Artillery, Heavy Mortars, Laser Prisms & Tactical Weapons
+    // 4.5 Long-range Artillery, Heavy Mortars, Laser Prisms, Weapons & Air Force
     if (!this.matchEnded) {
       this.updateArtilleryNodes(dt, realDt);
       this.updateLaserTowers(dt);
       this.updateWeapons(dt, realDt);
     }
+    this.updateAirForce(dt, realDt);
     this.updateArtilleryShells(dt);
     for (let i = this.scorches.length - 1; i >= 0; i--) {
       this.scorches[i].life += realDt;
@@ -2977,7 +3358,8 @@ export class PointWarEngine {
           ? 1 + this.playerUpgrades.armor * 0.07
           : 1;
       const frenzyShield = this.isPointInFrenzyZone(target.x, target.y, target.owner) ? 1.45 : 1;
-      const defense = NODE_STATS[target.kind].defenseMult * armorUpgrade * frenzyShield;
+      const highlandDef = this.getTerrainZoneAt(target.x, target.y) === 'highland' ? 1.18 : 1;
+      const defense = NODE_STATS[target.kind].defenseMult * armorUpgrade * frenzyShield * highlandDef;
       const damage = effectivePower / defense;
       target.units -= damage;
       target.hitFlash = Math.min(1, target.hitFlash + 0.35);
@@ -3389,6 +3771,52 @@ export class PointWarEngine {
           .sort((a, b) => a.units - b.units)[0];
         if (weakTarget) {
           spendAndCast('paratroop', weakTarget.x, weakTarget.y);
+          continue;
+        }
+      }
+
+      // 6. AI Air Force: scramble interceptors vs player/hostile flights or execute river/marsh airlifts
+      const hostileAircraftInAir = this.aircraft.some(
+        (a) => a.owner !== brain.faction && a.owner !== 'neutral'
+      );
+      if (
+        (this.difficulty === 'hard' || this.difficulty === 'grandmaster') &&
+        hostileAircraftInAir &&
+        brain.weaponEnergy >= 24 &&
+        Math.random() < 0.55
+      ) {
+        if (this.spawnFighterWingForFaction(brain.faction, 2)) {
+          brain.weaponEnergy = Math.max(0, brain.weaponEnergy - 22);
+          brain.weaponTimer += 3.0;
+          if (!this.isDemo) audio.playJetFlyby();
+          continue;
+        }
+      }
+
+      if (brain.weaponEnergy >= 26 && Math.random() < 0.4) {
+        const richNode = myNodes
+          .filter((n) => n.units >= 22)
+          .sort((a, b) => b.units - a.units)[0];
+        const distantTarget = this.nodes
+          .filter((n) => n.owner !== brain.faction && n.units <= 14)
+          .sort(
+            (a, b) =>
+              Math.hypot(b.x - (richNode?.x ?? 0), b.y - (richNode?.y ?? 0)) -
+              Math.hypot(a.x - (richNode?.x ?? 0), a.y - (richNode?.y ?? 0))
+          )[0];
+        if (richNode && distantTarget) {
+          const midX = (richNode.x + distantTarget.x) * 0.5;
+          const midY = (richNode.y + distantTarget.y) * 0.5;
+          const crossesObstacle =
+            this.isPointInWater(midX, midY) || this.getTerrainZoneAt(midX, midY) === 'marsh';
+          if (crossesObstacle) {
+            const airlifted = this.queueAirliftSortie(richNode, distantTarget, 0.5);
+            if (airlifted > 0) {
+              brain.weaponEnergy = Math.max(0, brain.weaponEnergy - 10);
+              brain.weaponTimer += 2.0;
+              if (!this.isDemo) audio.playAirliftTakeoff();
+            }
+          }
         }
       }
     }
@@ -3533,6 +3961,9 @@ export class PointWarEngine {
       rallyArmed: this.rallyArmed,
       selectedRallyCount,
       formation: this.playerFormation,
+      airMode: this.airMode,
+      fighterCooldown: this.fighterCooldown,
+      activeAircraftCount: this.aircraft.length,
       inspectedNode: inspectCandidate
         ? {
             kind: inspectCandidate.kind,
@@ -3542,6 +3973,7 @@ export class PointWarEngine {
             rate: Number(this.getNodeRate(inspectCandidate).toFixed(1)),
             owner: inspectCandidate.owner,
             hasRally: Boolean(inspectCandidate.rallyTargetId),
+            terrain: this.getTerrainZoneAt(inspectCandidate.x, inspectCandidate.y),
           }
         : null,
     });
@@ -3607,14 +4039,15 @@ export class PointWarEngine {
           : node.kind === 'radar'
             ? 285 + (node.level - 1) * 45
             : 405 + (node.level - 1) * 40) * MAP_LAYOUT_SPREAD;
+    const highlandMult = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
     if (!this.isDemo && node.owner === 'player') {
       const bonus =
         node.kind === 'laser' || node.kind === 'radar'
           ? (this.playerUpgrades.laserTech ?? 0) * 0.05
           : this.playerUpgrades.artillery * 0.05;
-      return base * (1 + bonus);
+      return base * highlandMult * (1 + bonus);
     }
-    return base;
+    return base * highlandMult;
   }
 
   private updateWeapons(dt: number, realDt: number) {
@@ -3624,6 +4057,9 @@ export class PointWarEngine {
         (3.8 + Math.min(4, playerCount * 0.38)) *
         (1 + (this.playerUpgrades.weapons ?? 0) * 0.14);
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
+      if (this.fighterCooldown > 0) {
+        this.fighterCooldown = Math.max(0, this.fighterCooldown - dt);
+      }
 
       (['airstrike', 'emp', 'orbital', 'paratroop', 'minefield', 'frenzy'] as WeaponId[]).forEach((k) => {
         if (this.weaponCooldowns[k] > 0) {
@@ -3775,7 +4211,8 @@ export class PointWarEngine {
       const hitRad = mine.splashRadius + node.radius * 0.55;
       if (dx * dx + dy * dy <= hitRad * hitRad) {
         const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
-        const defense = NODE_STATS[node.kind].defenseMult * frenzyShield;
+        const highlandDef = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
+        const defense = NODE_STATS[node.kind].defenseMult * frenzyShield * highlandDef;
         const dealt = Math.max(1, mine.damage / defense);
         const before = Math.floor(node.units);
         node.units = Math.max(1, node.units - dealt);
@@ -3783,6 +4220,280 @@ export class PointWarEngine {
         node.hitFlash = 0.9;
         node.pulseScale = 0.88;
         this.spawnCallout(node.x, node.y - node.radius - 10, `-${lost}`, '#fdba74');
+      }
+    }
+  }
+
+  private deployParachutesFromTransport(ac: Aircraft, nodeId: number, dropUnits: number) {
+    const pods = Math.min(4, Math.max(1, Math.ceil(dropUnits / 6)));
+    let remaining = dropUnits;
+    for (let i = 0; i < pods; i++) {
+      const share = i === pods - 1 ? remaining : Math.max(1, Math.floor(dropUnits / pods));
+      remaining = Math.max(0, remaining - share);
+      if (share <= 0) continue;
+      const spreadX = (i - (pods - 1) * 0.5) * 14;
+      const spreadY = ((i % 2) - 0.5) * 10;
+      this.parachutes.push({
+        x: ac.x + spreadX,
+        y: ac.y + spreadY,
+        altitude: ac.altitude,
+        owner: ac.owner,
+        targetNodeId: nodeId,
+        units: share,
+        power: ac.cargoPower,
+        shape: ac.cargoShape,
+        vx: (Math.random() - 0.5) * 10,
+      });
+    }
+  }
+
+  private updateAirForce(dt: number, realDt: number) {
+    // 1. Decay crisp AA tracer streaks
+    for (let i = this.aaTracers.length - 1; i >= 0; i--) {
+      this.aaTracers[i].life += realDt;
+      if (this.aaTracers[i].life >= this.aaTracers[i].maxLife) {
+        this.aaTracers.splice(i, 1);
+      }
+    }
+
+    // 2. Descending paratrooper capsules
+    for (let i = this.parachutes.length - 1; i >= 0; i--) {
+      const p = this.parachutes[i];
+      p.altitude -= 36 * dt;
+      p.x += (p.vx + Math.sin(this.ambientTime * 5 + i) * 7) * dt;
+      if (p.altitude <= 0) {
+        const tgt = this.nodeById.get(p.targetNodeId);
+        if (tgt) {
+          for (let k = 0; k < p.units; k++) {
+            this.resolveUnitArrival(
+              {
+                id: this.nextUnitId++,
+                owner: p.owner,
+                fromId: tgt.id,
+                targetId: tgt.id,
+                x: tgt.x,
+                y: tgt.y,
+                vx: 0,
+                vy: 0,
+                speed: BASE_UNIT_SPEED,
+                angle: 0,
+                alive: false,
+                trailX: tgt.x,
+                trailY: tgt.y,
+                power: p.power,
+                hp: p.power,
+                maxHp: p.power,
+                shape: p.shape,
+                buffed: this.isPointInFrenzyZone(tgt.x, tgt.y, p.owner),
+              },
+              tgt
+            );
+          }
+          const vis = this.getFactionVisual(p.owner);
+          this.spawnBurst(p.x, p.y, 4, vis.bright, 55);
+        }
+        this.parachutes.splice(i, 1);
+      }
+    }
+
+    if (this.aircraft.length === 0) return;
+
+    // 3. Anti-Air defensive fire from Radar, Laser, and Fortified Bases
+    for (const node of this.nodes) {
+      if (node.owner === 'neutral' || node.units < 5) continue;
+      const canAa =
+        node.kind === 'laser' ||
+        node.kind === 'radar' ||
+        (node.level >= 2 &&
+          (node.kind === 'citadel' || node.kind === 'bunker' || node.kind === 'artillery'));
+      if (!canAa) continue;
+      if (this.isPointInEmpZone(node.x, node.y, node.owner)) continue;
+
+      const highlandMult = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
+      const aaRange = (node.kind === 'laser' ? 245 : node.kind === 'radar' ? 225 : 185) * highlandMult;
+      const aaRangeSq = aaRange * aaRange;
+
+      node.fireCooldown = (node.fireCooldown ?? 0.5) - dt * 0.45;
+      if (node.fireCooldown > 0) continue;
+
+      let targetPlane: Aircraft | null = null;
+      let bestDistSq = aaRangeSq;
+      for (const ac of this.aircraft) {
+        if (ac.owner === node.owner || ac.owner === 'neutral' || ac.hp <= 0) continue;
+        const dx = ac.x - node.x;
+        const dy = ac.y - node.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          targetPlane = ac;
+        }
+      }
+
+      if (targetPlane) {
+        node.fireCooldown = node.kind === 'laser' ? 0.62 : 0.92;
+        node.muzzleFlash = 0.75;
+        const aaDmg = node.kind === 'laser' ? 11.5 : node.kind === 'radar' ? 8.5 : 7.5;
+        targetPlane.hp -= aaDmg;
+        const vis = this.getFactionVisual(node.owner);
+        this.aaTracers.push({
+          x1: node.x,
+          y1: node.y - node.radius * 0.45,
+          x2: targetPlane.x,
+          y2: targetPlane.y - targetPlane.altitude * 0.35,
+          color: node.kind === 'laser' ? vis.color : '#f59e0b',
+          life: 0,
+          maxLife: 0.16,
+        });
+        this.spawnBurst(
+          targetPlane.x,
+          targetPlane.y - targetPlane.altitude * 0.35,
+          3,
+          '#fde047',
+          52
+        );
+        if (!this.isDemo) {
+          audio.playAntiAirFire();
+        }
+      }
+    }
+
+    // 4. Move Aircraft, drop cargo, and fire Fighter air-to-air / strafing cannons
+    for (let i = this.aircraft.length - 1; i >= 0; i--) {
+      const ac = this.aircraft[i];
+      ac.life += dt;
+
+      if (ac.hp <= 0) {
+        const airY = ac.y - ac.altitude * 0.35;
+        this.spawnShockwave(ac.x, airY, 44, '#f97316', 2.4);
+        this.spawnBurst(ac.x, airY, 16, '#fb923c', 125);
+        this.spawnBurst(ac.x, airY, 10, '#fef08a', 90);
+        if (ac.kind === 'transport' && !ac.payloadDropped && ac.cargoUnits > 1 && ac.targetNodeId) {
+          const salvaged = Math.max(1, Math.round(ac.cargoUnits * 0.45));
+          this.deployParachutesFromTransport(ac, ac.targetNodeId, salvaged);
+        }
+        if (!this.isDemo) {
+          audio.playBombExplosion(false);
+        }
+        this.aircraft.splice(i, 1);
+        continue;
+      }
+
+      if (ac.life >= ac.maxLife) {
+        this.aircraft.splice(i, 1);
+        continue;
+      }
+
+      if (ac.kind === 'transport') {
+        const tgtNode = ac.targetNodeId ? this.nodeById.get(ac.targetNodeId) : null;
+        if (tgtNode && !ac.payloadDropped) {
+          ac.targetX = tgtNode.x;
+          ac.targetY = tgtNode.y;
+        }
+        const dx = ac.targetX - ac.x;
+        const dy = ac.targetY - ac.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (!ac.payloadDropped && dist <= 22) {
+          ac.payloadDropped = true;
+          if (ac.targetNodeId && ac.cargoUnits > 0) {
+            this.deployParachutesFromTransport(ac, ac.targetNodeId, ac.cargoUnits);
+          }
+          ac.targetX = ac.x + Math.cos(ac.angle) * 520;
+          ac.targetY = ac.y + Math.sin(ac.angle) * 520;
+          ac.maxLife = Math.min(ac.maxLife, ac.life + 1.8);
+        } else if (dist > 4) {
+          ac.angle = Math.atan2(dy, dx);
+        }
+        ac.x += Math.cos(ac.angle) * ac.speed * dt;
+        ac.y += Math.sin(ac.angle) * ac.speed * dt;
+      } else if (ac.kind === 'bomber') {
+        ac.x += Math.cos(ac.angle) * ac.speed * dt;
+        ac.y += Math.sin(ac.angle) * ac.speed * dt;
+      } else {
+        // Fighter: hunt enemy aircraft first, then strafe hostile columns
+        let preyPlane: Aircraft | null = null;
+        let bestPlaneDistSq = 320 * 320;
+        for (const other of this.aircraft) {
+          if (other.id === ac.id || other.owner === ac.owner || other.hp <= 0) continue;
+          const dx = other.x - ac.x;
+          const dy = other.y - ac.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestPlaneDistSq) {
+            bestPlaneDistSq = dSq;
+            preyPlane = other;
+          }
+        }
+
+        let desiredX = ac.targetX;
+        let desiredY = ac.targetY;
+        if (preyPlane) {
+          desiredX = preyPlane.x;
+          desiredY = preyPlane.y;
+        } else {
+          ac.orbitAngle += dt * 0.95;
+          const patrolUnit = this.units.find(
+            (u) => u.alive && u.owner !== ac.owner && u.owner !== 'neutral'
+          );
+          const center = patrolUnit
+            ? { x: patrolUnit.x, y: patrolUnit.y }
+            : { x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5 };
+          desiredX = center.x + Math.cos(ac.orbitAngle) * 145;
+          desiredY = center.y + Math.sin(ac.orbitAngle) * 115;
+        }
+
+        const desiredAng = Math.atan2(desiredY - ac.y, desiredX - ac.x);
+        let diff = desiredAng - ac.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ac.angle += Math.max(-3.6 * dt, Math.min(3.6 * dt, diff));
+        ac.x += Math.cos(ac.angle) * ac.speed * dt;
+        ac.y += Math.sin(ac.angle) * ac.speed * dt;
+
+        ac.fireCooldown -= dt;
+        if (ac.fireCooldown <= 0) {
+          if (preyPlane && bestPlaneDistSq <= 210 * 210) {
+            ac.fireCooldown = 0.42;
+            preyPlane.hp -= 12;
+            this.aaTracers.push({
+              x1: ac.x,
+              y1: ac.y - ac.altitude * 0.35,
+              x2: preyPlane.x,
+              y2: preyPlane.y - preyPlane.altitude * 0.35,
+              color: this.getFactionVisual(ac.owner).bright,
+              life: 0,
+              maxLife: 0.16,
+            });
+            if (!this.isDemo) audio.playAntiAirFire();
+          } else {
+            // Strafe ground hostile dot within 155px
+            let preyUnit: SquadUnit | null = null;
+            let bestUDistSq = 155 * 155;
+            for (const u of this.units) {
+              if (!u.alive || u.owner === ac.owner || u.owner === 'neutral') continue;
+              const dx = u.x - ac.x;
+              const dy = u.y - ac.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < bestUDistSq) {
+                bestUDistSq = dSq;
+                preyUnit = u;
+              }
+            }
+            if (preyUnit) {
+              ac.fireCooldown = 0.52;
+              preyUnit.alive = false;
+              this.aaTracers.push({
+                x1: ac.x,
+                y1: ac.y - ac.altitude * 0.35,
+                x2: preyUnit.x,
+                y2: preyUnit.y,
+                color: '#fde047',
+                life: 0,
+                maxLife: 0.15,
+              });
+              this.spawnBurst(preyUnit.x, preyUnit.y, 4, '#fb923c', 65);
+            }
+          }
+        }
       }
     }
   }
@@ -4014,15 +4725,23 @@ export class PointWarEngine {
       audio.playBombExplosion(sh.splashRadius >= 62);
     }
 
-    // 3. Splash kill hostile marching dots in blast zone
+    // 3. Splash kill hostile marching dots in blast zone (forest canopy shields squads!)
     const splashSq = sh.splashRadius * sh.splashRadius;
     for (const u of this.units) {
       if (!u.alive || u.owner === sh.owner) continue;
       const dx = u.x - sh.targetX;
       const dy = u.y - sh.targetY;
       if (dx * dx + dy * dy <= splashSq) {
-        u.alive = false;
-        this.spawnBurst(u.x, u.y, 3, this.getFactionVisual(u.owner).bright, 64);
+        if (this.getTerrainZoneAt(u.x, u.y) === 'forest') {
+          u.hp -= sh.damage * 0.42;
+          if (u.hp <= 0.12) {
+            u.alive = false;
+            this.spawnBurst(u.x, u.y, 3, this.getFactionVisual(u.owner).bright, 64);
+          }
+        } else {
+          u.alive = false;
+          this.spawnBurst(u.x, u.y, 3, this.getFactionVisual(u.owner).bright, 64);
+        }
       }
     }
 
@@ -4038,7 +4757,8 @@ export class PointWarEngine {
             ? 1 + this.playerUpgrades.armor * 0.07
             : 1;
         const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
-        const defense = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield;
+        const highlandDef = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
+        const defense = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield * highlandDef;
         const dealt = Math.max(1, sh.damage / defense);
         const before = Math.floor(node.units);
         node.units = Math.max(1, node.units - dealt);
@@ -4117,9 +4837,10 @@ export class PointWarEngine {
     // 8. Nodes (12 distinct building classes)
     this.drawNodes(ctx);
 
-    // 8.5 High-arcing parabolic artillery shells & laser beams
+    // 8.5 High-arcing parabolic artillery shells, laser beams & Air Force wing
     this.drawArtilleryShells(ctx);
     this.drawLaserBeams(ctx);
+    this.drawAirForce(ctx);
 
     // 9. Particles & callouts
     this.drawParticles(ctx);
@@ -4563,6 +5284,118 @@ export class PointWarEngine {
       }
     }
 
+    // 1.5 Strategic Terrain Zones (Highland plateaus, Forest canopies, Marsh bogs)
+    if (terrain.zones && terrain.zones.length > 0) {
+      for (const z of terrain.zones) {
+        ctx.save();
+        ctx.translate(z.x, z.y);
+        ctx.rotate(z.angle);
+
+        if (z.kind === 'highland') {
+          const hGrad = ctx.createRadialGradient(0, -z.ry * 0.2, 8, 0, 0, Math.max(z.rx, z.ry));
+          hGrad.addColorStop(0, 'rgba(218, 193, 145, 0.56)');
+          hGrad.addColorStop(0.72, 'rgba(196, 165, 110, 0.40)');
+          hGrad.addColorStop(1, 'rgba(196, 165, 110, 0)');
+          ctx.fillStyle = hGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, z.rx, z.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Concentric cartographic elevation contours
+          for (const scale of [0.88, 0.62, 0.36]) {
+            ctx.strokeStyle = 'rgba(130, 88, 36, 0.42)';
+            ctx.lineWidth = scale === 0.88 ? 1.8 : 1.2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, z.rx * scale, z.ry * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Hachure ridge slope ticks along outer rim
+          ctx.strokeStyle = 'rgba(110, 74, 30, 0.35)';
+          ctx.lineWidth = 1.1;
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+            const c = Math.cos(a);
+            const s = Math.sin(a);
+            ctx.beginPath();
+            ctx.moveTo(c * z.rx * 0.84, s * z.ry * 0.84);
+            ctx.lineTo(c * z.rx * 0.96, s * z.ry * 0.96);
+            ctx.stroke();
+          }
+        } else if (z.kind === 'forest') {
+          ctx.fillStyle = 'rgba(110, 160, 99, 0.26)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, z.rx, z.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(54, 102, 48, 0.45)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([6, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Deterministic hand-sketched woodland canopy clusters
+          const trees = 11;
+          for (let ti = 0; ti < trees; ti++) {
+            const ang = ti * 2.39996 + z.x * 0.03;
+            const rad = Math.sqrt((ti + 0.6) / trees) * 0.72;
+            const tx = Math.cos(ang) * z.rx * rad;
+            const ty = Math.sin(ang) * z.ry * rad;
+            const tr = 9 + ((ti * 5) % 6);
+            ctx.fillStyle = 'rgba(20, 42, 22, 0.18)';
+            ctx.beginPath();
+            ctx.arc(tx + 2, ty + 3, tr, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = ti % 2 === 0 ? '#5c9452' : '#4a8044';
+            ctx.strokeStyle = '#1e3a1f';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(187, 247, 208, 0.36)';
+            ctx.beginPath();
+            ctx.arc(tx - tr * 0.28, ty - tr * 0.28, tr * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Marsh / Bog zone
+          ctx.fillStyle = 'rgba(114, 138, 122, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, z.rx, z.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(65, 92, 82, 0.42)';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Shallow murky puddles & reed tufts
+          for (let pi = 0; pi < 5; pi++) {
+            const px = Math.cos(pi * 1.45 + z.y) * z.rx * 0.46;
+            const py = Math.sin(pi * 1.45 + z.x) * z.ry * 0.44;
+            ctx.fillStyle = 'rgba(68, 114, 126, 0.34)';
+            ctx.beginPath();
+            ctx.ellipse(px, py, 16 + (pi % 3) * 5, 8 + (pi % 2) * 3, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#2d4a36';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(px - 8, py - 2);
+            ctx.lineTo(px - 10, py - 9);
+            ctx.moveTo(px - 5, py - 2);
+            ctx.lineTo(px - 4, py - 10);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
     // 2. Hand-Inked Rivers static bed (animated current dashes rendered per-frame on top)
     if (terrain.rivers && terrain.rivers.length > 0) {
       for (const river of terrain.rivers) {
@@ -4869,13 +5702,19 @@ export class PointWarEngine {
           const ty = hoveredTarget ? endY - Math.sin(ang) * (tr + 8) : endY;
 
           const isReinforce = hoveredTarget && hoveredTarget.owner === 'player';
-          const lineColor = isReinforce ? playerVis.dark : hoveredTarget ? '#dc2626' : '#1f2429';
+          const lineColor = this.airMode
+            ? '#0284c7'
+            : isReinforce
+              ? playerVis.dark
+              : hoveredTarget
+                ? '#dc2626'
+                : '#1f2429';
 
           ctx.save();
           ctx.strokeStyle = lineColor;
           ctx.lineWidth = 2.6 * Math.min(1.45, this.mobileVisualBoost);
-          ctx.setLineDash([7, 5]);
-          ctx.lineDashOffset = -this.ambientTime * 42;
+          ctx.setLineDash(this.airMode ? [10, 6] : [7, 5]);
+          ctx.lineDashOffset = -this.ambientTime * (this.airMode ? 56 : 42);
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.lineTo(tx, ty);
@@ -5485,11 +6324,11 @@ export class PointWarEngine {
     const d = Math.max(0.98, r / 26);
     const lw = Math.min(1.42, d);
 
-    // Player uses their selected Club Logo across bases, while rivals/neutrals use building archetype logos
+    // Each active faction sports a distinct Football Club Crest, while Neutrals retain base archetype icons
     const crestIdx =
-      node.owner === 'player'
-        ? this.playerClubLogoIndex
-        : NODE_KIND_TO_LOGO_INDEX[node.kind];
+      node.owner === 'neutral'
+        ? NODE_KIND_TO_LOGO_INDEX[node.kind]
+        : resolveFactionClubLogoIndex(node.owner, this.playerClubLogoIndex, this.matchSeed);
 
     const makeTeamGrad = (span: number) => {
       const g = ctx.createLinearGradient(-span, -span, span, span);
@@ -6136,9 +6975,249 @@ export class PointWarEngine {
       ctx.arc(0, 3 * d, 2.8 * d, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (node.kind === 'laser') {
+      ctx.save();
+      ctx.fillStyle = '#06b6d4';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.2 * lw;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.72);
+      ctx.lineTo(4.2 * d, -r * 0.42);
+      ctx.lineTo(0, -r * 0.24);
+      ctx.lineTo(-4.2 * d, -r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp Football Club 3-letter monogram sash badge on owned bases
+    if (!isNeutral && r >= 24) {
+      const clubCode = CLUB_LOGO_DEFS[crestIdx]?.code ?? 'FC';
+      ctx.save();
+      ctx.font = `800 ${Math.round(7.4 * d)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#141920';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.1 * lw;
+      const bw = 20 * d;
+      const bh = 9.5 * d;
+      const by = -r * 0.62;
+      ctx.beginPath();
+      ctx.roundRect(-bw * 0.5, by - bh * 0.5, bw, bh, 2.5 * d);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(clubCode, 0, by + 0.5);
+      ctx.restore();
     }
 
     ctx.restore();
+  }
+
+  private drawAirForce(ctx: CanvasRenderingContext2D) {
+    // 1. AA Tracer & Fighter laser streaks
+    for (const tr of this.aaTracers) {
+      const alpha = Math.max(0, 1 - tr.life / tr.maxLife);
+      ctx.save();
+      ctx.strokeStyle = tr.color;
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tr.x1, tr.y1);
+      ctx.lineTo(tr.x2, tr.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Descending Parachute Drops
+    for (const p of this.parachutes) {
+      const airY = p.y - p.altitude * 0.55;
+      const vis = this.getFactionVisual(p.owner);
+      ctx.save();
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 25, 32, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 7, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Canopy & suspension cords
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 9, airY - 6);
+      ctx.lineTo(p.x, airY + 6);
+      ctx.moveTo(p.x + 9, airY - 6);
+      ctx.lineTo(p.x, airY + 6);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(p.x, airY - 6, 9.5, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = vis.color;
+      ctx.beginPath();
+      ctx.arc(p.x, airY - 6, 9.5, Math.PI * 1.32, Math.PI * 1.68, false);
+      ctx.lineTo(p.x, airY - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crate / Paratrooper unit badge
+      ctx.fillStyle = vis.color;
+      ctx.strokeStyle = '#1f2429';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(p.x, airY + 7, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Aircraft (Ground shadows -> Contrails -> Airframe Silhouettes)
+    for (const ac of this.aircraft) {
+      const vis = this.getFactionVisual(ac.owner);
+      const airY = ac.y - ac.altitude * 0.35;
+      const sc =
+        ac.kind === 'bomber' ? 1.25 : ac.kind === 'transport' ? 1.15 : 0.96;
+
+      // Ground shadow
+      ctx.save();
+      ctx.translate(ac.x + ac.altitude * 0.28, ac.y + ac.altitude * 0.45);
+      ctx.rotate(ac.angle);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14 * sc, 5 * sc, 0, 0, Math.PI * 2);
+      ctx.ellipse(-2 * sc, 0, 5 * sc, 16 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Wingtip contrails
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = ac.kind === 'fighter' ? 1.8 : 2.1;
+      ctx.lineCap = 'round';
+      const trailLen = ac.kind === 'fighter' ? 38 : 26;
+      const perpX = -Math.sin(ac.angle) * 11 * sc;
+      const perpY = Math.cos(ac.angle) * 11 * sc;
+      const backX = -Math.cos(ac.angle) * trailLen;
+      const backY = -Math.sin(ac.angle) * trailLen;
+      ctx.beginPath();
+      ctx.moveTo(ac.x + perpX, airY + perpY);
+      ctx.lineTo(ac.x + perpX + backX, airY + perpY + backY);
+      ctx.moveTo(ac.x - perpX, airY - perpY);
+      ctx.lineTo(ac.x - perpX + backX, airY - perpY + backY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(ac.x, airY);
+      ctx.rotate(ac.angle);
+
+      if (ac.kind === 'transport') {
+        // C-130 Heavy Prop Airlifter
+        ctx.fillStyle = vis.color;
+        ctx.strokeStyle = '#141920';
+        ctx.lineWidth = 1.7;
+        // High straight wings
+        ctx.beginPath();
+        ctx.roundRect(-5 * sc, -19 * sc, 9 * sc, 38 * sc, 3);
+        ctx.fill();
+        ctx.stroke();
+        // Tailplane
+        ctx.beginPath();
+        ctx.roundRect(-16 * sc, -8 * sc, 4 * sc, 16 * sc, 1.5);
+        ctx.fill();
+        ctx.stroke();
+        // Fuselage
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 15 * sc, 4.6 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = vis.color;
+        ctx.fillRect(-6 * sc, -2.5 * sc, 12 * sc, 5 * sc);
+        // Spinning propeller blurs
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.6;
+        for (const py of [-11 * sc, 11 * sc]) {
+          ctx.beginPath();
+          ctx.moveTo(5 * sc, py - 3.5);
+          ctx.lineTo(5 * sc, py + 3.5);
+          ctx.stroke();
+        }
+      } else if (ac.kind === 'bomber') {
+        // Delta Strategic Bomber
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#141920';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(19 * sc, 0);
+        ctx.lineTo(-10 * sc, -18 * sc);
+        ctx.lineTo(-6 * sc, 0);
+        ctx.lineTo(-10 * sc, 18 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = vis.color;
+        ctx.beginPath();
+        ctx.moveTo(13 * sc, 0);
+        ctx.lineTo(-4 * sc, -6 * sc);
+        ctx.lineTo(-4 * sc, 6 * sc);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Swept-Wing Supersonic Fighter
+        ctx.fillStyle = vis.color;
+        ctx.strokeStyle = '#141920';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(16 * sc, 0);
+        ctx.lineTo(-5 * sc, -14 * sc);
+        ctx.lineTo(-9 * sc, -11 * sc);
+        ctx.lineTo(-4 * sc, -3 * sc);
+        ctx.lineTo(-12 * sc, -5 * sc);
+        ctx.lineTo(-10 * sc, 0);
+        ctx.lineTo(-12 * sc, 5 * sc);
+        ctx.lineTo(-4 * sc, 3 * sc);
+        ctx.lineTo(-9 * sc, 11 * sc);
+        ctx.lineTo(-5 * sc, 14 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cockpit canopy + twin afterburner flame
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(5 * sc, 0, 4.2 * sc, 1.9 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.arc(-11 * sc, 0, 2.5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Cargo count chip for airlifts
+      if (ac.kind === 'transport' && !ac.payloadDropped && ac.cargoUnits > 0) {
+        ctx.save();
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#141920';
+        ctx.fillRect(ac.x - 12, airY - 22, 24, 13);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`${ac.cargoUnits}`, ac.x, airY - 15);
+        ctx.restore();
+      }
+    }
   }
 
   private drawMiniStar(

@@ -201,23 +201,24 @@ export const PLAYER_TEAM_COLORS: TeamColorDef[] = [
 export interface ClubLogoDef {
   index: number;
   kind: NodeKind;
+  code: string;
   nameEn: string;
   nameVi: string;
 }
 
 export const CLUB_LOGO_DEFS: ClubLogoDef[] = [
-  { index: 0, kind: 'outpost', nameEn: 'Striped Shield', nameVi: 'Khiên Sọc Cổ Điển' },
-  { index: 1, kind: 'citadel', nameEn: 'Royal Crown', nameVi: 'Vương Miện Hoàng Gia' },
-  { index: 2, kind: 'forge', nameEn: 'Bavaria Diamonds', nameVi: 'Kim Cương Caro' },
-  { index: 3, kind: 'spire', nameEn: 'Turin Oval', nameVi: 'Bầu Dục Sọc Đứng' },
-  { index: 4, kind: 'artillery', nameEn: 'Gunner Cannon', nameVi: 'Khiên Pháo Thủ' },
-  { index: 5, kind: 'bastion', nameEn: 'Trident Devils', nameVi: 'Khiên Đinh Ba' },
-  { index: 6, kind: 'sanctuary', nameEn: 'Lunar Crescent', nameVi: 'Huy Hiệu Trăng Sao' },
-  { index: 7, kind: 'arsenal', nameEn: 'Catalan Cross', nameVi: 'Khiên Bốn Ô Hoàng Gia' },
-  { index: 8, kind: 'laser', nameEn: 'Interlocked Star', nameVi: 'Vòng Sao Ánh Kim' },
-  { index: 9, kind: 'mortar', nameEn: 'Siege Sash', nameVi: 'Huy Chương Băng Chéo' },
-  { index: 10, kind: 'radar', nameEn: 'Golden Eagle', nameVi: 'Đại Bàng Tung Cánh' },
-  { index: 11, kind: 'bunker', nameEn: 'Hex Fortress', nameVi: 'Lục Giác Vương Miện' },
+  { index: 0, kind: 'outpost', code: 'ATM', nameEn: 'Striped Shield FC', nameVi: 'Khiên Sọc Atletico' },
+  { index: 1, kind: 'citadel', code: 'RMD', nameEn: 'Royal Crown FC', nameVi: 'Hoàng Gia Real' },
+  { index: 2, kind: 'forge', code: 'BAY', nameEn: 'Bavaria Diamonds FC', nameVi: 'Hùm Xám Bavaria' },
+  { index: 3, kind: 'spire', code: 'JUV', nameEn: 'Turin Oval FC', nameVi: 'Lão Phu Nhân Turin' },
+  { index: 4, kind: 'artillery', code: 'ARS', nameEn: 'Gunner Cannon FC', nameVi: 'Pháo Thủ London' },
+  { index: 5, kind: 'bastion', code: 'UTD', nameEn: 'Trident Devils FC', nameVi: 'Quỷ Đỏ Đinh Ba' },
+  { index: 6, kind: 'sanctuary', code: 'MNC', nameEn: 'Lunar City FC', nameVi: 'Trăng Sao Thành Xanh' },
+  { index: 7, kind: 'arsenal', code: 'FCB', nameEn: 'Catalan Cross FC', nameVi: 'Xứ Catalan FC' },
+  { index: 8, kind: 'laser', code: 'INT', nameEn: 'Inter Star FC', nameVi: 'Ngôi Sao Inter' },
+  { index: 9, kind: 'mortar', code: 'RIV', nameEn: 'Siege Sash FC', nameVi: 'Băng Chéo Dải Bạc' },
+  { index: 10, kind: 'radar', code: 'EAG', nameEn: 'Golden Eagle FC', nameVi: 'Đại Bàng Vàng FC' },
+  { index: 11, kind: 'bunker', code: 'CHV', nameEn: 'Hex Fortress FC', nameVi: 'Lục Giác Vương Miện' },
 ];
 
 export const NODE_KIND_TO_LOGO_INDEX: Record<NodeKind, number> = {
@@ -234,6 +235,35 @@ export const NODE_KIND_TO_LOGO_INDEX: Record<NodeKind, number> = {
   radar: 10,
   bunker: 11,
 };
+
+export function resolveFactionClubLogoIndex(
+  faction: FactionId,
+  playerLogoIndex = 0,
+  matchSeed = 0
+): number {
+  const safePlayer = ((Math.floor(playerLogoIndex) % 12) + 12) % 12;
+  if (faction === 'player' || faction === 'neutral') return safePlayer;
+
+  const baseShift = Math.abs(Math.floor(matchSeed)) % 12;
+  const pickDistinct = (step: number, used: Set<number>): number => {
+    let idx = (safePlayer + step + baseShift) % 12;
+    for (let guard = 0; guard < 12; guard++) {
+      if (!used.has(idx)) {
+        used.add(idx);
+        return idx;
+      }
+      idx = (idx + 1) % 12;
+    }
+    return idx;
+  };
+
+  const used = new Set<number>([safePlayer]);
+  const crimsonIdx = pickDistinct(4, used);
+  if (faction === 'crimson') return crimsonIdx;
+  const amberIdx = pickDistinct(8, used);
+  if (faction === 'amber') return amberIdx;
+  return pickDistinct(10, used);
+}
 
 export function getPlayerTeamVisual(colorId?: string): TeamColorDef {
   return PLAYER_TEAM_COLORS.find((c) => c.id === colorId) ?? PLAYER_TEAM_COLORS[0];
@@ -319,11 +349,23 @@ export interface BridgeSegment {
   width?: number;
 }
 
+export type TerrainZoneKind = 'highland' | 'forest' | 'marsh';
+
+export interface TerrainZone {
+  kind: TerrainZoneKind;
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  angle: number;
+}
+
 export interface MapTerrain {
   theme: 'tactical' | 'river' | 'ocean';
   landmasses?: LandmassPolygon[];
   rivers?: RiverPath[];
   bridges?: BridgeSegment[];
+  zones?: TerrainZone[];
   countryCode?: string;
 }
 
@@ -739,12 +781,15 @@ export interface CampaignSector {
   terrain?: MapTerrain;
 }
 
+export type SkirmishTerrainPreset = 'plains' | 'tactical' | 'river' | 'all';
+
 export interface SkirmishConfig {
   factionsCount: 2 | 3 | 4;
   mapSize: MapSize;
   difficulty: Difficulty;
   mapStyle: MapStyle;
   hasRiver: boolean;
+  terrainPreset?: SkirmishTerrainPreset;
 }
 
 export interface ActiveMatchMeta {
@@ -915,6 +960,9 @@ export interface HudSnapshot {
   rallyArmed: boolean;
   selectedRallyCount: number;
   formation: MarchFormation;
+  airMode: boolean;
+  fighterCooldown: number;
+  activeAircraftCount: number;
   inspectedNode: {
     kind: NodeKind;
     level: 1 | 2 | 3;
@@ -923,6 +971,7 @@ export interface HudSnapshot {
     rate: number;
     owner: FactionId;
     hasRally: boolean;
+    terrain?: TerrainZoneKind | null;
   } | null;
 }
 

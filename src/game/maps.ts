@@ -11,6 +11,7 @@ import {
   generateExtraCampaignSectors,
   generateExtraRiverSectors,
   generateExtraWorldSectors,
+  generateTacticalTerrainZones,
 } from './mapGenerator';
 
 export const WORLD_WIDTH = 1200;
@@ -2443,8 +2444,12 @@ export function generateSkirmishMap(config: SkirmishConfig): {
         ? ['player', 'crimson', 'amber']
         : ['player', 'crimson', 'amber', 'emerald'];
 
+  const preset = config.terrainPreset ?? (config.hasRiver ? 'river' : 'tactical');
+  const useRiver = preset === 'river' || preset === 'all';
+  const useZones = preset === 'tactical' || preset === 'all';
+
   let terrain: MapTerrain | undefined;
-  if (config.hasRiver) {
+  if (useRiver) {
     const bend = (Math.random() - 0.5) * 90;
     terrain = {
       theme: 'river',
@@ -2464,6 +2469,8 @@ export function generateSkirmishMap(config: SkirmishConfig): {
         { x1: 530 + bend * 0.5, y1: 465, x2: 670 + bend * 0.5, y2: 465, width: 34 },
       ],
     };
+  } else if (useZones) {
+    terrain = { theme: 'tactical' };
   }
 
   const isTooCloseToRiver = (x: number, y: number): boolean => {
@@ -2492,7 +2499,7 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     3: [
       { x: 135 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
       { x: 1065 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
-      { x: config.hasRiver ? 375 : 600, y: 112 },
+      { x: useRiver ? 375 : 600, y: 112 },
     ],
     4: [
       { x: 125 + jitter() * 0.4, y: 120 + jitter() * 0.4 },
@@ -2520,7 +2527,7 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     });
   });
 
-  if (!config.hasRiver) {
+  if (!useRiver) {
     const centerKind: NodeKind =
       config.mapStyle === 'fortress'
         ? 'bastion'
@@ -2609,10 +2616,21 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     });
   }
 
+  if (terrain && useZones) {
+    const skSeed = Math.floor(Math.random() * 1000000);
+    terrain.zones = generateTacticalTerrainZones(
+      skSeed,
+      nodes,
+      terrain,
+      preset === 'all' ? 'dense' : 'normal'
+    );
+  }
+
   const basePar =
     (config.mapSize === 'small' ? 45 : config.mapSize === 'medium' ? 68 : 92) +
     (config.factionsCount - 2) * 14 +
-    (config.hasRiver ? 8 : 0);
+    (useRiver ? 8 : 0) +
+    (useZones ? 6 : 0);
 
   return { nodes, parTimeSec: basePar, terrain };
 }

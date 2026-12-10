@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { NODE_KIND_TO_LOGO_INDEX, NodeKind } from '../game/types';
+import { CLUB_LOGO_DEFS, NODE_KIND_TO_LOGO_INDEX, NodeKind } from '../game/types';
 
 interface EmblemProps {
   index: number;
@@ -66,6 +66,7 @@ export interface ClubCrestBadgeProps {
   dark?: string;
   bright?: string;
   withLaurel?: boolean;
+  showCode?: boolean;
   className?: string;
 }
 
@@ -76,10 +77,12 @@ export function ClubCrestBadge({
   dark = '#1d4ed8',
   bright = '#93c5fd',
   withLaurel = false,
+  showCode = false,
   className = '',
 }: ClubCrestBadgeProps) {
   const uid = useId().replace(/:/g, '');
   const idx = ((Math.floor(index) % 12) + 12) % 12;
+  const clubCode = CLUB_LOGO_DEFS[idx]?.code ?? 'FC';
 
   const gradTeamId = `t-${uid}`;
   const gradGoldId = `g-${uid}`;
@@ -336,6 +339,32 @@ export function ClubCrestBadge({
           <path d="M23 31 L21.5 23.5 L27.5 27.5 L32 21.5 L36.5 27.5 L42.5 23.5 L41 31 Z" fill={`url(#${gradGoldId})`} stroke="#141920" strokeWidth="1.3" strokeLinejoin="round" />
           <polygon points="32,35 33.4,38.3 37,38.6 34.2,41 35.1,44.5 32,42.6 28.9,44.5 29.8,41 27,38.6 30.6,38.3" fill="#ffffff" />
         </>
+      )}
+      {/* Optional 3-letter Club Code Sash */}
+      {showCode && (
+        <g>
+          <rect
+            x="17"
+            y="47"
+            width="30"
+            height="12"
+            rx="3"
+            fill="#141920"
+            stroke="#fde047"
+            strokeWidth="1.2"
+          />
+          <text
+            x="32"
+            y="55.5"
+            textAnchor="middle"
+            fill="#ffffff"
+            fontSize="8.5"
+            fontWeight="800"
+            fontFamily="ui-monospace, SFMono-Regular, monospace"
+          >
+            {clubCode}
+          </text>
+        </g>
       )}
     </svg>
   );

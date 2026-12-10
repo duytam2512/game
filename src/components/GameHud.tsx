@@ -20,8 +20,12 @@ import {
   Unlink,
   ChevronUp,
   ChevronDown,
+  Plane,
+  Send,
 } from 'lucide-react';
+import { ClubCrestBadge } from './CommanderEmblem';
 import { I18N, formatTime } from '../game/i18n';
+import { getSectorSeed } from '../game/mapGenerator';
 import {
   ActiveMatchMeta,
   DispatchRatio,
@@ -31,6 +35,7 @@ import {
   MarchFormation,
   WEAPON_DEFS,
   WeaponId,
+  resolveFactionClubLogoIndex,
   resolveFactionVisual,
 } from '../game/types';
 
@@ -39,6 +44,7 @@ interface GameHudProps {
   hud: HudSnapshot;
   language: Language;
   playerColorId?: string;
+  playerClubLogoIndex?: number;
   ratio: DispatchRatio;
   speed: GameSpeed;
   muted: boolean;
@@ -58,6 +64,8 @@ interface GameHudProps {
   onClearRallies: () => void;
   onChangeFormation: (formation: MarchFormation) => void;
   onCycleFormation: () => void;
+  onToggleAirMode: () => void;
+  onLaunchFighter: () => void;
 }
 
 const FORMATIONS: MarchFormation[] = ['arrow', 'line', 'squad'];
@@ -121,6 +129,7 @@ export function GameHud({
   hud,
   language,
   playerColorId = 'blue',
+  playerClubLogoIndex = 0,
   ratio,
   speed,
   muted,
@@ -140,10 +149,15 @@ export function GameHud({
   onClearRallies,
   onChangeFormation,
   onCycleFormation,
+  onToggleAirMode,
+  onLaunchFighter,
 }: GameHudProps) {
   const [compactHud, setCompactHud] = useState(false);
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
+  const sectorSeed = getSectorSeed(meta.sectorId);
+  const airliftReady = hud.weaponEnergy >= 10 || hud.airMode;
+  const fighterReady = hud.fighterCooldown <= 0.05 && hud.weaponEnergy >= 22;
   const hasWaterTerrain =
     meta.terrain?.theme === 'ocean' ||
     (meta.terrain?.rivers && meta.terrain.rivers.length > 0);
@@ -227,13 +241,17 @@ export function GameHud({
               <div className="flex items-center flex-wrap gap-x-2 sm:gap-x-3 gap-y-0.5 min-w-0">
                 {hud.activeFactions.map((f) => {
                   const vis = resolveFactionVisual(f, playerColorId);
+                  const clubIdx = resolveFactionClubLogoIndex(f, playerClubLogoIndex, sectorSeed);
                   const count = hud.factionUnits[f] ?? 0;
                   const nodes = hud.factionNodes[f] ?? 0;
                   return (
                     <span key={f} className="flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
-                      <span
-                        className="inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 border border-[#1f2429]"
-                        style={{ backgroundColor: vis.color }}
+                      <ClubCrestBadge
+                        index={clubIdx}
+                        size={14}
+                        color={vis.color}
+                        dark={vis.dark}
+                        bright={vis.bright}
                       />
                       <span className={count === 0 ? 'opacity-40' : 'text-[#1f2429] font-bold'}>
                         {count}
@@ -397,8 +415,27 @@ export function GameHud({
           </div>
         </div>
 
+        {/* Armed Airlift Mode Banner */}
+        {!hud.activeWeapon && hud.airMode && (
+          <div className="flex justify-center pointer-events-none">
+            <div className="pointer-events-auto bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#0ea5e9] shadow-[2px_2px_0_#1f2429] rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-2 max-w-[92vw]">
+              <Plane className="w-3.5 h-3.5 shrink-0 text-[#38bdf8] animate-pulse" />
+              <span className="truncate">
+                <span className="text-[#7dd3fc]">{t.airliftBtn}:</span> {t.airModeHint}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleAirMode}
+                className="ml-1 px-2 py-0.5 rounded bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#1f2429] text-[10px] sm:text-[11px] font-bold shrink-0 cursor-pointer touch-manipulation"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Armed Rally Line Mode Banner */}
-        {!hud.activeWeapon && hud.rallyArmed && (
+        {!hud.activeWeapon && !hud.airMode && hud.rallyArmed && (
           <div className="flex justify-center pointer-events-none">
             <div className="pointer-events-auto bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#38bdf8] shadow-[2px_2px_0_#1f2429] rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-2 max-w-[92vw]">
               <Route className="w-3.5 h-3.5 shrink-0 text-[#38bdf8] animate-pulse" />
@@ -538,8 +575,45 @@ export function GameHud({
 
       {/* Bottom Perimeter Thumb Dock */}
       <div className="flex flex-col gap-1.5 sm:gap-2">
-        {/* Mobile 1-Tap Marching Formation Toggle stacked cleanly on bottom-right so it never crowds 360px thumb bar */}
-        <div className="flex sm:hidden justify-end">
+        {/* Mobile Compact Air Force + Marching Formation Strip */}
+        <div className="flex sm:hidden items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleAirMode}
+            disabled={!airliftReady}
+            aria-pressed={hud.airMode}
+            title={`${t.airliftBtn} (K) · 10⚡`}
+            className={`pointer-events-auto min-h-[38px] px-2.5 rounded-xl border-[1.5px] text-[11px] font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 touch-manipulation ${
+              hud.airMode
+                ? 'bg-[#0284c7] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429] cursor-pointer'
+                : airliftReady
+                  ? 'bg-[#f7f6f0] border-[#1f2429] text-[#1f2429] shadow-[2px_2px_0_#1f2429] cursor-pointer'
+                  : 'bg-[#e6e7df] border-[#1f2429]/30 text-[#7a848e] opacity-65 cursor-not-allowed'
+            }`}
+          >
+            <Plane className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.airliftShort}</span>
+            <span className="font-mono-num text-[10px] opacity-80">10</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLaunchFighter}
+            disabled={!fighterReady}
+            title={`${t.fighterBtn} (G) · 22⚡`}
+            className={`pointer-events-auto min-h-[38px] px-2.5 rounded-xl border-[1.5px] text-[11px] font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 touch-manipulation ${
+              fighterReady
+                ? 'bg-[#f7f6f0] border-[#1f2429] text-[#1f2429] shadow-[2px_2px_0_#1f2429] cursor-pointer'
+                : 'bg-[#e6e7df] border-[#1f2429]/30 text-[#7a848e] opacity-65 cursor-not-allowed'
+            }`}
+          >
+            <Send className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+            <span>{t.fighterShort}</span>
+            <span className="font-mono-num text-[10px] opacity-80">
+              {hud.fighterCooldown > 0.05 ? `${Math.ceil(hud.fighterCooldown)}s` : '22'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onCycleFormation}
@@ -633,8 +707,46 @@ export function GameHud({
             </div>
           </div>
 
-          {/* Right Bottom Group: Formation Switcher (sm+) & Live Base Inspector (md+) */}
+          {/* Right Bottom Group: Air Force Wing + Formation Switcher (sm+) & Live Base Inspector (lg+) */}
           <div className="hidden sm:flex items-center gap-2 pointer-events-auto shrink-0">
+            <div className="surface-hud flex items-center rounded-lg p-1 gap-1">
+              <button
+                type="button"
+                onClick={onToggleAirMode}
+                disabled={!airliftReady}
+                aria-pressed={hud.airMode}
+                title={`${t.airliftBtn} (K) — ${t.airModeHint}`}
+                className={`px-2.5 min-h-[36px] text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+                  hud.airMode
+                    ? 'bg-[#0284c7] text-white shadow-xs cursor-pointer'
+                    : airliftReady
+                      ? 'text-[#1f2429] hover:bg-[#e7e6dd] cursor-pointer'
+                      : 'text-[#7a848e] opacity-55 cursor-not-allowed'
+                }`}
+              >
+                <Plane className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.airliftShort}</span>
+                <span className="font-mono-num text-[10px] opacity-80">10 (K)</span>
+              </button>
+              <button
+                type="button"
+                onClick={onLaunchFighter}
+                disabled={!fighterReady}
+                title={`${t.fighterBtn} (G) · 22⚡`}
+                className={`px-2.5 min-h-[36px] text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+                  fighterReady
+                    ? 'text-[#1f2429] hover:bg-[#e7e6dd] cursor-pointer'
+                    : 'text-[#7a848e] opacity-55 cursor-not-allowed'
+                }`}
+              >
+                <Send className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                <span>{t.fighterShort}</span>
+                <span className="font-mono-num text-[10px] opacity-80">
+                  {hud.fighterCooldown > 0.05 ? `${Math.ceil(hud.fighterCooldown)}s` : '22 (G)'}
+                </span>
+              </button>
+            </div>
+
             <div
               className="surface-hud flex items-center rounded-lg p-1 gap-0.5"
               aria-label={t.formationLabel}
@@ -674,6 +786,9 @@ export function GameHud({
                   </strong>
                   {hud.inspectedNode.owner !== 'neutral' &&
                     ` · +${hud.inspectedNode.rate}/s`}
+                  {hud.inspectedNode.terrain
+                    ? ` · ${t.terrainLabels[hud.inspectedNode.terrain]}`
+                    : ''}
                   {hud.inspectedNode.hasRally ? ` · ${t.rallyBtn}` : ''}
                 </span>
               ) : !hud.firstMoveMade ? (

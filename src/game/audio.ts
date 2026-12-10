@@ -1303,6 +1303,125 @@ class TacticalAudio {
       bell.stop(now + 2.68);
     });
   }
+
+  private createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buf;
+  }
+
+  playAirliftTakeoff() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    // Turboprop spool-up
+    const prop = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    prop.type = 'sawtooth';
+    prop.frequency.setValueAtTime(74, now);
+    prop.frequency.exponentialRampToValueAtTime(126, now + 0.34);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(680, now + 0.34);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    prop.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    prop.start(now);
+    prop.stop(now + 0.44);
+
+    // Propeller air whoosh
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.createNoiseBuffer(ctx, 0.36);
+    const bp = ctx.createBiquadFilter();
+    const ng = ctx.createGain();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(520, now);
+    bp.Q.value = 1.6;
+    ng.gain.setValueAtTime(0.055, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(out);
+    noise.start(now);
+    noise.stop(now + 0.38);
+  }
+
+  playJetFlyby() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    // Doppler jet turbine sweep
+    const jet = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    jet.type = 'sawtooth';
+    jet.frequency.setValueAtTime(640, now);
+    jet.frequency.exponentialRampToValueAtTime(210, now + 0.42);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(420, now + 0.42);
+    filter.Q.value = 1.4;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    jet.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    jet.start(now);
+    jet.stop(now + 0.46);
+
+    // Afterburner rush
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.createNoiseBuffer(ctx, 0.44);
+    const hp = ctx.createBiquadFilter();
+    const ng = ctx.createGain();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(1650, now);
+    hp.frequency.exponentialRampToValueAtTime(520, now + 0.44);
+    hp.Q.value = 0.9;
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.09, now + 0.09);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    noise.connect(hp);
+    hp.connect(ng);
+    ng.connect(out);
+    noise.start(now);
+    noise.stop(now + 0.46);
+  }
+
+  playAntiAirFire() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.destination;
+
+    for (let i = 0; i < 2; i++) {
+      const t = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.055);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.065);
+    }
+  }
 }
 
 export const audio = new TacticalAudio();

@@ -67,6 +67,9 @@ const DEFAULT_HUD: HudSnapshot = {
   rallyArmed: false,
   selectedRallyCount: 0,
   formation: 'arrow',
+  airMode: false,
+  fighterCooldown: 0,
+  activeAircraftCount: 0,
   inspectedNode: null,
 };
 
@@ -76,6 +79,7 @@ const DEFAULT_SKIRMISH: SkirmishConfig = {
   difficulty: 'normal',
   mapStyle: 'balanced',
   hasRiver: false,
+  terrainPreset: 'tactical',
 };
 
 export default function App() {
@@ -223,11 +227,28 @@ export default function App() {
 
       setSkirmishConfig(cfg);
       const { nodes, parTimeSec, terrain } = generateSkirmishMap(cfg);
+      const preset = cfg.terrainPreset ?? (cfg.hasRiver ? 'river' : 'plains');
+      const presetEn =
+        preset === 'all'
+          ? ' · Combined'
+          : preset === 'river'
+            ? ' · River'
+            : preset === 'tactical'
+              ? ' · Highlands'
+              : '';
+      const presetVi =
+        preset === 'all'
+          ? ' · Tổng hợp'
+          : preset === 'river'
+            ? ' · Sông'
+            : preset === 'tactical'
+              ? ' · Địa hình'
+              : '';
       const meta: ActiveMatchMeta = {
         mode: 'skirmish',
-        sectorId: `skirmish-${cfg.factionsCount}p-${cfg.mapSize}-${cfg.mapStyle}${cfg.hasRiver ? '-river' : ''}`,
-        titleEn: `Skirmish ${cfg.factionsCount}P${cfg.hasRiver ? ' · River' : ''}`,
-        titleVi: `Đấu Nhanh ${cfg.factionsCount} Phe${cfg.hasRiver ? ' · Sông' : ''}`,
+        sectorId: `skirmish-${cfg.factionsCount}p-${cfg.mapSize}-${cfg.mapStyle}-${preset}`,
+        titleEn: `Skirmish ${cfg.factionsCount}P${presetEn}`,
+        titleVi: `Đấu Nhanh ${cfg.factionsCount} Phe${presetVi}`,
         difficulty: cfg.difficulty,
         parTimeSec,
         factionsCount: cfg.factionsCount,
@@ -451,6 +472,10 @@ export default function App() {
           engineRef.current?.setActiveWeapon(null);
           return;
         }
+        if (screen === 'PLAYING' && hud.airMode) {
+          engineRef.current?.toggleAirMode();
+          return;
+        }
         if (screen === 'PLAYING' && hud.rallyArmed) {
           engineRef.current?.cancelRallyMode();
           return;
@@ -513,6 +538,7 @@ export default function App() {
     overlay,
     screen,
     hud.activeWeapon,
+    hud.airMode,
     hud.rallyArmed,
     handleTogglePause,
     handleChangeRatio,
@@ -583,6 +609,7 @@ export default function App() {
           hud={hud}
           language={language}
           playerColorId={playerColorId}
+          playerClubLogoIndex={clubLogoIndex}
           ratio={ratio}
           speed={speed}
           muted={muted}
@@ -613,6 +640,12 @@ export default function App() {
           }}
           onCycleFormation={() => {
             engineRef.current?.cycleFormation();
+          }}
+          onToggleAirMode={() => {
+            engineRef.current?.toggleAirMode();
+          }}
+          onLaunchFighter={() => {
+            engineRef.current?.launchFighterPatrol();
           }}
         />
       )}

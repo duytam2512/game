@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { X, Swords, Waves } from 'lucide-react';
+import { X, Swords, Waves, Mountain } from 'lucide-react';
 import { I18N } from '../game/i18n';
-import { Difficulty, Language, MapSize, MapStyle, SkirmishConfig } from '../game/types';
+import { Difficulty, Language, MapSize, MapStyle, SkirmishConfig, SkirmishTerrainPreset } from '../game/types';
 
 interface SkirmishModalProps {
   language: Language;
@@ -17,7 +17,13 @@ export function SkirmishModal({
   onClose,
 }: SkirmishModalProps) {
   const t = I18N[language];
-  const [config, setConfig] = useState<SkirmishConfig>(initialConfig);
+  const [config, setConfig] = useState<SkirmishConfig>(() => ({
+    ...initialConfig,
+    terrainPreset:
+      initialConfig.terrainPreset ?? (initialConfig.hasRiver ? 'river' : 'tactical'),
+  }));
+  const activePreset: SkirmishTerrainPreset =
+    config.terrainPreset ?? (config.hasRiver ? 'river' : 'plains');
 
   return (
     <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
@@ -137,35 +143,43 @@ export function SkirmishModal({
             </div>
           </div>
 
-          {/* River & Bridges Toggle */}
+          {/* Battlefield Terrain Preset */}
           <div>
             <label className="block text-xs font-bold text-[#1f2429] mb-2">
-              {t.riverToggle}
+              {t.skirmishTerrainLabel}
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setConfig((c) => ({ ...c, hasRiver: false }))}
-                className={`min-h-[44px] px-3 rounded-lg text-xs font-bold border-[1.5px] transition-all whitespace-nowrap cursor-pointer ${
-                  !config.hasRiver
-                    ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
-                    : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
-                }`}
-              >
-                {t.riverOff}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfig((c) => ({ ...c, hasRiver: true }))}
-                className={`min-h-[44px] px-3 rounded-lg text-xs font-bold border-[1.5px] flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
-                  config.hasRiver
-                    ? 'bg-[#2563eb] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
-                    : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
-                }`}
-              >
-                <Waves className="w-3.5 h-3.5 shrink-0" />
-                {t.riverOn}
-              </button>
+              {(['plains', 'tactical', 'river', 'all'] as SkirmishTerrainPreset[]).map((preset) => {
+                const selected = activePreset === preset;
+                const isRiverLike = preset === 'river' || preset === 'all';
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() =>
+                      setConfig((c) => ({
+                        ...c,
+                        terrainPreset: preset,
+                        hasRiver: isRiverLike,
+                      }))
+                    }
+                    className={`min-h-[44px] px-2.5 rounded-lg text-[11px] sm:text-xs font-bold border-[1.5px] flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                      selected
+                        ? isRiverLike
+                          ? 'bg-[#2563eb] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
+                          : 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                        : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
+                    }`}
+                  >
+                    {isRiverLike ? (
+                      <Waves className="w-3.5 h-3.5 shrink-0" />
+                    ) : preset === 'tactical' ? (
+                      <Mountain className="w-3.5 h-3.5 shrink-0" />
+                    ) : null}
+                    <span className="truncate">{t.skirmishTerrains[preset]}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
