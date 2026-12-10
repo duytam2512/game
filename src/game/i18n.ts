@@ -177,7 +177,6 @@ export interface Translations {
   rotateMapBtn: string;
   centerHomeBtn: string;
   fitMapBtn: string;
-  minimapToggleBtn: string;
   zenHudBtn: string;
   showHudBtn: string;
   overdriveTag: string;
@@ -436,7 +435,6 @@ export const I18N: Record<Language, Translations> = {
     rotateMapBtn: 'Xoay 90°',
     centerHomeBtn: 'Về căn cứ (C)',
     fitMapBtn: 'Toàn cảnh (0)',
-    minimapToggleBtn: 'Bản đồ nhỏ (N)',
     zenHudBtn: 'Ẩn bớt HUD (H)',
     showHudBtn: 'Mở HUD',
     overdriveTag: 'Siêu tốc',
@@ -693,7 +691,6 @@ export const I18N: Record<Language, Translations> = {
     rotateMapBtn: 'Rotate 90°',
     centerHomeBtn: 'Home Base (C)',
     fitMapBtn: 'Fit Map (0)',
-    minimapToggleBtn: 'Minimap (N)',
     zenHudBtn: 'Zen View (H)',
     showHudBtn: 'Show HUD',
     overdriveTag: 'Overdrive',

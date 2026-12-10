@@ -331,7 +331,7 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                       ['F / S', isVi ? 'Đổi đội hình / Tốc độ 0.75x–2x' : 'Formation / Speed 0.75x–2x'],
                       ['U / + / -', isVi ? 'Nâng cấp / Thu phóng bản đồ' : 'Upgrade / Map Zoom'],
                       ['C / 0', isVi ? 'Về căn cứ chính / Toàn cảnh' : 'Focus Home Base / Fit Map'],
-                      ['N / H', isVi ? 'Bản đồ nhỏ / Ẩn bớt HUD' : 'Toggle Minimap / Zen View'],
+                      ['H', isVi ? 'Ẩn bớt HUD (Chế độ sạch)' : 'Zen Clean Map View'],
                       ['← ↑ ↓ →', isVi ? 'Di chuyển góc nhìn bản đồ' : 'Pan Camera View'],
                       [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
                       ['Space / Esc', isVi ? 'Tạm dừng / Hủy chọn' : 'Pause / Cancel Mode'],
@@ -667,20 +667,20 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Định kỳ có hòm tiếp tế thả dù xuống các tuyến tranh chấp (hiện kim cương vàng trên Bản đồ nhỏ). Phe nào điều quân đi ngang nhặt trước sẽ nhận +28⚡ Năng lượng, +12 Quân tiếp viện, +24 Sĩ khí hoặc Siêu Tốc 8.5s (+22% tốc & công)!'
-                    : 'Supply crates periodically parachute into contested lanes (marked as gold diamonds on the Minimap). Marching troops that reach a crate claim +28⚡ Energy, +12 Troops, +24 Morale, or 8.5s Overdrive (+22% speed & power)!'}
+                    ? 'Định kỳ có hòm tiếp tế thả dù xuống các tuyến tranh chấp (hiện thùng vàng lơ lửng trên bản đồ). Phe nào điều quân đi ngang nhặt trước sẽ nhận +28⚡ Năng lượng, +12 Quân tiếp viện, +24 Sĩ khí hoặc Siêu Tốc 8.5s (+22% tốc & công)!'
+                    : 'Supply crates periodically parachute into contested lanes (marked with gold crate drops on the map). Marching troops that reach a crate claim +28⚡ Energy, +12 Troops, +24 Morale, or 8.5s Overdrive (+22% speed & power)!'}
                 </p>
               </div>
 
               <div className="rounded-xl bg-[#f1f5f9] border-[1.5px] border-[#334155] p-4 space-y-2">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1e293b]">
                   <MapIcon className="w-4 h-4 shrink-0 text-[#2563eb]" />
-                  <span>{isVi ? 'Giao Diện Bản Đồ Linh Hoạt & Bản Đồ Nhỏ' : 'Flexible Map View & Interactive Minimap'}</span>
+                  <span>{isVi ? 'Giao Diện Bản Đồ Linh Hoạt' : 'Flexible Map View & Camera Controls'}</span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Mở nút Bản đồ góc trên phải để đổi ngay 3 giao diện (Giấy sáng · Radar đêm · Bản vẽ xanh), chỉnh cỡ nhà (Nhỏ/Chuẩn/Lớn), xoay bản đồ 90°, bật Bản đồ nhỏ (N) chạm/kéo để lia camera, hoặc bật Chế độ sạch (H). Nhấp đúp khoảng trống để phóng to/thu gọn nhanh!'
-                    : 'Open the top-right Map View menu anytime to switch themes (Paper · Night Radar · Blueprint), resize bases (Compact/Standard/Large), rotate the map 90°, toggle the clickable Minimap (N), or enable Zen View (H). Double-tap empty ground to smart-zoom!'}
+                    ? 'Mở nút Bản đồ góc trên phải để đổi ngay 3 giao diện (Giấy sáng · Radar đêm · Bản vẽ xanh), chỉnh cỡ nhà (Nhỏ/Chuẩn/Lớn), xoay bản đồ 90°, hoặc bật Chế độ sạch HUD (H). Nhấp đúp khoảng trống để phóng to/thu gọn nhanh!'
+                    : 'Open the top-right Map View menu anytime to switch themes (Paper · Night Radar · Blueprint), resize bases (Compact/Standard/Large), rotate the map 90°, or enable Zen View (H). Double-tap empty ground to smart-zoom!'}
                 </p>
               </div>
 

@@ -28,8 +28,6 @@ import {
   Maximize2,
   Eye,
   EyeOff,
-  Package,
-  X,
 } from 'lucide-react';
 import { ClubCrestBadge } from './CommanderEmblem';
 import { I18N, formatTime } from '../game/i18n';
@@ -59,9 +57,7 @@ interface GameHudProps {
   speed: GameSpeed;
   muted: boolean;
   musicMuted: boolean;
-  showMinimap: boolean;
   zenHud: boolean;
-  onToggleMinimap: () => void;
   onToggleZenHud: () => void;
   onChangeRatio: (r: DispatchRatio) => void;
   onToggleSpeed: () => void;
@@ -77,7 +73,6 @@ interface GameHudProps {
   onSetNodeSizePreset: (preset: NodeSizePreset) => void;
   onRotateMap: () => void;
   onFocusHome: () => void;
-  onMinimapFocus: (wx: number, wy: number) => void;
   onSelectWeapon: (weapon: WeaponId) => void;
   onToggleRally: () => void;
   onClearRallies: () => void;
@@ -143,182 +138,6 @@ const WEAPON_ICON: Record<WeaponId, typeof Flame> = {
   frenzy: Shield,
 };
 
-function TacticalMinimap({
-  hud,
-  playerColorId,
-  label,
-  homeTitle,
-  hideTitle,
-  onFocusPoint,
-  onFocusHome,
-  onClose,
-}: {
-  hud: HudSnapshot;
-  playerColorId: string;
-  label: string;
-  homeTitle: string;
-  hideTitle: string;
-  onFocusPoint: (wx: number, wy: number) => void;
-  onFocusHome: () => void;
-  onClose: () => void;
-}) {
-  const [dragging, setDragging] = useState(false);
-  const { worldW, worldH, viewX, viewY, viewW, viewH, nodes, crates } = hud.minimap;
-  const isPortraitMap = worldH > worldW;
-
-  const palette =
-    hud.mapTheme === 'night'
-      ? {
-          frame: 'bg-[#0b1420]/92 border-[#38bdf8] text-[#e2e8f0]',
-          header: 'border-[#38bdf8]/25 text-[#93c5fd]',
-          svgBg: '#09111b',
-          gridStroke: 'rgba(56, 189, 248, 0.16)',
-          viewStroke: '#fde047',
-          viewFill: 'rgba(253, 224, 71, 0.10)',
-          nodeOutline: '#09111b',
-        }
-      : hud.mapTheme === 'blueprint'
-        ? {
-            frame: 'bg-[#0c2d4d]/92 border-[#7dd3fc] text-[#e0f2fe]',
-            header: 'border-[#7dd3fc]/25 text-[#bae6fd]',
-            svgBg: '#0a2540',
-            gridStroke: 'rgba(186, 230, 253, 0.18)',
-            viewStroke: '#ffffff',
-            viewFill: 'rgba(255, 255, 255, 0.12)',
-            nodeOutline: '#0a2540',
-          }
-        : {
-            frame: 'bg-[#f6f5ef]/95 border-[#1f2429] text-[#1f2429]',
-            header: 'border-[#1f2429]/15 text-[#4f5963]',
-            svgBg: '#ede9da',
-            gridStroke: 'rgba(31, 36, 41, 0.12)',
-            viewStroke: '#2563eb',
-            viewFill: 'rgba(37, 99, 235, 0.10)',
-            nodeOutline: '#f6f5ef',
-          };
-
-  const forwardPointer = (e: React.PointerEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    onFocusPoint(nx * worldW, ny * worldH);
-  };
-
-  const clampVx = Math.max(0, Math.min(worldW, viewX));
-  const clampVy = Math.max(0, Math.min(worldH, viewY));
-  const clampVw = Math.max(40, Math.min(worldW - clampVx, viewW));
-  const clampVh = Math.max(40, Math.min(worldH - clampVy, viewH));
-  const dotR = Math.max(18, Math.min(worldW, worldH) * 0.029);
-
-  return (
-    <div
-      className={`pointer-events-auto rounded-xl border-[1.5px] shadow-[2px_2px_0_#1f2429] p-1.5 backdrop-blur-xs select-none ${palette.frame} ${
-        isPortraitMap ? 'w-[84px] sm:w-[96px]' : 'w-[146px] sm:w-[178px]'
-      }`}
-    >
-      <div className={`flex items-center justify-between gap-1 pb-1 mb-1 border-b text-[9px] font-bold ${palette.header}`}>
-        <span className="truncate uppercase tracking-wider">{label}</span>
-        <div className="flex items-center gap-0.5 shrink-0">
-          {hud.supplyCrateCount > 0 && (
-            <span className="inline-flex items-center gap-0.5 px-1 rounded bg-[#f59e0b]/25 text-[#f59e0b] font-mono-num">
-              <Package className="w-2.5 h-2.5" />
-              {hud.supplyCrateCount}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={onFocusHome}
-            title={homeTitle}
-            className="w-4 h-4 rounded flex items-center justify-center hover:bg-black/10 cursor-pointer touch-manipulation"
-          >
-            <Compass className="w-2.5 h-2.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            title={hideTitle}
-            className="w-4 h-4 rounded flex items-center justify-center hover:bg-black/10 cursor-pointer touch-manipulation"
-          >
-            <X className="w-2.5 h-2.5" />
-          </button>
-        </div>
-      </div>
-
-      <svg
-        viewBox={`0 0 ${worldW} ${worldH}`}
-        className={`w-full block rounded-md border border-black/20 cursor-crosshair touch-none ${
-          isPortraitMap ? 'max-h-[144px]' : 'max-h-[104px]'
-        }`}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setDragging(true);
-          forwardPointer(e);
-        }}
-        onPointerMove={(e) => {
-          if (!dragging) return;
-          forwardPointer(e);
-        }}
-        onPointerUp={(e) => {
-          if (dragging) {
-            setDragging(false);
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-            }
-          }
-        }}
-        onPointerCancel={() => setDragging(false)}
-      >
-        <rect x={0} y={0} width={worldW} height={worldH} fill={palette.svgBg} />
-        <line x1={worldW * 0.5} y1={0} x2={worldW * 0.5} y2={worldH} stroke={palette.gridStroke} strokeWidth={4} />
-        <line x1={0} y1={worldH * 0.5} x2={worldW} y2={worldH * 0.5} stroke={palette.gridStroke} strokeWidth={4} />
-
-        {nodes.map((n, idx) => {
-          const vis = resolveFactionVisual(n.owner, playerColorId);
-          return (
-            <circle
-              key={idx}
-              cx={n.x}
-              cy={n.y}
-              r={dotR}
-              fill={vis.color}
-              stroke={palette.nodeOutline}
-              strokeWidth={6}
-            />
-          );
-        })}
-
-        {crates.map((c, idx) => (
-          <rect
-            key={`crate-${idx}`}
-            x={c.x - 16}
-            y={c.y - 16}
-            width={32}
-            height={32}
-            rx={4}
-            fill="#fbbf24"
-            stroke="#1f2429"
-            strokeWidth={6}
-            transform={`rotate(45 ${c.x} ${c.y})`}
-          />
-        ))}
-
-        <rect
-          x={clampVx}
-          y={clampVy}
-          width={clampVw}
-          height={clampVh}
-          fill={palette.viewFill}
-          stroke={palette.viewStroke}
-          strokeWidth={10}
-          rx={10}
-        />
-      </svg>
-    </div>
-  );
-}
-
 const MAP_THEMES: MapRenderTheme[] = ['paper', 'night', 'blueprint'];
 const NODE_SIZE_PRESETS: NodeSizePreset[] = ['compact', 'normal', 'large'];
 
@@ -332,9 +151,7 @@ export function GameHud({
   speed,
   muted,
   musicMuted,
-  showMinimap,
   zenHud,
-  onToggleMinimap,
   onToggleZenHud,
   onChangeRatio,
   onToggleSpeed,
@@ -350,7 +167,6 @@ export function GameHud({
   onSetNodeSizePreset,
   onRotateMap,
   onFocusHome,
-  onMinimapFocus,
   onSelectWeapon,
   onToggleRally,
   onClearRallies,
@@ -570,7 +386,7 @@ export function GameHud({
               ))}
             </div>
 
-            {/* Flexible Map View Controls Popover + Minimap Quick Toggle */}
+            {/* Flexible Map View Controls Popover */}
             <div className="relative flex items-center gap-1 shrink-0">
               <button
                 type="button"
@@ -668,29 +484,16 @@ export function GameHud({
                     </button>
                     <button
                       type="button"
-                      onClick={onToggleMinimap}
-                      className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 cursor-pointer touch-manipulation ${
-                        showMinimap
-                          ? 'bg-[#2563eb] text-white border-[#1f2429]'
-                          : 'bg-[#f7f6f0] text-[#1f2429] border-[#1f2429]/25 hover:bg-[#eae8de]'
-                      }`}
+                      onClick={() => {
+                        setMapMenuOpen(false);
+                        onToggleZenHud();
+                      }}
+                      className="px-2 py-1.5 rounded-lg text-[11px] font-bold border bg-[#eae8de] hover:bg-[#dfddd2] text-[#1f2429] border-[#1f2429]/25 flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
                     >
-                      <MapIcon className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{t.minimapToggleBtn}</span>
+                      <EyeOff className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{t.zenHudBtn}</span>
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMapMenuOpen(false);
-                      onToggleZenHud();
-                    }}
-                    className="w-full px-2 py-1.5 rounded-lg text-[11px] font-bold border bg-[#eae8de] hover:bg-[#dfddd2] text-[#1f2429] border-[#1f2429]/25 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
-                  >
-                    <EyeOff className="w-3 h-3 shrink-0" />
-                    <span>{t.zenHudBtn}</span>
-                  </button>
                 </div>
               )}
             </div>
@@ -941,22 +744,6 @@ export function GameHud({
 
       {/* Bottom Perimeter Thumb Dock */}
       <div className="flex flex-col gap-1.5 sm:gap-2">
-        {/* Interactive Tactical Minimap (bottom-left above dock, toggleable via N or Map menu) */}
-        {showMinimap && hud.minimap.nodes.length > 0 && (
-          <div className="flex items-end justify-start">
-            <TacticalMinimap
-              hud={hud}
-              playerColorId={playerColorId}
-              label={t.mapViewBtn}
-              homeTitle={t.centerHomeBtn}
-              hideTitle={t.minimapToggleBtn}
-              onFocusPoint={onMinimapFocus}
-              onFocusHome={onFocusHome}
-              onClose={onToggleMinimap}
-            />
-          </div>
-        )}
-
         {/* Mobile Compact Air Force + Marching Formation Strip */}
         <div className="flex sm:hidden items-center justify-end gap-1.5">
           <button

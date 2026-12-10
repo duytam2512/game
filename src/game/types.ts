@@ -986,16 +986,6 @@ export interface HudSnapshot {
   isPortraitRotated: boolean;
   overdriveSec: number;
   supplyCrateCount: number;
-  minimap: {
-    worldW: number;
-    worldH: number;
-    viewX: number;
-    viewY: number;
-    viewW: number;
-    viewH: number;
-    nodes: { x: number; y: number; owner: FactionId }[];
-    crates: { x: number; y: number; kind: SupplyCrateKind }[];
-  };
   inspectedNode: {
     kind: NodeKind;
     level: 1 | 2 | 3;

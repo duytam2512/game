@@ -4184,14 +4184,6 @@ export class PointWarEngine {
           ? this.nodeById.get(Array.from(this.selectedIds)[0]) ?? null
           : null;
 
-    const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
-    const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
-    const safeScale = Math.max(0.05, this.scale);
-    const viewX = (0 - this.offsetX) / safeScale;
-    const viewY = (0 - this.offsetY) / safeScale;
-    const viewW = this.viewWidth / safeScale;
-    const viewH = this.viewHeight / safeScale;
-
     this.callbacks.onHudUpdate({
       elapsedSec: this.elapsedSec,
       factionUnits,
@@ -4224,24 +4216,6 @@ export class PointWarEngine {
       isPortraitRotated: this.isPortraitRotated,
       overdriveSec: Math.ceil(this.playerOverdriveSec),
       supplyCrateCount: this.crates.length,
-      minimap: {
-        worldW: wW,
-        worldH: wH,
-        viewX,
-        viewY,
-        viewW,
-        viewH,
-        nodes: this.nodes.map((n) => ({
-          x: Math.round(n.x),
-          y: Math.round(n.y),
-          owner: n.owner,
-        })),
-        crates: this.crates.map((c) => ({
-          x: Math.round(c.x),
-          y: Math.round(c.y),
-          kind: c.kind,
-        })),
-      },
       inspectedNode: inspectCandidate
         ? {
             kind: inspectCandidate.kind,
