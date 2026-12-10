@@ -321,10 +321,10 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                   <div className="grid grid-cols-2 gap-1.5 text-xs">
                     {[
                       ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
-                      ['4 – 9', isVi ? 'Chọn 6 Vũ Khí' : 'Select 6 Weapons'],
-                      ['A / L', isVi ? 'Chọn tất cả / Tiếp tế' : 'Select All / Rally'],
-                      ['F', isVi ? 'Đổi đội hình (Mũi tên/Thẳng/Tổ đội)' : 'Formation (Arrow/Line/Squad)'],
-                      ['U', isVi ? 'Nâng cấp nhà đang chọn' : 'Upgrade Selected'],
+                      ['Q–Y / 4–9', isVi ? 'Nhấn 1 lần ngắm · Nhấn tiếp bắn ngay' : 'Arm Weapon · 2nd Tap Quick-Cast'],
+                      ['A / Tab / L', isVi ? 'Tất cả / Chọn nhà đầy / Tiếp tế' : 'All / Next Ready / Rally'],
+                      ['F / S', isVi ? 'Đổi đội hình / Tốc độ 0.75x–2x' : 'Formation / Speed 0.75x–2x'],
+                      ['U / + / -', isVi ? 'Nâng cấp / Thu phóng bản đồ' : 'Upgrade / Map Zoom'],
                       [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
                       ['Space / Esc', isVi ? 'Tạm dừng / Hủy chọn' : 'Pause / Cancel Mode'],
                     ].map(([k, desc]) => (
@@ -441,13 +441,13 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 <ol className="list-decimal list-inside space-y-1 text-xs sm:text-[13px] text-[#1f2429] leading-relaxed">
                   <li>
                     {isVi
-                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím 4–9).'
-                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press keys 4–9).'}
+                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím Q–Y / 4–9).'
+                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press Q–Y / 4–9).'}
                   </li>
                   <li>
                     {isVi
-                      ? 'Bước 2: Chạm/kéo chọn đúng khu vực mục tiêu trên bản đồ để bắn. Muốn hủy ngắm thì nhấn lại icon vũ khí đó hoặc phím Esc.'
-                      : 'Step 2: Tap or drag onto the target zone on the map to fire. Tap the active weapon again or press Esc to cancel.'}
+                      ? 'Bước 2: Nhấn chuột/chạm vùng mục tiêu trên bản đồ để bắn — hoặc nhấn lại phím tắt đó lần 2 (hay giữ Shift + phím) để bắn tức thì ngay tại vị trí con trỏ! Nhấn Esc hoặc chuột phải để hủy.'
+                      : 'Step 2: Click/tap the target zone to fire — or press the same hotkey again (or Shift + key) to instant-cast at your cursor! Press Esc or right-click to cancel.'}
                   </li>
                   <li>
                     {isVi

@@ -44,7 +44,7 @@ import {
 
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
-const BASE_UNIT_SPEED = 104;
+const BASE_UNIT_SPEED = 78;
 const MAP_LAYOUT_SPREAD = 1.24;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
@@ -166,6 +166,7 @@ export class PointWarEngine {
   private nextUnitId = 1;
   private nextShellId = 1;
   private nextDispatchBatchId = 1;
+  private readyCycleCursor = 0;
 
   // Performance caches (rebuilt on map load / orientation flip)
   private waterMask: Uint8Array | null = null;
@@ -489,7 +490,10 @@ export class PointWarEngine {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
     const k = e.key.toLowerCase();
-    if (k === 'a') {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      this.cycleReadyPlayerNode();
+    } else if (k === 'a') {
       this.selectAllPlayerNodes();
     } else if (k === 'u') {
       this.upgradeSelectedNodes();
@@ -497,6 +501,12 @@ export class PointWarEngine {
       this.toggleRallyMode();
     } else if (k === 'f') {
       this.cycleFormation();
+    } else if (e.key === '=' || e.key === '+') {
+      this.stepZoom(0.32);
+    } else if (e.key === '-' || e.key === '_') {
+      this.stepZoom(-0.32);
+    } else if (e.key === '0') {
+      this.resetViewZoom();
     }
   };
 
@@ -750,7 +760,7 @@ export class PointWarEngine {
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    const nodePad = compact ? 42 : 58;
+    const nodePad = compact ? 34 : 58;
 
     for (const n of this.nodes) {
       minX = Math.min(minX, n.x - n.radius - nodePad);
@@ -880,12 +890,12 @@ export class PointWarEngine {
           ? safe.top + 46
           : 16
       : isPhonePortrait
-        ? safe.top + 58
+        ? safe.top + 86
         : isCompactLandscape
-          ? safe.top + 52
+          ? safe.top + 70
           : isCompact
-            ? safe.top + 64
-            : 64;
+            ? safe.top + 76
+            : 66;
     const padBottom = this.isDemo
       ? isPhonePortrait
         ? Math.max(250, h * 0.46)
@@ -893,29 +903,29 @@ export class PointWarEngine {
           ? safe.bottom + 24
           : 16
       : isPhonePortrait
-        ? safe.bottom + 52
+        ? safe.bottom + 96
         : isCompactLandscape
-          ? safe.bottom + 48
+          ? safe.bottom + 62
           : isCompact
-            ? safe.bottom + 54
-            : 56;
+            ? safe.bottom + 64
+            : 62;
     const padLeft = this.isDemo
       ? isPhonePortrait
         ? Math.max(4, safe.left, safe.right)
         : Math.max(14, safe.left, safe.right)
       : isPhonePortrait
-        ? Math.max(58, safe.left + 54)
+        ? Math.max(54, safe.left + 50)
         : isCompact
-          ? Math.max(62, safe.left + 56)
-          : Math.max(76, safe.left + 64);
+          ? Math.max(60, safe.left + 54)
+          : Math.max(78, safe.left + 66);
     const padRight = this.isDemo
       ? isPhonePortrait
         ? Math.max(4, safe.left, safe.right)
         : Math.max(14, safe.left, safe.right)
       : isPhonePortrait
-        ? Math.max(6, safe.right)
+        ? Math.max(8, safe.right)
         : isCompact
-          ? Math.max(12, safe.right)
+          ? Math.max(14, safe.right)
           : Math.max(28, safe.right);
 
     const availW = Math.max(200, w - padLeft - padRight);
@@ -1160,8 +1170,8 @@ export class PointWarEngine {
 
     if (hit && hit.owner === 'player') {
       const now = performance.now();
-      // Check double click / double tap for upgrade
-      if (this.lastClickNodeId === hit.id && now - this.lastClickTime < 320) {
+      // Check double click / double tap for upgrade (generous 380ms touch window)
+      if (this.lastClickNodeId === hit.id && now - this.lastClickTime < 380) {
         this.lastClickNodeId = null;
         if (this.tryUpgradeNode(hit)) {
           this.isDragging = false;
@@ -1478,6 +1488,48 @@ export class PointWarEngine {
       this.pointerWorldX = centerWorld.x;
       this.pointerWorldY = centerWorld.y;
     }
+    this.emitHudNow();
+  }
+
+  triggerWeaponHotkey(weapon: WeaponId, instantFire = false) {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    const def = WEAPON_DEFS.find((w) => w.id === weapon);
+    if (!def) return;
+    if (this.weaponCooldowns[weapon] > 0.05 || this.weaponEnergy < def.energyCost) {
+      this.emitHudNow();
+      return;
+    }
+    if ((this.activeWeapon === weapon || instantFire) && this.hasPointerHover) {
+      this.triggerWeaponAt(weapon, this.pointerWorldX, this.pointerWorldY);
+      return;
+    }
+    if (this.activeWeapon === weapon) {
+      this.setActiveWeapon(null);
+    } else {
+      this.setActiveWeapon(weapon);
+    }
+  }
+
+  cycleReadyPlayerNode() {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    const ready = this.nodes
+      .filter((n) => n.owner === 'player' && n.units >= 12)
+      .sort((a, b) => {
+        const aScore = (a.rallyTargetId ? 0 : 25) + a.units;
+        const bScore = (b.rallyTargetId ? 0 : 25) + b.units;
+        return bScore - aScore;
+      });
+    if (ready.length === 0) return;
+
+    const chosen = ready[this.readyCycleCursor % ready.length];
+    this.readyCycleCursor = (this.readyCycleCursor + 1) % ready.length;
+    this.selectedIds.clear();
+    this.selectedIds.add(chosen.id);
+    this.activeWeapon = null;
+    this.rallyArmed = false;
+    chosen.pulseScale = 1.22;
+    this.spawnShockwave(chosen.x, chosen.y, chosen.radius + 26, '#2563eb', 2.2);
+    audio.playSelect();
     this.emitHudNow();
   }
 
@@ -2311,12 +2363,13 @@ export class PointWarEngine {
     if (node.owner === 'neutral') {
       return base;
     }
+    const paceMult = 0.86;
     if (node.owner === 'player') {
       const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
       const moraleProd = this.getMoraleMultipliers().prod;
-      return base * prodMult * moraleProd * radarMult * frenzyMult;
+      return base * paceMult * prodMult * moraleProd * radarMult * frenzyMult;
     }
-    return base * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
+    return base * paceMult * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
   }
 
   private pointToSegDistSq(
@@ -5184,6 +5237,24 @@ export class PointWarEngine {
         : 1;
     const textBoost = Math.max(boost, minReadableTextBoost);
     const starBoost = Math.min(1.6, textBoost);
+
+    // Precompute incoming hostile & allied troop waves per node for live tactical threat indicators
+    const incomingEnemy = new Map<number, number>();
+    const incomingAlly = new Map<number, number>();
+    if (!this.isDemo && this.units.length > 0) {
+      for (let i = 0; i < this.units.length; i++) {
+        const u = this.units[i];
+        if (!u.alive) continue;
+        const tgt = this.nodeById.get(u.targetId);
+        if (!tgt) continue;
+        if (u.owner === tgt.owner) {
+          incomingAlly.set(tgt.id, (incomingAlly.get(tgt.id) ?? 0) + 1);
+        } else {
+          incomingEnemy.set(tgt.id, (incomingEnemy.get(tgt.id) ?? 0) + 1);
+        }
+      }
+    }
+
     for (const node of this.nodes) {
       const vis = this.getFactionVisual(node.owner);
       const r = node.radius * node.pulseScale * boost;
@@ -5256,10 +5327,10 @@ export class PointWarEngine {
       }
 
       // Production capacity progress arc around inner pad
+      const cap = !isNeutral ? this.getNodeCap(node) : 0;
       if (!isNeutral) {
-        const cap = this.getNodeCap(node);
         const fillFrac = Math.min(1, node.units / cap);
-        ctx.strokeStyle = vis.dark;
+        ctx.strokeStyle = fillFrac >= 0.98 && node.owner === 'player' ? '#d97706' : vis.dark;
         ctx.lineWidth = 2.6 * Math.min(1.35, boost);
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -5338,6 +5409,57 @@ export class PointWarEngine {
         ctx.lineTo(0, tipY);
         ctx.lineTo(cw, tipY + ch);
         ctx.stroke();
+      }
+
+      // 7. Live Incoming Wave / Full-Capacity Tactical Callout Chip
+      if (!this.isDemo) {
+        const enemyIn = incomingEnemy.get(node.id) ?? 0;
+        const allyIn = incomingAlly.get(node.id) ?? 0;
+        const showThreat = enemyIn >= 5 && (node.owner === 'player' || allyIn > 0);
+        const showReinforce = !showThreat && allyIn >= 5 && node.owner === 'player';
+
+        if (showThreat || showReinforce) {
+          const badgeTxt = showThreat ? `-${enemyIn}` : `+${allyIn}`;
+          const badgeScale = Math.min(1.45, Math.max(0.92, textBoost * 0.84));
+          ctx.font = `800 ${Math.round(11 * badgeScale)}px "JetBrains Mono", monospace`;
+          const tw = ctx.measureText(badgeTxt).width;
+          const bw = tw + 10 * badgeScale;
+          const bh = 16 * badgeScale;
+          const bx = r * 0.72;
+          const by = -r * 0.72;
+
+          ctx.fillStyle = showThreat ? '#dc2626' : '#0284c7';
+          ctx.strokeStyle = '#141920';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(bx - bw * 0.5, by - bh * 0.5, bw, bh, 4 * badgeScale);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeTxt, bx, by + 0.5);
+        } else if (node.owner === 'player' && cap > 0 && node.units >= cap * 0.98) {
+          const badgeScale = Math.min(1.35, Math.max(0.88, textBoost * 0.8));
+          const bx = r * 0.72;
+          const by = -r * 0.72;
+          ctx.font = `800 ${Math.round(9.5 * badgeScale)}px "JetBrains Mono", monospace`;
+          const bw = 28 * badgeScale;
+          const bh = 14 * badgeScale;
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(bx - bw * 0.5, by - bh * 0.5, bw, bh, 3.5 * badgeScale);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#92400e';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('MAX', bx, by + 0.5);
+        }
       }
 
       ctx.restore();

@@ -305,7 +305,8 @@ export default function App() {
   const handleToggleSpeed = useCallback(() => {
     audio.playClick();
     setSpeed((prev) => {
-      const next: GameSpeed = prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1;
+      const next: GameSpeed =
+        prev === 1 ? 0.75 : prev === 0.75 ? 1.5 : prev === 1.5 ? 2 : 1;
       return next;
     });
   }, []);
@@ -472,6 +473,7 @@ export default function App() {
       }
 
       if (screen === 'PLAYING' || screen === 'PAUSED') {
+        const lower = e.key.toLowerCase();
         if (e.key === ' ') {
           e.preventDefault();
           handleTogglePause();
@@ -481,21 +483,23 @@ export default function App() {
           handleChangeRatio(0.75);
         } else if (e.key === '3') {
           handleChangeRatio(1);
-        } else if (e.key === '4' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('airstrike');
-        } else if (e.key === '5' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('emp');
-        } else if (e.key === '6' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('orbital');
-        } else if (e.key === '7' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('paratroop');
-        } else if (e.key === '8' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('minefield');
-        } else if (e.key === '9' && screen === 'PLAYING') {
-          engineRef.current?.setActiveWeapon('frenzy');
-        } else if (e.key.toLowerCase() === 'm') {
+        } else if (screen === 'PLAYING' && (e.key === '4' || lower === 'q')) {
+          engineRef.current?.triggerWeaponHotkey('airstrike', e.shiftKey);
+        } else if (screen === 'PLAYING' && (e.key === '5' || lower === 'w')) {
+          engineRef.current?.triggerWeaponHotkey('emp', e.shiftKey);
+        } else if (screen === 'PLAYING' && (e.key === '6' || lower === 'e')) {
+          engineRef.current?.triggerWeaponHotkey('orbital', e.shiftKey);
+        } else if (screen === 'PLAYING' && (e.key === '7' || lower === 'r')) {
+          engineRef.current?.triggerWeaponHotkey('paratroop', e.shiftKey);
+        } else if (screen === 'PLAYING' && (e.key === '8' || lower === 't')) {
+          engineRef.current?.triggerWeaponHotkey('minefield', e.shiftKey);
+        } else if (screen === 'PLAYING' && (e.key === '9' || lower === 'y')) {
+          engineRef.current?.triggerWeaponHotkey('frenzy', e.shiftKey);
+        } else if (lower === 's') {
+          handleToggleSpeed();
+        } else if (lower === 'm') {
           handleToggleMute();
-        } else if (e.key.toLowerCase() === 'r' && screen === 'PAUSED') {
+        } else if (lower === 'r' && screen === 'PAUSED') {
           handleRestartMatch();
         }
       } else if (e.key.toLowerCase() === 'm') {
@@ -512,6 +516,7 @@ export default function App() {
     hud.rallyArmed,
     handleTogglePause,
     handleChangeRatio,
+    handleToggleSpeed,
     handleToggleMute,
     handleRestartMatch,
     launchCampaignSector,

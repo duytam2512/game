@@ -158,6 +158,8 @@ export interface Translations {
   formationHotkeyHint: string;
   formations: Record<'arrow' | 'line' | 'squad', string>;
   formationDescs: Record<'arrow' | 'line' | 'squad', string>;
+  collapseHud: string;
+  expandHud: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -366,6 +368,8 @@ export const I18N: Record<Language, Translations> = {
       line: 'Hành quân thẳng hàng xuyên cầu gọn gàng (+10% tốc hành quân)',
       squad: 'Tách từng tổ đội ô vuông bọc lót (+14% giáp đấu tay đôi · +8% công)',
     },
+    collapseHud: 'Thu gọn bảng thông tin',
+    expandHud: 'Mở rộng bảng thông tin',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -572,6 +576,8 @@ export const I18N: Record<Language, Translations> = {
       line: 'Single/twin tight straight column built for bridges (+10% march speed)',
       squad: 'Cohesive tactical fire-team blocks (+14% duel durability · +8% strike)',
     },
+    collapseHud: 'Collapse HUD panel',
+    expandHud: 'Expand HUD panel',
   },
 };
 

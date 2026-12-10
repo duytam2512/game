@@ -39,7 +39,7 @@ export type DispatchRatio = 0.5 | 0.75 | 1;
 
 export type MarchFormation = 'arrow' | 'line' | 'squad';
 
-export type GameSpeed = 1 | 1.5 | 2;
+export type GameSpeed = 0.75 | 1 | 1.5 | 2;
 
 export type DivisionId =
   | 'bronze'
@@ -1179,7 +1179,7 @@ export const DIFFICULTY_PARAMS: Record<
   }
 > = {
   easy: {
-    aiDecisionInterval: 2.35,
+    aiDecisionInterval: 2.65,
     aiAggression: 0.48,
     aiUpgradeChance: 0.16,
     aiProdMult: 0.86,
@@ -1187,7 +1187,7 @@ export const DIFFICULTY_PARAMS: Record<
     rpBonus: 18,
   },
   normal: {
-    aiDecisionInterval: 1.6,
+    aiDecisionInterval: 1.85,
     aiAggression: 0.68,
     aiUpgradeChance: 0.34,
     aiProdMult: 1.0,
@@ -1195,7 +1195,7 @@ export const DIFFICULTY_PARAMS: Record<
     rpBonus: 28,
   },
   hard: {
-    aiDecisionInterval: 1.12,
+    aiDecisionInterval: 1.3,
     aiAggression: 0.84,
     aiUpgradeChance: 0.52,
     aiProdMult: 1.12,
@@ -1203,7 +1203,7 @@ export const DIFFICULTY_PARAMS: Record<
     rpBonus: 42,
   },
   grandmaster: {
-    aiDecisionInterval: 0.78,
+    aiDecisionInterval: 0.92,
     aiAggression: 0.96,
     aiUpgradeChance: 0.72,
     aiProdMult: 1.22,
