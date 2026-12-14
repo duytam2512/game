@@ -103,6 +103,7 @@ export function ReplayModal({
     }
     return {
       theme: base?.theme ?? 'tactical',
+      biome: base?.biome,
       landmasses: base?.landmasses,
       rivers: base?.rivers,
       bridges: base?.bridges,
@@ -298,23 +299,88 @@ export function ReplayModal({
     const ctx = off.getContext('2d');
     if (!ctx) return;
 
-    // 1. Biome gradient ground
+    const isSpaceTheme = resolvedTerrain?.theme === 'space' || biome.id === 'space';
+    const isPlanetTheme = resolvedTerrain?.theme === 'planet' || biome.id === 'planet';
+    const isUrbanTheme = resolvedTerrain?.theme === 'urban' || biome.id === 'urban';
+    const hasUrbanCanals =
+      isUrbanTheme && Boolean(resolvedTerrain?.landmasses && resolvedTerrain.landmasses.length > 0);
+
+    // 1. Biome gradient ground & atmospheric motif
     const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, w * 0.72);
-    grad.addColorStop(0, biome.bgInner);
-    grad.addColorStop(0.55, biome.bgMid);
-    grad.addColorStop(1, biome.bgOuter);
+    if (hasUrbanCanals) {
+      grad.addColorStop(0, '#6a9ab0');
+      grad.addColorStop(0.58, '#4f7d94');
+      grad.addColorStop(1, '#365b6e');
+    } else {
+      grad.addColorStop(0, biome.bgInner);
+      grad.addColorStop(0.55, biome.bgMid);
+      grad.addColorStop(1, biome.bgOuter);
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle sketchbook dot grid
-    ctx.fillStyle = biome.inkTint;
-    for (let gx = 40; gx < w; gx += 48) {
-      for (let gy = 36; gy < h; gy += 48) {
-        ctx.fillRect(gx, gy, 1.5, 1.5);
+    if (biome.motif === 'space') {
+      const neb1 = ctx.createRadialGradient(w * 0.25, h * 0.28, 10, w * 0.25, h * 0.28, w * 0.36);
+      neb1.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+      neb1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = neb1;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let s = 0; s < 84; s++) {
+        const sx = (((s * 7919 + 137) % 1009) / 1009) * w;
+        const sy = (((s * 6271 + 419) % 997) / 997) * h;
+        const sr = s % 9 === 0 ? 1.8 : s % 3 === 0 ? 1.2 : 0.85;
+        ctx.fillStyle =
+          s % 7 === 0 ? 'rgba(125, 211, 252, 0.8)' : 'rgba(241, 245, 249, 0.55)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (biome.motif === 'planet') {
+      ctx.save();
+      const rimR = Math.max(w, h) * 0.92;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.24)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h + rimR * 0.66, rimR, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 186, 116, 0.14)';
+      ctx.lineWidth = 1.3;
+      for (const cr of [
+        { x: 0.22, y: 0.28, r: 0.11 },
+        { x: 0.78, y: 0.32, r: 0.14 },
+        { x: 0.48, y: 0.76, r: 0.12 },
+      ]) {
+        const rr = Math.min(w, h) * cr.r;
+        ctx.beginPath();
+        ctx.ellipse(w * cr.x, h * cr.y, rr * 1.25, rr * 0.85, 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (biome.motif === 'city' && !hasUrbanCanals) {
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (let bx = 24; bx < w; bx += 136) {
+        for (let by = 24; by < h; by += 136) {
+          ctx.strokeRect(bx, by, 104, 104);
+        }
+      }
+    } else {
+      // Subtle sketchbook dot grid
+      ctx.fillStyle = biome.inkTint;
+      for (let gx = 40; gx < w; gx += 48) {
+        for (let gy = 36; gy < h; gy += 48) {
+          ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
       }
     }
 
-    // 2. Ocean landmasses
+    // 2. Ocean, Urban, Space, and Planet landmasses / platforms
     if (resolvedTerrain?.landmasses && resolvedTerrain.landmasses.length > 0) {
       for (const poly of resolvedTerrain.landmasses) {
         if (poly.points.length < 3) continue;
@@ -326,8 +392,12 @@ export function ReplayModal({
         ctx.closePath();
         ctx.fillStyle = poly.fill ?? biome.landFill;
         ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.35)';
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = isSpaceTheme
+          ? '#38bdf8'
+          : isPlanetTheme
+            ? '#f97316'
+            : 'rgba(31, 36, 41, 0.45)';
         ctx.stroke();
       }
     }
@@ -358,7 +428,7 @@ export function ReplayModal({
       }
     }
 
-    // 4. Rivers
+    // 4. Rivers / Urban Canals / Plasma Trenches / Magma Rifts
     if (resolvedTerrain?.rivers && resolvedTerrain.rivers.length > 0) {
       for (const r of resolvedTerrain.rivers) {
         if (r.points.length < 2) continue;
@@ -369,11 +439,21 @@ export function ReplayModal({
         for (let i = 1; i < r.points.length; i++) {
           ctx.lineTo(r.points[i].x, r.points[i].y);
         }
-        ctx.strokeStyle = 'rgba(15, 62, 92, 0.28)';
+        ctx.strokeStyle = isPlanetTheme
+          ? 'rgba(249, 115, 22, 0.32)'
+          : isSpaceTheme
+            ? 'rgba(56, 189, 248, 0.3)'
+            : 'rgba(15, 62, 92, 0.28)';
         ctx.lineWidth = r.width + 6;
         ctx.stroke();
 
-        ctx.strokeStyle = '#6fb2cf';
+        ctx.strokeStyle = isPlanetTheme
+          ? '#fb923c'
+          : isSpaceTheme
+            ? '#38bdf8'
+            : isUrbanTheme
+              ? '#679bb3'
+              : '#6fb2cf';
         ctx.lineWidth = r.width;
         ctx.stroke();
       }
@@ -387,11 +467,17 @@ export function ReplayModal({
         ctx.beginPath();
         ctx.moveTo(b.x1, b.y1);
         ctx.lineTo(b.x2, b.y2);
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = (b.width ?? 26) + 6;
+        ctx.strokeStyle = isSpaceTheme ? '#38bdf8' : isPlanetTheme ? '#f97316' : '#334155';
+        ctx.lineWidth = (b.width ?? 26) + 5;
         ctx.stroke();
 
-        ctx.strokeStyle = '#d6c3a3';
+        ctx.strokeStyle = isSpaceTheme
+          ? '#1e293b'
+          : isPlanetTheme
+            ? '#3b232e'
+            : isUrbanTheme
+              ? '#64748b'
+              : '#d6c3a3';
         ctx.lineWidth = b.width ?? 26;
         ctx.stroke();
         ctx.restore();
@@ -402,7 +488,7 @@ export function ReplayModal({
     ctx.save();
     ctx.setLineDash([6, 8]);
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = 'rgba(31, 36, 41, 0.14)';
+    ctx.strokeStyle = biome.isDark ? 'rgba(186, 230, 253, 0.24)' : 'rgba(31, 36, 41, 0.14)';
     for (const [i, j] of lanes) {
       const a = replay.nodesMeta[i];
       const b = replay.nodesMeta[j];

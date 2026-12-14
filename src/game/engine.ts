@@ -394,6 +394,11 @@ export class PointWarEngine {
   // Pointer, pinch-zoom, box-select & selection state
   private selectedIds: Set<number> = new Set();
   private hoveredNodeId: number | null = null;
+  private showNodeNumbers = true;
+  private numberInputBuffer = '';
+  private numberInputTimer: number | null = null;
+  private numberInputShift = false;
+  private numberInputAlt = false;
   private isDragging = false;
   private dragDidSweepOrLeave = false;
   private dragStartNodeId: number | null = null;
@@ -546,6 +551,7 @@ export class PointWarEngine {
       window.clearTimeout(this.resizeTimerId);
       this.resizeTimerId = null;
     }
+    this.clearNumberInput();
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('orientationchange', this.handleOrientationChange);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
@@ -632,6 +638,8 @@ export class PointWarEngine {
     if (this.isDemo || this.paused || this.matchEnded) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
+    if (e.ctrlKey || e.metaKey) return;
+
     if (
       e.key === 'ArrowLeft' ||
       e.key === 'ArrowRight' ||
@@ -640,6 +648,43 @@ export class PointWarEngine {
     ) {
       e.preventDefault();
       this.arrowKeysHeld.add(e.key);
+      return;
+    }
+
+    if (this.numberInputBuffer.length > 0) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const targetId = Number(this.numberInputBuffer);
+        const shift = this.numberInputShift;
+        const alt = this.numberInputAlt;
+        this.clearNumberInput();
+        if (targetId > 0) {
+          this.commitHouseNumberCommand(targetId, shift, alt);
+        }
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        this.numberInputBuffer = this.numberInputBuffer.slice(0, -1);
+        if (!this.numberInputBuffer) {
+          this.clearNumberInput();
+          this.emitHudNow();
+        } else {
+          this.scheduleNumberInputCommit();
+          this.emitHudNow();
+        }
+        return;
+      }
+    }
+
+    const digit = this.extractDigitFromKeyEvent(e);
+    if (digit !== null) {
+      if (digit === '0' && this.numberInputBuffer === '' && !e.shiftKey && !e.altKey) {
+        this.resetViewZoom();
+        return;
+      }
+      e.preventDefault();
+      this.handleHouseNumberKey(digit, e.shiftKey, e.altKey);
       return;
     }
 
@@ -2017,6 +2062,146 @@ export class PointWarEngine {
     this.emitHudNow();
   }
 
+  toggleShowNodeNumbers() {
+    this.showNodeNumbers = !this.showNodeNumbers;
+    this.emitHudNow();
+    this.render();
+  }
+
+  clearPendingNumberInput(): boolean {
+    if (!this.numberInputBuffer) return false;
+    this.clearNumberInput();
+    this.emitHudNow();
+    return true;
+  }
+
+  private clearNumberInput() {
+    if (this.numberInputTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.numberInputTimer);
+      this.numberInputTimer = null;
+    }
+    this.numberInputBuffer = '';
+    this.numberInputShift = false;
+    this.numberInputAlt = false;
+  }
+
+  private scheduleNumberInputCommit() {
+    if (this.numberInputTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.numberInputTimer);
+    }
+    if (typeof window === 'undefined') return;
+    this.numberInputTimer = window.setTimeout(() => {
+      const targetId = Number(this.numberInputBuffer);
+      const shift = this.numberInputShift;
+      const alt = this.numberInputAlt;
+      this.clearNumberInput();
+      if (targetId > 0) {
+        this.commitHouseNumberCommand(targetId, shift, alt);
+      } else {
+        this.emitHudNow();
+      }
+    }, 420);
+  }
+
+  private extractDigitFromKeyEvent(e: KeyboardEvent): string | null {
+    if (e.key >= '0' && e.key <= '9') return e.key;
+    if (e.code.startsWith('Digit') && e.code.length === 6) {
+      const d = e.code[5];
+      if (d >= '0' && d <= '9') return d;
+    }
+    if (e.code.startsWith('Numpad') && e.code.length === 7) {
+      const d = e.code[6];
+      if (d >= '0' && d <= '9') return d;
+    }
+    return null;
+  }
+
+  private handleHouseNumberKey(digit: string, shiftKey: boolean, altKey: boolean) {
+    const maxNodeId = this.nodes.length;
+    if (maxNodeId <= 0) return;
+
+    if (this.numberInputBuffer === '' && digit === '0') return;
+
+    const candidate = this.numberInputBuffer + digit;
+    const candidateNum = Number(candidate);
+
+    if (candidateNum > maxNodeId) {
+      if (this.numberInputBuffer.length > 0) {
+        const prevId = Number(this.numberInputBuffer);
+        const prevShift = this.numberInputShift;
+        const prevAlt = this.numberInputAlt;
+        this.clearNumberInput();
+        if (prevId > 0 && prevId <= maxNodeId) {
+          this.commitHouseNumberCommand(prevId, prevShift, prevAlt);
+        }
+        if (digit !== '0') {
+          this.handleHouseNumberKey(digit, shiftKey, altKey);
+        }
+      }
+      return;
+    }
+
+    // If no two-digit node starting with `candidate` can exist, execute immediately
+    if (candidateNum * 10 > maxNodeId) {
+      this.clearNumberInput();
+      this.commitHouseNumberCommand(candidateNum, shiftKey, altKey);
+      return;
+    }
+
+    this.numberInputBuffer = candidate;
+    this.numberInputShift = shiftKey;
+    this.numberInputAlt = altKey;
+    this.scheduleNumberInputCommit();
+    this.emitHudNow();
+  }
+
+  private commitHouseNumberCommand(nodeId: number, shiftKey: boolean, altKey: boolean) {
+    if (this.isDemo || this.paused || this.matchEnded) return;
+    const target = this.nodeById.get(nodeId);
+    if (!target) {
+      this.emitHudNow();
+      return;
+    }
+
+    if (this.activeWeapon) {
+      this.triggerWeaponAt(this.activeWeapon, target.x, target.y);
+      return;
+    }
+
+    if ((this.rallyArmed || altKey) && this.selectedIds.size > 0) {
+      this.assignRallyTargetToSelected(target);
+      this.emitHudNow();
+      return;
+    }
+
+    if (this.selectedIds.size === 0) {
+      if (target.owner === 'player') {
+        this.selectedIds.add(target.id);
+        target.pulseScale = 1.22;
+        this.spawnShockwave(target.x, target.y, target.radius + 24, '#2563eb', 2.2);
+        audio.playSelect();
+      } else {
+        this.spawnShockwave(target.x, target.y, target.radius + 14, '#ef4444', 1.6);
+      }
+      this.emitHudNow();
+      return;
+    }
+
+    if (this.selectedIds.size === 1 && this.selectedIds.has(target.id)) {
+      this.selectedIds.delete(target.id);
+      audio.playSelect();
+      this.emitHudNow();
+      return;
+    }
+
+    const prevShift = this.shiftHeld;
+    if (shiftKey) this.shiftHeld = true;
+    this.dispatchFromSelected(target);
+    this.shiftHeld = prevShift;
+    this.selectedIds.clear();
+    this.emitHudNow();
+  }
+
   toggleRallyMode() {
     if (this.isDemo || this.paused || this.matchEnded) return;
     if (this.selectedIds.size === 0) return;
@@ -2394,9 +2579,16 @@ export class PointWarEngine {
   }
 
   deselectAll() {
-    if (this.selectedIds.size === 0 && !this.rallyArmed && !this.airMode && !this.activeWeapon) {
+    if (
+      this.selectedIds.size === 0 &&
+      !this.rallyArmed &&
+      !this.airMode &&
+      !this.activeWeapon &&
+      !this.numberInputBuffer
+    ) {
       return;
     }
+    this.clearNumberInput();
     this.selectedIds.clear();
     this.rallyArmed = false;
     this.airMode = false;
@@ -2465,6 +2657,7 @@ export class PointWarEngine {
     this.userPanX = 0;
     this.userPanY = 0;
     this.manualPortraitOverride = null;
+    this.clearNumberInput();
     this.arrowKeysHeld.clear();
     this.activePointers.clear();
     this.isPinching = false;
@@ -2512,6 +2705,7 @@ export class PointWarEngine {
     this.difficulty = meta.difficulty;
     this.matchSeed = getSectorSeed(meta.sectorId);
     this.manualPortraitOverride = null;
+    this.clearNumberInput();
     this.arrowKeysHeld.clear();
 
     let resolvedTerrain = meta.terrain;
@@ -2640,6 +2834,11 @@ export class PointWarEngine {
     ) {
       this.replayTerrain = {
         theme: this.terrain.theme,
+        biome: this.terrain.biome,
+        landmasses: this.terrain.landmasses?.map((l) => ({
+          fill: l.fill,
+          points: l.points.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) })),
+        })),
         rivers: this.terrain.rivers?.map((r) => ({
           width: Math.round(r.width),
           points: r.points.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) })),
@@ -3439,7 +3638,11 @@ export class PointWarEngine {
     }
 
     if (
-      this.terrain.theme === 'ocean' &&
+      (this.terrain.theme === 'ocean' ||
+        this.terrain.theme === 'sea' ||
+        this.terrain.theme === 'urban' ||
+        this.terrain.theme === 'space' ||
+        this.terrain.theme === 'planet') &&
       this.terrain.landmasses &&
       this.terrain.landmasses.length > 0
     ) {
@@ -4801,8 +5004,11 @@ export class PointWarEngine {
       isPortraitRotated: this.isPortraitRotated,
       overdriveSec: Math.ceil(this.playerOverdriveSec),
       supplyCrateCount: this.crates.length,
+      nodeNumberInput: this.numberInputBuffer,
+      showNodeNumbers: this.showNodeNumbers,
       inspectedNode: inspectCandidate
         ? {
+            id: inspectCandidate.id,
             kind: inspectCandidate.kind,
             level: inspectCandidate.level,
             units: Math.floor(inspectCandidate.units),
@@ -6006,9 +6212,17 @@ export class PointWarEngine {
 
   private drawBackground(ctx: CanvasRenderingContext2D) {
     const biome = this.activeBiome;
-    const isOcean = this.terrain?.theme === 'ocean' || biome.motif === 'waves';
+    const isOcean =
+      this.terrain?.theme === 'ocean' ||
+      this.terrain?.theme === 'sea' ||
+      biome.motif === 'waves';
+    const hasUrbanCanals =
+      biome.motif === 'city' &&
+      Boolean(this.terrain?.landmasses && this.terrain.landmasses.length > 0);
+    const isSpace = biome.motif === 'space';
+    const isPlanet = biome.motif === 'planet';
     const theme = this.mapTheme;
-    const cacheKey = `${this.viewWidth}x${this.viewHeight}@${this.dpr}|${biome.id}|${theme}|${isOcean ? 1 : 0}|${this.bgLoaded ? 1 : 0}`;
+    const cacheKey = `${this.viewWidth}x${this.viewHeight}@${this.dpr}|${biome.id}|${theme}|${isOcean ? 1 : 0}|${hasUrbanCanals ? 1 : 0}|${this.bgLoaded ? 1 : 0}`;
 
     if (typeof document !== 'undefined') {
       if (!this.bgCacheCanvas) {
@@ -6021,7 +6235,7 @@ export class PointWarEngine {
         if (bctx) {
           bctx.save();
           bctx.scale(this.dpr, this.dpr);
-          this.renderStaticBackgroundToContext(bctx, isOcean);
+          this.renderStaticBackgroundToContext(bctx, isOcean, hasUrbanCanals);
           bctx.restore();
           this.bgCacheKey = cacheKey;
         }
@@ -6030,19 +6244,22 @@ export class PointWarEngine {
         ctx.drawImage(this.bgCacheCanvas, 0, 0, this.viewWidth, this.viewHeight);
       }
     } else {
-      this.renderStaticBackgroundToContext(ctx, isOcean);
+      this.renderStaticBackgroundToContext(ctx, isOcean, hasUrbanCanals);
     }
 
-    // Lightweight world-locked grid lines (fast batched path) + subtle animated waves for ocean maps
+    // Lightweight world-locked grid lines (fast batched path) + subtle animated waves for sea/ocean/canal maps
     ctx.save();
     ctx.strokeStyle =
-      theme === 'night'
-        ? 'rgba(56, 189, 248, 0.1)'
+      theme === 'night' || isSpace
+        ? 'rgba(56, 189, 248, 0.11)'
         : theme === 'blueprint'
           ? 'rgba(186, 230, 253, 0.15)'
-          : biome.inkTint;
+          : isPlanet
+            ? 'rgba(253, 186, 116, 0.12)'
+            : biome.inkTint;
     ctx.lineWidth = 1;
-    const gridStep = theme === 'blueprint' ? 76 : isOcean ? 112 : 96;
+    const gridStep =
+      theme === 'blueprint' ? 76 : isOcean ? 112 : biome.motif === 'city' ? 68 : 96;
     ctx.beginPath();
     for (let x = ((this.offsetX % gridStep) + gridStep) % gridStep; x < this.viewWidth; x += gridStep) {
       ctx.moveTo(x, 0);
@@ -6054,8 +6271,10 @@ export class PointWarEngine {
     }
     ctx.stroke();
 
-    if (isOcean && theme === 'paper') {
-      ctx.strokeStyle = 'rgba(235, 248, 255, 0.34)';
+    if ((isOcean || hasUrbanCanals) && theme === 'paper') {
+      ctx.strokeStyle = hasUrbanCanals
+        ? 'rgba(219, 240, 250, 0.25)'
+        : 'rgba(235, 248, 255, 0.34)';
       ctx.lineWidth = 1.35;
       ctx.lineCap = 'round';
       const drift = (this.ambientTime * 11) % 96;
@@ -6073,7 +6292,11 @@ export class PointWarEngine {
     ctx.restore();
   }
 
-  private renderStaticBackgroundToContext(ctx: CanvasRenderingContext2D, isOcean: boolean) {
+  private renderStaticBackgroundToContext(
+    ctx: CanvasRenderingContext2D,
+    isOcean: boolean,
+    hasUrbanCanals = false
+  ) {
     const biome = this.activeBiome;
     const theme = this.mapTheme;
     const cx = this.viewWidth * 0.5;
@@ -6117,7 +6340,105 @@ export class PointWarEngine {
       return;
     }
 
-    if (isOcean) {
+    if (biome.motif === 'space') {
+      const spaceGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, maxR);
+      spaceGrad.addColorStop(0, biome.bgInner);
+      spaceGrad.addColorStop(0.56, biome.bgMid);
+      spaceGrad.addColorStop(1, biome.bgOuter);
+      ctx.fillStyle = spaceGrad;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      // Subtle cosmic nebula clouds
+      const neb1 = ctx.createRadialGradient(
+        this.viewWidth * 0.25,
+        this.viewHeight * 0.28,
+        10,
+        this.viewWidth * 0.25,
+        this.viewHeight * 0.28,
+        this.viewWidth * 0.38
+      );
+      neb1.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+      neb1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = neb1;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      const neb2 = ctx.createRadialGradient(
+        this.viewWidth * 0.78,
+        this.viewHeight * 0.72,
+        10,
+        this.viewWidth * 0.78,
+        this.viewHeight * 0.72,
+        this.viewWidth * 0.35
+      );
+      neb2.addColorStop(0, 'rgba(139, 92, 246, 0.16)');
+      neb2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      // Crisp deterministic starfield
+      for (let s = 0; s < 96; s++) {
+        const sx = ((s * 7919 + 137) % 1009) / 1009 * this.viewWidth;
+        const sy = ((s * 6271 + 419) % 997) / 997 * this.viewHeight;
+        const sr = s % 9 === 0 ? 1.85 : s % 3 === 0 ? 1.25 : 0.85;
+        ctx.fillStyle =
+          s % 7 === 0
+            ? 'rgba(125, 211, 252, 0.8)'
+            : `rgba(241, 245, 249, ${(0.35 + (s % 5) * 0.12).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Faint orbital telemetry rings
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (const frac of [0.22, 0.38]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(this.viewWidth, this.viewHeight) * frac, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (biome.motif === 'planet') {
+      const planetGrad = ctx.createRadialGradient(cx, cy * 0.85, 30, cx, cy, maxR);
+      planetGrad.addColorStop(0, biome.bgInner);
+      planetGrad.addColorStop(0.58, biome.bgMid);
+      planetGrad.addColorStop(1, biome.bgOuter);
+      ctx.fillStyle = planetGrad;
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+      // Exoplanet atmospheric rim arc
+      ctx.save();
+      const rimR = Math.max(this.viewWidth, this.viewHeight) * 0.92;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.24)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, this.viewHeight + rimR * 0.66, rimR, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+
+      // Crater contour rings
+      ctx.strokeStyle = 'rgba(253, 186, 116, 0.13)';
+      ctx.lineWidth = 1.3;
+      const craters = [
+        { x: 0.22, y: 0.28, r: 0.11 },
+        { x: 0.78, y: 0.32, r: 0.14 },
+        { x: 0.48, y: 0.76, r: 0.12 },
+      ];
+      for (const cr of craters) {
+        const rr = Math.min(this.viewWidth, this.viewHeight) * cr.r;
+        ctx.beginPath();
+        ctx.ellipse(this.viewWidth * cr.x, this.viewHeight * cr.y, rr * 1.25, rr * 0.85, 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(this.viewWidth * cr.x, this.viewHeight * cr.y, rr * 0.72, rr * 0.48, 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (isOcean || hasUrbanCanals) {
       const oceanGrad = ctx.createRadialGradient(
         this.viewWidth * 0.5,
         this.viewHeight * 0.45,
@@ -6126,15 +6447,21 @@ export class PointWarEngine {
         this.viewHeight * 0.5,
         maxR
       );
-      oceanGrad.addColorStop(0, biome.bgInner);
-      oceanGrad.addColorStop(0.55, biome.bgMid);
-      oceanGrad.addColorStop(1, biome.bgOuter);
+      if (hasUrbanCanals) {
+        oceanGrad.addColorStop(0, '#6a9ab0');
+        oceanGrad.addColorStop(0.6, '#4f7d94');
+        oceanGrad.addColorStop(1, '#365b6e');
+      } else {
+        oceanGrad.addColorStop(0, biome.bgInner);
+        oceanGrad.addColorStop(0.55, biome.bgMid);
+        oceanGrad.addColorStop(1, biome.bgOuter);
+      }
       ctx.fillStyle = oceanGrad;
       ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
       return;
     }
 
-    // Classic Paper / Parchment Biome Background
+    // Classic Paper / Parchment / Urban Street Biome Background
     const baseGrad = ctx.createRadialGradient(
       this.viewWidth * 0.5,
       this.viewHeight * 0.46,
@@ -6163,7 +6490,7 @@ export class PointWarEngine {
         drawW = this.viewHeight * imgRatio;
         dx = (this.viewWidth - drawW) * 0.5;
       }
-      ctx.globalAlpha = biome.id === 'parchment' ? 0.5 : 0.28;
+      ctx.globalAlpha = biome.id === 'parchment' ? 0.5 : 0.24;
       ctx.drawImage(this.bgImage, dx, dy, drawW, drawH);
       ctx.globalAlpha = 1;
     }
@@ -6180,7 +6507,18 @@ export class PointWarEngine {
     ctx.strokeStyle = biome.inkTint;
     ctx.lineWidth = 1.25;
 
-    if (biome.motif === 'contours') {
+    if (biome.motif === 'city') {
+      // Architectural urban block subdivisions & faint avenue lane dashes
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.14)';
+      ctx.lineWidth = 1.3;
+      const bxStep = 136;
+      const byStep = 136;
+      for (let bx = 24; bx < this.viewWidth; bx += bxStep) {
+        for (let by = 24; by < this.viewHeight; by += byStep) {
+          ctx.strokeRect(bx, by, bxStep - 32, byStep - 32);
+        }
+      }
+    } else if (biome.motif === 'contours') {
       for (let i = 1; i <= 4; i++) {
         ctx.beginPath();
         ctx.ellipse(
@@ -6274,7 +6612,11 @@ export class PointWarEngine {
     const terrain = this.terrain;
     if (!terrain) return;
 
-    // 1. Country Landmasses (Warm Illuminated Atlas Plateaus with Sandstone Cliff Extrusions)
+    // 1. Landmasses & Orbital/Urban Platforms styled per Biome
+    const isSpaceTheme = terrain.theme === 'space' || this.activeBiome.id === 'space';
+    const isPlanetTheme = terrain.theme === 'planet' || this.activeBiome.id === 'planet';
+    const isUrbanTheme = terrain.theme === 'urban' || this.activeBiome.id === 'urban';
+
     if (terrain.landmasses && terrain.landmasses.length > 0) {
       for (const land of terrain.landmasses) {
         if (land.points.length < 3) continue;
@@ -6293,60 +6635,100 @@ export class PointWarEngine {
         ctx.lineCap = 'round';
 
         traceLand();
-        ctx.strokeStyle = 'rgba(186, 232, 245, 0.42)';
+        ctx.strokeStyle = isSpaceTheme
+          ? 'rgba(56, 189, 248, 0.28)'
+          : isPlanetTheme
+            ? 'rgba(249, 115, 22, 0.28)'
+            : isUrbanTheme
+              ? 'rgba(203, 213, 225, 0.46)'
+              : 'rgba(186, 232, 245, 0.42)';
         ctx.lineWidth = 18;
         ctx.stroke();
 
         ctx.save();
         ctx.translate(0, 15);
         traceLand();
-        ctx.fillStyle = 'rgba(15, 36, 54, 0.28)';
+        ctx.fillStyle = isSpaceTheme || isPlanetTheme ? 'rgba(2, 6, 16, 0.52)' : 'rgba(15, 36, 54, 0.28)';
         ctx.fill();
         ctx.restore();
 
         ctx.save();
         ctx.translate(0, 10);
         traceLand();
-        ctx.fillStyle = '#b9ae95';
+        ctx.fillStyle = isSpaceTheme
+          ? '#162038'
+          : isPlanetTheme
+            ? '#2b1624'
+            : isUrbanTheme
+              ? '#94a3b8'
+              : '#b9ae95';
         ctx.fill();
-        ctx.strokeStyle = '#1f2429';
+        ctx.strokeStyle = isSpaceTheme ? '#0f172a' : '#1f2429';
         ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.restore();
 
-        ctx.save();
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        for (let i = 0; i < land.points.length; i++) {
-          const p1 = land.points[i];
-          const p2 = land.points[(i + 1) % land.points.length];
-          const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-          const steps = Math.max(2, Math.floor(segLen / 11));
-          for (let s = 0; s < steps; s++) {
-            const t = s / steps;
-            const px = p1.x + (p2.x - p1.x) * t;
-            const py = p1.y + (p2.y - p1.y) * t;
-            ctx.moveTo(px, py);
-            ctx.lineTo(px, py + 9.5);
+        if (!isSpaceTheme) {
+          ctx.save();
+          ctx.strokeStyle = isPlanetTheme ? 'rgba(251, 146, 60, 0.28)' : 'rgba(31, 36, 41, 0.45)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          for (let i = 0; i < land.points.length; i++) {
+            const p1 = land.points[i];
+            const p2 = land.points[(i + 1) % land.points.length];
+            const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const steps = Math.max(2, Math.floor(segLen / 11));
+            for (let s = 0; s < steps; s++) {
+              const t = s / steps;
+              const px = p1.x + (p2.x - p1.x) * t;
+              const py = p1.y + (p2.y - p1.y) * t;
+              ctx.moveTo(px, py);
+              ctx.lineTo(px, py + 9.5);
+            }
           }
+          ctx.stroke();
+          ctx.restore();
         }
-        ctx.stroke();
-        ctx.restore();
 
         traceLand();
         ctx.fillStyle = land.fill ?? this.activeBiome.landFill;
         ctx.fill();
 
+        // Urban street grid overlay inside urban city-district platforms
+        if (isUrbanTheme) {
+          ctx.save();
+          traceLand();
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.15)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          for (let gx = 40; gx < 1200; gx += 72) {
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, 680);
+          }
+          for (let gy = 40; gy < 680; gy += 72) {
+            ctx.moveTo(0, gy);
+            ctx.lineTo(1200, gy);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
         traceLand();
-        ctx.strokeStyle = '#1f2429';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = isSpaceTheme ? '#38bdf8' : isPlanetTheme ? '#f97316' : '#1f2429';
+        ctx.lineWidth = isSpaceTheme || isPlanetTheme ? 2.2 : 2.5;
         ctx.stroke();
 
         ctx.save();
         traceLand();
         ctx.clip();
-        ctx.strokeStyle = 'rgba(130, 142, 108, 0.26)';
+        ctx.strokeStyle = isSpaceTheme
+          ? 'rgba(125, 211, 252, 0.22)'
+          : isPlanetTheme
+            ? 'rgba(253, 186, 116, 0.2)'
+            : isUrbanTheme
+              ? 'rgba(100, 116, 139, 0.25)'
+              : 'rgba(130, 142, 108, 0.26)';
         ctx.lineWidth = 8;
         ctx.stroke();
         ctx.restore();
@@ -6467,7 +6849,7 @@ export class PointWarEngine {
       }
     }
 
-    // 2. Hand-Inked Rivers static bed (animated current dashes rendered per-frame on top)
+    // 2. Hand-Inked Rivers / Urban Canals / Exoplanet Magma Rifts
     if (terrain.rivers && terrain.rivers.length > 0) {
       for (const river of terrain.rivers) {
         if (river.points.length < 2) continue;
@@ -6489,22 +6871,38 @@ export class PointWarEngine {
         ctx.lineJoin = 'round';
 
         traceRiver();
-        ctx.strokeStyle = 'rgba(166, 150, 114, 0.28)';
+        ctx.strokeStyle = isPlanetTheme
+          ? 'rgba(249, 115, 22, 0.3)'
+          : isSpaceTheme
+            ? 'rgba(56, 189, 248, 0.25)'
+            : 'rgba(166, 150, 114, 0.28)';
         ctx.lineWidth = river.width + 15;
         ctx.stroke();
 
         traceRiver();
-        ctx.strokeStyle = '#1f2933';
+        ctx.strokeStyle = isPlanetTheme ? '#1a0a10' : isSpaceTheme ? '#020617' : '#1f2933';
         ctx.lineWidth = river.width + 5;
         ctx.stroke();
 
         traceRiver();
-        ctx.strokeStyle = '#5c9eb8';
+        ctx.strokeStyle = isPlanetTheme
+          ? '#c2410c'
+          : isSpaceTheme
+            ? '#0284c7'
+            : isUrbanTheme
+              ? '#4f7d94'
+              : '#5c9eb8';
         ctx.lineWidth = river.width;
         ctx.stroke();
 
         traceRiver();
-        ctx.strokeStyle = '#89c4dc';
+        ctx.strokeStyle = isPlanetTheme
+          ? '#fb923c'
+          : isSpaceTheme
+            ? '#7dd3fc'
+            : isUrbanTheme
+              ? '#75a8c0'
+              : '#89c4dc';
         ctx.lineWidth = river.width * 0.64;
         ctx.stroke();
 
@@ -6512,7 +6910,7 @@ export class PointWarEngine {
       }
     }
 
-    // 3. Architectural Pen-and-Ink Bridges
+    // 3. Biome-Matched Bridges (Timber, Urban Asphalt Overpass, Space Plasma Deck, Exoplanet Thermal Span)
     if (terrain.bridges && terrain.bridges.length > 0) {
       for (const br of terrain.bridges) {
         const dx = br.x2 - br.x1;
@@ -6526,33 +6924,75 @@ export class PointWarEngine {
         ctx.translate(br.x1, br.y1);
         ctx.rotate(ang);
 
-        ctx.fillStyle = 'rgba(18, 34, 48, 0.34)';
+        ctx.fillStyle = isSpaceTheme || isPlanetTheme ? 'rgba(2, 6, 18, 0.5)' : 'rgba(18, 34, 48, 0.34)';
         ctx.beginPath();
         ctx.roundRect(-2, -w * 0.5 + 4, len + 4, w, 3);
         ctx.fill();
 
         const deckGrad = ctx.createLinearGradient(0, -w * 0.5, 0, w * 0.5);
-        deckGrad.addColorStop(0, '#e3b36d');
-        deckGrad.addColorStop(0.5, '#d1984d');
-        deckGrad.addColorStop(1, '#b57b34');
+        if (isSpaceTheme) {
+          deckGrad.addColorStop(0, '#334155');
+          deckGrad.addColorStop(0.5, '#1e293b');
+          deckGrad.addColorStop(1, '#0f172a');
+        } else if (isPlanetTheme) {
+          deckGrad.addColorStop(0, '#573645');
+          deckGrad.addColorStop(0.5, '#3b232e');
+          deckGrad.addColorStop(1, '#26141d');
+        } else if (isUrbanTheme) {
+          deckGrad.addColorStop(0, '#64748b');
+          deckGrad.addColorStop(0.5, '#475569');
+          deckGrad.addColorStop(1, '#334155');
+        } else {
+          deckGrad.addColorStop(0, '#e3b36d');
+          deckGrad.addColorStop(0.5, '#d1984d');
+          deckGrad.addColorStop(1, '#b57b34');
+        }
         ctx.fillStyle = deckGrad;
-        ctx.strokeStyle = '#1f2429';
+        ctx.strokeStyle = isSpaceTheme ? '#38bdf8' : isPlanetTheme ? '#f97316' : '#1f2429';
         ctx.lineWidth = 1.9;
         ctx.beginPath();
         ctx.roundRect(0, -w * 0.5, len, w, 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        for (let px = 8; px < len - 6; px += 9) {
-          ctx.moveTo(px, -w * 0.44);
-          ctx.lineTo(px, w * 0.44);
+        if (isUrbanTheme) {
+          // Crisp dashed road lane divider
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([8, 7]);
+          ctx.beginPath();
+          ctx.moveTo(6, 0);
+          ctx.lineTo(len - 6, 0);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (isSpaceTheme || isPlanetTheme) {
+          ctx.strokeStyle = isSpaceTheme ? 'rgba(125, 211, 252, 0.5)' : 'rgba(253, 186, 116, 0.45)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          for (let px = 10; px < len - 6; px += 14) {
+            ctx.moveTo(px - 3, -w * 0.32);
+            ctx.lineTo(px + 3, 0);
+            ctx.lineTo(px - 3, w * 0.32);
+          }
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(31, 36, 41, 0.45)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let px = 8; px < len - 6; px += 9) {
+            ctx.moveTo(px, -w * 0.44);
+            ctx.lineTo(px, w * 0.44);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
 
-        ctx.fillStyle = '#c4863c';
+        ctx.fillStyle = isSpaceTheme
+          ? '#0284c7'
+          : isPlanetTheme
+            ? '#ea580c'
+            : isUrbanTheme
+              ? '#cbd5e1'
+              : '#c4863c';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.1;
         ctx.fillRect(0, -w * 0.5 - 1.5, len, 3.2);
@@ -6560,7 +7000,7 @@ export class PointWarEngine {
         ctx.fillRect(0, w * 0.5 - 1.7, len, 3.2);
         ctx.strokeRect(0, w * 0.5 - 1.7, len, 3.2);
 
-        ctx.fillStyle = '#e7e1d0';
+        ctx.fillStyle = isSpaceTheme ? '#38bdf8' : isPlanetTheme ? '#fb923c' : '#e7e1d0';
         ctx.strokeStyle = '#1f2429';
         ctx.lineWidth = 1.4;
         ctx.fillRect(-5, -w * 0.56, 8, w * 1.12);
@@ -6617,17 +7057,18 @@ export class PointWarEngine {
       const b = this.nodeById.get(bId);
       if (!a || !b) continue;
 
+      const isDarkGround = this.mapTheme !== 'paper' || Boolean(this.activeBiome.isDark);
       if (a.owner !== 'neutral' && a.owner === b.owner) {
         const vis = this.getFactionVisual(a.owner);
-        ctx.strokeStyle = this.mapTheme === 'paper' ? vis.color : vis.bright;
+        ctx.strokeStyle = !isDarkGround ? vis.color : vis.bright;
         ctx.lineWidth = 2.2;
         ctx.globalAlpha = 0.42;
         ctx.setLineDash([7, 6]);
       } else {
         // Architectural hand-sketched dashed footpaths (- - -)
-        ctx.strokeStyle = this.mapTheme === 'paper' ? '#1f2429' : 'rgba(186, 230, 253, 0.48)';
+        ctx.strokeStyle = !isDarkGround ? '#1f2429' : 'rgba(186, 230, 253, 0.46)';
         ctx.lineWidth = 1.4;
-        ctx.globalAlpha = this.mapTheme === 'paper' ? 0.22 : 0.34;
+        ctx.globalAlpha = !isDarkGround ? 0.22 : 0.34;
         ctx.setLineDash([6, 8]);
       }
 
@@ -7522,6 +7963,44 @@ export class PointWarEngine {
           ctx.textBaseline = 'middle';
           ctx.fillText('MAX', bx, by + 0.5);
         }
+      }
+
+      // 8. Numbered Base Keycap Badge (top-left of every house for quick PC keyboard targeting)
+      if (!this.isDemo && this.showNodeNumbers) {
+        const numLabel = String(node.id);
+        const isBufferMatch =
+          this.numberInputBuffer.length > 0 && numLabel.startsWith(this.numberInputBuffer);
+        const isNodeSelected = this.selectedIds.has(node.id);
+        const numScale = Math.min(1.42, Math.max(0.86, textBoost * 0.82));
+        ctx.font = `800 ${Math.round(10.5 * numScale)}px "JetBrains Mono", monospace`;
+        const tw = ctx.measureText(numLabel).width;
+        const bw = Math.max(17 * numScale, tw + 8.5 * numScale);
+        const bh = 15.5 * numScale;
+        const bx = -r * 0.72;
+        const by = -r * 0.72;
+
+        ctx.fillStyle = isBufferMatch
+          ? '#fde047'
+          : isNodeSelected
+            ? '#2563eb'
+            : '#f8f7f0';
+        ctx.strokeStyle = isBufferMatch
+          ? '#b45309'
+          : isNodeSelected
+            ? '#141920'
+            : isNeutral
+              ? '#475569'
+              : vis.dark;
+        ctx.lineWidth = isBufferMatch || isNodeSelected ? 2 : 1.55;
+        ctx.beginPath();
+        ctx.roundRect(bx - bw * 0.5, by - bh * 0.5, bw, bh, 4 * numScale);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isNodeSelected && !isBufferMatch ? '#ffffff' : '#141920';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(numLabel, bx, by + 0.5);
       }
 
       ctx.restore();
@@ -9052,6 +9531,7 @@ export class PointWarEngine {
 
   private drawWeatherGroundEffects(ctx: CanvasRenderingContext2D) {
     if (this.weatherType === 'clear' || this.weatherIntensity <= 0.05) return;
+    if (this.activeBiome.id === 'space') return;
 
     if (this.weatherType === 'snow') {
       // Subtle frost & snow-drift halo lingering around every node on the map
@@ -9098,13 +9578,16 @@ export class PointWarEngine {
     if (this.weatherType === 'clear' || this.weatherIntensity <= 0.02) return;
 
     const dims = this.getWorldBoundsDims();
+    const isSpaceBiome = this.activeBiome.id === 'space';
     // Atmospheric tint wash spanning the entire map & zoomed borders
     ctx.save();
-    ctx.fillStyle =
-      this.weatherType === 'rain'
-        ? `rgba(29, 78, 137, ${(0.095 * this.weatherIntensity).toFixed(3)})`
-        : `rgba(226, 238, 249, ${(0.125 * this.weatherIntensity).toFixed(3)})`;
-    ctx.fillRect(-460, -460, dims.width + 920, dims.height + 920);
+    if (!isSpaceBiome) {
+      ctx.fillStyle =
+        this.weatherType === 'rain'
+          ? `rgba(29, 78, 137, ${(0.095 * this.weatherIntensity).toFixed(3)})`
+          : `rgba(226, 238, 249, ${(0.125 * this.weatherIntensity).toFixed(3)})`;
+      ctx.fillRect(-460, -460, dims.width + 920, dims.height + 920);
+    }
 
     const step = this.batterySaver ? 2 : 1;
     if (this.weatherType === 'rain') {
@@ -9113,8 +9596,12 @@ export class PointWarEngine {
         const d = this.weatherDrops[i];
         const dx = -d.length * 0.23;
         const dy = d.length;
-        ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.85;
-        ctx.strokeStyle = d.alpha > 0.68 ? '#60a5fa' : '#1e3a8a';
+        ctx.globalAlpha = d.alpha * this.weatherIntensity * (isSpaceBiome ? 0.55 : 0.85);
+        ctx.strokeStyle = isSpaceBiome
+          ? '#7dd3fc'
+          : d.alpha > 0.68
+            ? '#60a5fa'
+            : '#1e3a8a';
         ctx.lineWidth = d.alpha > 0.72 ? 1.55 : 1.15;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
@@ -9125,13 +9612,13 @@ export class PointWarEngine {
       for (let i = 0; i < this.weatherDrops.length; i += step) {
         const d = this.weatherDrops[i];
         ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.92;
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isSpaceBiome ? '#bae6fd' : '#ffffff';
         ctx.strokeStyle = 'rgba(71, 85, 105, 0.42)';
         ctx.lineWidth = 0.85;
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
         ctx.fill();
-        if (!this.batterySaver) {
+        if (!this.batterySaver && !isSpaceBiome) {
           ctx.stroke();
         }
       }

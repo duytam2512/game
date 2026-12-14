@@ -382,12 +382,14 @@ export function buildArchipelagoTerrain(
   rng: () => number,
   variant: number
 ): MapTerrain {
-  const layout = Math.abs(variant) % 2;
+  const layout = Math.abs(variant) % 3;
+  const biome = Math.abs(variant) % 2 === 1 ? 'lagoon' : 'ocean';
   if (layout === 0) {
-    // Twin grand continents separated by a winding central sea strait with 3 timber bridges
+    // Twin grand continents separated by a winding central sea strait with 3 bridges
     const gapShift = Math.round((rng() - 0.5) * 60);
     return {
       theme: 'ocean',
+      biome,
       landmasses: [
         {
           fill: '#f2eee0',
@@ -424,50 +426,517 @@ export function buildArchipelagoTerrain(
     };
   }
 
-  // Tri-island strategic archipelago (West, East, and Central Crown Island)
-  const tilt = Math.round((rng() - 0.5) * 34);
+  if (layout === 1) {
+    // Tri-island strategic archipelago (West, East, and Central Crown Island)
+    const tilt = Math.round((rng() - 0.5) * 34);
+    return {
+      theme: 'ocean',
+      biome,
+      landmasses: [
+        {
+          fill: '#f3efe2',
+          points: [
+            { x: 52, y: 80 },
+            { x: 410, y: 75 },
+            { x: 445, y: 260 },
+            { x: 395, y: 595 },
+            { x: 72, y: 605 },
+            { x: 45, y: 340 },
+          ],
+        },
+        {
+          fill: '#efeadd',
+          points: [
+            { x: 445, y: 120 + tilt },
+            { x: 755, y: 120 - tilt },
+            { x: 790, y: 340 },
+            { x: 745, y: 560 + tilt },
+            { x: 455, y: 560 - tilt },
+            { x: 415, y: 340 },
+          ],
+        },
+        {
+          fill: '#f3efe2',
+          points: [
+            { x: 795, y: 75 },
+            { x: 1142, y: 84 },
+            { x: 1158, y: 350 },
+            { x: 1130, y: 605 },
+            { x: 805, y: 595 },
+            { x: 762, y: 340 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 375, y1: 235, x2: 475, y2: 235, width: 34 },
+        { x1: 375, y1: 455, x2: 475, y2: 455, width: 34 },
+        { x1: 725, y1: 235, x2: 825, y2: 235, width: 34 },
+        { x1: 725, y1: 455, x2: 825, y2: 455, width: 34 },
+      ],
+    };
+  }
+
+  // Quad oceanic atoll ring around central sea
   return {
     theme: 'ocean',
+    biome,
     landmasses: [
       {
         fill: '#f3efe2',
         points: [
-          { x: 52, y: 80 },
-          { x: 410, y: 75 },
-          { x: 445, y: 260 },
-          { x: 395, y: 595 },
-          { x: 72, y: 605 },
-          { x: 45, y: 340 },
+          { x: 55, y: 72 },
+          { x: 525, y: 72 },
+          { x: 545, y: 270 },
+          { x: 465, y: 302 },
+          { x: 65, y: 292 },
         ],
       },
       {
         fill: '#efeadd',
         points: [
-          { x: 445, y: 120 + tilt },
-          { x: 755, y: 120 - tilt },
-          { x: 790, y: 340 },
-          { x: 745, y: 560 + tilt },
-          { x: 455, y: 560 - tilt },
-          { x: 415, y: 340 },
+          { x: 675, y: 72 },
+          { x: 1142, y: 76 },
+          { x: 1138, y: 292 },
+          { x: 725, y: 302 },
+          { x: 655, y: 268 },
+        ],
+      },
+      {
+        fill: '#efeadd',
+        points: [
+          { x: 62, y: 382 },
+          { x: 472, y: 374 },
+          { x: 542, y: 412 },
+          { x: 525, y: 608 },
+          { x: 58, y: 604 },
         ],
       },
       {
         fill: '#f3efe2',
         points: [
-          { x: 795, y: 75 },
-          { x: 1142, y: 84 },
-          { x: 1158, y: 350 },
-          { x: 1130, y: 605 },
-          { x: 805, y: 595 },
-          { x: 762, y: 340 },
+          { x: 728, y: 374 },
+          { x: 1140, y: 382 },
+          { x: 1145, y: 604 },
+          { x: 672, y: 608 },
+          { x: 655, y: 410 },
         ],
       },
     ],
     bridges: [
-      { x1: 375, y1: 235, x2: 475, y2: 235, width: 34 },
-      { x1: 375, y1: 455, x2: 475, y2: 455, width: 34 },
-      { x1: 725, y1: 235, x2: 825, y2: 235, width: 34 },
-      { x1: 725, y1: 455, x2: 825, y2: 455, width: 34 },
+      { x1: 505, y1: 185, x2: 695, y2: 185, width: 34 },
+      { x1: 505, y1: 495, x2: 695, y2: 495, width: 34 },
+      { x1: 270, y1: 275, x2: 270, y2: 405, width: 34 },
+      { x1: 930, y1: 275, x2: 930, y2: 405, width: 34 },
+    ],
+  };
+}
+
+export function buildUrbanTerrain(rng: () => number, variant: number): MapTerrain {
+  const layout = Math.abs(variant) % 3;
+  if (layout === 0) {
+    // Metropolis East & West districts separated by a grand canal with 3 wide highway overpasses
+    const shift = Math.round((rng() - 0.5) * 44);
+    return {
+      theme: 'urban',
+      biome: 'urban',
+      landmasses: [
+        {
+          fill: '#f4f6f8',
+          points: [
+            { x: 55, y: 70 },
+            { x: 520 + shift, y: 70 },
+            { x: 535 + shift, y: 92 },
+            { x: 535 + shift, y: 588 },
+            { x: 520 + shift, y: 610 },
+            { x: 55, y: 610 },
+          ],
+        },
+        {
+          fill: '#eef2f6',
+          points: [
+            { x: 680 + shift, y: 70 },
+            { x: 1145, y: 70 },
+            { x: 1145, y: 610 },
+            { x: 680 + shift, y: 610 },
+            { x: 665 + shift, y: 588 },
+            { x: 665 + shift, y: 92 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 515 + shift, y1: 155, x2: 685 + shift, y2: 155, width: 38 },
+        { x1: 515 + shift, y1: 340, x2: 685 + shift, y2: 340, width: 42 },
+        { x1: 515 + shift, y1: 525, x2: 685 + shift, y2: 525, width: 38 },
+      ],
+    };
+  }
+  if (layout === 1) {
+    // 4-Quarter Downtown Grid separated by perpendicular urban transit canals
+    return {
+      theme: 'urban',
+      biome: 'urban',
+      landmasses: [
+        {
+          fill: '#f4f6f8',
+          points: [
+            { x: 55, y: 70 },
+            { x: 535, y: 70 },
+            { x: 550, y: 88 },
+            { x: 550, y: 295 },
+            { x: 535, y: 310 },
+            { x: 55, y: 310 },
+          ],
+        },
+        {
+          fill: '#edf1f5',
+          points: [
+            { x: 665, y: 70 },
+            { x: 1145, y: 70 },
+            { x: 1145, y: 310 },
+            { x: 665, y: 310 },
+            { x: 650, y: 295 },
+            { x: 650, y: 88 },
+          ],
+        },
+        {
+          fill: '#edf1f5',
+          points: [
+            { x: 55, y: 370 },
+            { x: 535, y: 370 },
+            { x: 550, y: 385 },
+            { x: 550, y: 592 },
+            { x: 535, y: 610 },
+            { x: 55, y: 610 },
+          ],
+        },
+        {
+          fill: '#f4f6f8',
+          points: [
+            { x: 665, y: 370 },
+            { x: 1145, y: 370 },
+            { x: 1145, y: 610 },
+            { x: 665, y: 610 },
+            { x: 650, y: 592 },
+            { x: 650, y: 385 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 528, y1: 185, x2: 672, y2: 185, width: 36 },
+        { x1: 528, y1: 495, x2: 672, y2: 495, width: 36 },
+        { x1: 295, y1: 290, x2: 295, y2: 390, width: 36 },
+        { x1: 905, y1: 290, x2: 905, y2: 390, width: 36 },
+      ],
+    };
+  }
+  // City Canal Ring with Central Financial District Plaza
+  return {
+    theme: 'urban',
+    biome: 'urban',
+    rivers: [
+      {
+        width: 52,
+        points: [
+          { x: 430, y: -30 },
+          { x: 430, y: 680 + 30 },
+        ],
+      },
+      {
+        width: 52,
+        points: [
+          { x: 770, y: -30 },
+          { x: 770, y: 680 + 30 },
+        ],
+      },
+    ],
+    bridges: [
+      { x1: 375, y1: 190, x2: 485, y2: 190, width: 38 },
+      { x1: 375, y1: 490, x2: 485, y2: 490, width: 38 },
+      { x1: 715, y1: 190, x2: 825, y2: 190, width: 38 },
+      { x1: 715, y1: 490, x2: 825, y2: 490, width: 38 },
+    ],
+  };
+}
+
+export function buildSeaTerrain(rng: () => number, variant: number): MapTerrain {
+  const layout = Math.abs(variant) % 2;
+  const shift = Math.round((rng() - 0.5) * 40);
+  if (layout === 0) {
+    // Sweeping crescent coastal bay + harbor reef island
+    return {
+      theme: 'sea',
+      biome: 'sea',
+      landmasses: [
+        {
+          fill: '#f6f0dc',
+          points: [
+            { x: 52, y: 74 },
+            { x: 475 + shift, y: 72 },
+            { x: 425 + shift, y: 270 },
+            { x: 495 + shift, y: 455 },
+            { x: 455 + shift, y: 608 },
+            { x: 65, y: 602 },
+            { x: 46, y: 345 },
+          ],
+        },
+        {
+          fill: '#f4ecd5',
+          points: [
+            { x: 710 + shift, y: 74 },
+            { x: 1142, y: 80 },
+            { x: 1152, y: 348 },
+            { x: 1126, y: 604 },
+            { x: 725 + shift, y: 606 },
+            { x: 675 + shift, y: 430 },
+            { x: 740 + shift, y: 245 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 425 + shift, y1: 180, x2: 755 + shift, y2: 180, width: 34 },
+        { x1: 410 + shift, y1: 345, x2: 715 + shift, y2: 345, width: 34 },
+        { x1: 448 + shift, y1: 520, x2: 725 + shift, y2: 520, width: 34 },
+      ],
+    };
+  }
+  // North-South coastal shores separated by shallow azure sea cove & central sandbar
+  return {
+    theme: 'sea',
+    biome: 'sea',
+    landmasses: [
+      {
+        fill: '#f6f0dc',
+        points: [
+          { x: 55, y: 70 },
+          { x: 1142, y: 72 },
+          { x: 1132, y: 275 },
+          { x: 790, y: 245 },
+          { x: 425, y: 265 },
+          { x: 68, y: 278 },
+        ],
+      },
+      {
+        fill: '#f4ecd5',
+        points: [
+          { x: 64, y: 405 },
+          { x: 410, y: 420 },
+          { x: 800, y: 395 },
+          { x: 1138, y: 412 },
+          { x: 1144, y: 608 },
+          { x: 58, y: 606 },
+        ],
+      },
+    ],
+    bridges: [
+      { x1: 245, y1: 255, x2: 245, y2: 430, width: 34 },
+      { x1: 600, y1: 235, x2: 600, y2: 425, width: 36 },
+      { x1: 955, y1: 242, x2: 955, y2: 420, width: 34 },
+    ],
+  };
+}
+
+export function buildSpaceTerrain(rng: () => number, variant: number): MapTerrain {
+  const layout = Math.abs(variant) % 3;
+  const shift = Math.round((rng() - 0.5) * 32);
+  if (layout === 0) {
+    // Twin orbital docks facing across a dark-matter plasma corridor
+    return {
+      theme: 'space',
+      biome: 'space',
+      landmasses: [
+        {
+          fill: '#24314f',
+          points: [
+            { x: 62, y: 92 },
+            { x: 485 + shift, y: 74 },
+            { x: 542 + shift, y: 175 },
+            { x: 542 + shift, y: 505 },
+            { x: 485 + shift, y: 606 },
+            { x: 62, y: 588 },
+          ],
+        },
+        {
+          fill: '#1f2b47',
+          points: [
+            { x: 715 + shift, y: 74 },
+            { x: 1138, y: 92 },
+            { x: 1138, y: 588 },
+            { x: 715 + shift, y: 606 },
+            { x: 658 + shift, y: 505 },
+            { x: 658 + shift, y: 175 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 520 + shift, y1: 185, x2: 680 + shift, y2: 185, width: 34 },
+        { x1: 520 + shift, y1: 340, x2: 680 + shift, y2: 340, width: 36 },
+        { x1: 520 + shift, y1: 495, x2: 680 + shift, y2: 495, width: 34 },
+      ],
+    };
+  }
+  if (layout === 1) {
+    // Tri-sector orbital ring: West Hangar, Central Reactor Core, East Hangar
+    return {
+      theme: 'space',
+      biome: 'space',
+      landmasses: [
+        {
+          fill: '#24314f',
+          points: [
+            { x: 55, y: 105 },
+            { x: 392, y: 80 },
+            { x: 432, y: 215 },
+            { x: 432, y: 465 },
+            { x: 392, y: 600 },
+            { x: 55, y: 575 },
+          ],
+        },
+        {
+          fill: '#2a3859',
+          points: [
+            { x: 470, y: 120 },
+            { x: 730, y: 120 },
+            { x: 775, y: 340 },
+            { x: 730, y: 560 },
+            { x: 470, y: 560 },
+            { x: 425, y: 340 },
+          ],
+        },
+        {
+          fill: '#24314f',
+          points: [
+            { x: 808, y: 80 },
+            { x: 1145, y: 105 },
+            { x: 1145, y: 575 },
+            { x: 808, y: 600 },
+            { x: 768, y: 465 },
+            { x: 768, y: 215 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 405, y1: 235, x2: 475, y2: 235, width: 32 },
+        { x1: 405, y1: 445, x2: 475, y2: 445, width: 32 },
+        { x1: 725, y1: 235, x2: 795, y2: 235, width: 32 },
+        { x1: 725, y1: 445, x2: 795, y2: 445, width: 32 },
+      ],
+    };
+  }
+  // 4-Quad Asteroid Station Clusters in Nebula Rift
+  return {
+    theme: 'space',
+    biome: 'space',
+    landmasses: [
+      {
+        fill: '#24314f',
+        points: [
+          { x: 60, y: 82 },
+          { x: 515, y: 74 },
+          { x: 545, y: 170 },
+          { x: 510, y: 300 },
+          { x: 72, y: 292 },
+        ],
+      },
+      {
+        fill: '#1f2b47',
+        points: [
+          { x: 685, y: 74 },
+          { x: 1140, y: 82 },
+          { x: 1128, y: 292 },
+          { x: 690, y: 300 },
+          { x: 655, y: 170 },
+        ],
+      },
+      {
+        fill: '#1f2b47',
+        points: [
+          { x: 72, y: 388 },
+          { x: 510, y: 380 },
+          { x: 545, y: 510 },
+          { x: 515, y: 606 },
+          { x: 60, y: 598 },
+        ],
+      },
+      {
+        fill: '#24314f',
+        points: [
+          { x: 690, y: 380 },
+          { x: 1128, y: 388 },
+          { x: 1140, y: 598 },
+          { x: 685, y: 606 },
+          { x: 655, y: 510 },
+        ],
+      },
+    ],
+    bridges: [
+      { x1: 515, y1: 185, x2: 685, y2: 185, width: 34 },
+      { x1: 515, y1: 495, x2: 685, y2: 495, width: 34 },
+      { x1: 285, y1: 280, x2: 285, y2: 400, width: 34 },
+      { x1: 915, y1: 280, x2: 915, y2: 400, width: 34 },
+    ],
+  };
+}
+
+export function buildPlanetTerrain(rng: () => number, variant: number): MapTerrain {
+  const layout = Math.abs(variant) % 2;
+  if (layout === 0) {
+    // Exoplanet tectonic plateaus divided by a molten plasma canyon
+    const shift = Math.round((rng() - 0.5) * 44);
+    return {
+      theme: 'planet',
+      biome: 'planet',
+      rivers: [
+        {
+          width: 58,
+          points: [
+            { x: 600 + shift, y: -30 },
+            { x: 560 - shift * 0.5, y: 210 },
+            { x: 640 + shift * 0.5, y: 455 },
+            { x: 590 - shift, y: 710 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 500 + shift * 0.4, y1: 175, x2: 650 + shift * 0.4, y2: 175, width: 34 },
+        { x1: 525, y1: 340, x2: 675, y2: 340, width: 36 },
+        { x1: 525 - shift * 0.3, y1: 510, x2: 675 - shift * 0.3, y2: 510, width: 34 },
+      ],
+    };
+  }
+  // Twin planetary crater basins above abyssal magma crust
+  return {
+    theme: 'planet',
+    biome: 'planet',
+    landmasses: [
+      {
+        fill: '#4d2f44',
+        points: [
+          { x: 58, y: 80 },
+          { x: 505, y: 72 },
+          { x: 545, y: 245 },
+          { x: 492, y: 420 },
+          { x: 525, y: 598 },
+          { x: 68, y: 604 },
+          { x: 48, y: 340 },
+        ],
+      },
+      {
+        fill: '#45283d',
+        points: [
+          { x: 695, y: 72 },
+          { x: 1142, y: 80 },
+          { x: 1152, y: 340 },
+          { x: 1132, y: 604 },
+          { x: 675, y: 598 },
+          { x: 708, y: 420 },
+          { x: 655, y: 245 },
+        ],
+      },
+    ],
+    bridges: [
+      { x1: 488, y1: 175, x2: 712, y2: 175, width: 34 },
+      { x1: 478, y1: 340, x2: 722, y2: 340, width: 36 },
+      { x1: 488, y1: 505, x2: 712, y2: 505, width: 34 },
     ],
   };
 }
@@ -616,6 +1085,7 @@ const EXTRA_CAMPAIGN_TITLES: {
   diff: Difficulty;
   factions: 2 | 3 | 4;
   pool: NodeKind[];
+  terrainKind?: 'urban' | 'sea' | 'ocean' | 'space' | 'planet';
 }[] = [
   { en: 'Prism Gate', vi: 'Cổng Tháp Laser', subEn: 'Laser Prisms guard a narrow central approach.', subVi: 'Tháp Laser án ngữ hành lang trung tâm.', diff: 'normal', factions: 2, pool: ['laser', 'outpost', 'forge', 'spire'] },
   { en: 'Mortar Ridge', vi: 'Đồi Pháo Cối', subEn: 'High-arc Heavy Mortars pound entrenched valleys.', subVi: 'Pháo Cối tầm cao dội hỏa lực qua thung lũng.', diff: 'normal', factions: 2, pool: ['mortar', 'citadel', 'forge', 'arsenal'] },
@@ -647,16 +1117,61 @@ const EXTRA_CAMPAIGN_TITLES: {
   { en: 'Sovereign Crown', vi: 'Vương Miện Bá Quyền', subEn: 'Break the central Grand Bunker & War Beacon cluster.', subVi: 'Đánh chiếm cụm Hầm Ngầm và Đài Chỉ Huy hoàng gia.', diff: 'grandmaster', factions: 4, pool: ['bunker', 'bastion', 'radar', 'laser', 'mortar'] },
   { en: 'Final Armistice', vi: 'Hòa Ước Cuối Cùng', subEn: 'High-stakes 18-node clash with mixed geometric armies.', subVi: 'Trận chiến 18 căn cứ với đầy đủ binh chủng hình học.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS },
   { en: 'Grand Marshal Trial', vi: 'Thử Thách Nguyên Soái', subEn: 'Campaign Finale: Conquer the ultimate 19-node fortress grid.', subVi: 'Chung kết Chiến Dịch 50: Chinh phục đại chiến trường 19 căn cứ.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS },
+  // 51..70: Urban, Sea, Ocean, Space & Planet Theater Showcase
+  { en: 'Metro Gridlock', vi: 'Giao Lộ Đô Thị', subEn: 'Urban avenues and canal bridges link high-density city blocks.', subVi: 'Các đại lộ và cầu vượt kết nối khu phố đô thị sầm uất.', diff: 'normal', factions: 2, pool: ['outpost', 'arsenal', 'radar', 'laser'], terrainKind: 'urban' as const },
+  { en: 'Skyline Overpass', vi: 'Cầu Vượt Cao Ốc', subEn: 'Four downtown quarters connected by narrow highway overpasses.', subVi: 'Bốn khu phố trung tâm nối liền qua các tuyến cầu vượt.', diff: 'hard', factions: 3, pool: ['arsenal', 'laser', 'bunker', 'radar'], terrainKind: 'urban' as const },
+  { en: 'Harbor Boulevard', vi: 'Đại Lộ Cảng Biển', subEn: 'Control urban canal locks to choke downtown reinforcements.', subVi: 'Làm chủ các cầu cảng đô thị để cắt tiếp viện hai bờ.', diff: 'hard', factions: 4, pool: ['bunker', 'mortar', 'radar', 'sanctuary'], terrainKind: 'urban' as const },
+  { en: 'Capital Core', vi: 'Trung Tâm Thủ Đô', subEn: 'Capture the central metropolis spire amidst four-way urban conflict.', subVi: 'Chiếm lõi đô thị trung tâm giữa cuộc chiến 4 phe.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS, terrainKind: 'urban' as const },
+  { en: 'Coral Harbor', vi: 'Vịnh San Hô', subEn: 'Amphibious sea assault across warm turquoise bay piers.', subVi: 'Đổ bộ qua các cầu cảng trên vịnh biển xanh ngọc.', diff: 'normal', factions: 2, pool: ['sanctuary', 'spire', 'outpost', 'artillery'], terrainKind: 'sea' as const },
+  { en: 'Emerald Tide', vi: 'Thủy Triều Ngọc', subEn: 'Coastal peninsula battle with exposed sea causeways.', subVi: 'Chiến trận bán đảo duyên hải với các cầu biển hẹp.', diff: 'hard', factions: 3, pool: ['sanctuary', 'bastion', 'artillery', 'radar'], terrainKind: 'sea' as const },
+  { en: 'Siren Reefs', vi: 'Rạn Đá Hải Quân', subEn: 'Use Airlift and coastal piers to outflank fortified bays.', subVi: 'Kết hợp Không vận và cầu cảng để đánh úp vịnh biển.', diff: 'hard', factions: 3, pool: ['arsenal', 'mortar', 'sanctuary', 'laser'], terrainKind: 'sea' as const },
+  { en: 'Azure Armada', vi: 'Hạm Đội Biển Đông', subEn: 'Four naval commands contest coastal ports and sandbars.', subVi: 'Bốn hạm đội tranh giành cảng biển và cồn cát chiến lược.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS, terrainKind: 'sea' as const },
+  { en: 'Pelagic Trench', vi: 'Rãnh Đại Dương', subEn: 'Deep ocean continents bridged by three armored sea causeways.', subVi: 'Hai lục địa giữa đại dương sâu nối bằng ba tuyến cầu thép.', diff: 'normal', factions: 2, pool: ['citadel', 'artillery', 'forge', 'sanctuary'], terrainKind: 'ocean' as const },
+  { en: 'Atoll Crown', vi: 'Vương Miện Hải Đảo', subEn: 'Seize the central oceanic atoll before rival fleets converge.', subVi: 'Chiếm hòn đảo trung tâm trước khi hạm đội địch hội quân.', diff: 'hard', factions: 3, pool: ['bastion', 'mortar', 'sanctuary', 'radar'], terrainKind: 'ocean' as const },
+  { en: 'Tempest Strait', vi: 'Eo Biển Cuồng Phong', subEn: 'Storm-swept archipelago demanding rapid air-sea coordination.', subVi: 'Quần đảo giông bão đòi hỏi phối hợp không vận và cầu biển.', diff: 'hard', factions: 4, pool: ['laser', 'arsenal', 'bunker', 'artillery'], terrainKind: 'ocean' as const },
+  { en: 'Abyssal Meridian', vi: 'Kinh Tuyến Đại Dương', subEn: 'Four atoll fortresses ring an uncharted deep-ocean strait.', subVi: 'Bốn pháo đài hải đảo vây quanh eo biển đại dương thẳm.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS, terrainKind: 'ocean' as const },
+  { en: 'Orbital Dock', vi: 'Trạm Quỹ Đạo', subEn: 'Outer space station decks linked by luminous plasma catwalks.', subVi: 'Các boong trạm không gian nối liền bằng cầu năng lượng.', diff: 'normal', factions: 2, pool: ['laser', 'radar', 'spire', 'arsenal'], terrainKind: 'space' as const },
+  { en: 'Nebula Relay', vi: 'Trạm Tiếp Sóng Tinh Vân', subEn: 'Three orbital sectors duel across zero-gravity void bridges.', subVi: 'Ba khu vực quỹ đạo giao chiến qua các cầu plasma không gian.', diff: 'hard', factions: 3, pool: ['laser', 'radar', 'sanctuary', 'bunker'], terrainKind: 'space' as const },
+  { en: 'Starlight Cluster', vi: 'Cụm Tiểu Hành Tinh', subEn: 'Four asteroid bastions orbit a central void nexus.', subVi: 'Bốn pháo đài tiểu hành tinh xoay quanh lõi không gian.', diff: 'hard', factions: 4, pool: ['laser', 'mortar', 'arsenal', 'radar'], terrainKind: 'space' as const },
+  { en: 'Galactic Zenith', vi: 'Đỉnh Cao Vũ Trụ', subEn: 'Full cosmic assault across deep space orbital rings.', subVi: 'Tổng lực chiến trên vành đai trạm vũ trụ tối tân.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS, terrainKind: 'space' as const },
+  { en: 'Crimson Crater', vi: 'Hố Thiên Thạch Đỏ', subEn: 'Alien planet ridges split by a glowing magma canyon.', subVi: 'Bề mặt hành tinh lạ bị chia cắt bởi hẻm núi dung nham.', diff: 'normal', factions: 2, pool: ['mortar', 'bastion', 'forge', 'laser'], terrainKind: 'planet' as const },
+  { en: 'Magma Rift', vi: 'Vết Nứt Hành Tinh', subEn: 'Cross thermal bridges spanning molten exoplanet trenches.', subVi: 'Vượt cầu nhiệt năng qua khe nứt dung nham hành tinh.', diff: 'hard', factions: 3, pool: ['bunker', 'mortar', 'artillery', 'radar'], terrainKind: 'planet' as const },
+  { en: 'Obsidian Exoplanet', vi: 'Hành Tinh Hắc Thạch', subEn: 'Harsh planetary crust battles with crystal forests and craters.', subVi: 'Giao tranh trên vỏ hành tinh khắc nghiệt đầy hố thiên thạch.', diff: 'hard', factions: 4, pool: ['bastion', 'laser', 'sanctuary', 'mortar'], terrainKind: 'planet' as const },
+  { en: 'Nova Core', vi: 'Lõi Hành Tinh Nova', subEn: 'Ultimate planetary conquest across volcanic tectonic plates.', subVi: 'Đại chiến chinh phục lõi hành tinh ngoại lai 4 phe.', diff: 'grandmaster', factions: 4, pool: ALL_KINDS, terrainKind: 'planet' },
 ];
 
 export function generateExtraCampaignSectors(): CampaignSector[] {
   return EXTRA_CAMPAIGN_TITLES.map((item, idx) => {
     const index = 21 + idx;
     const rng = mulberry32(10000 + index * 7919);
-    const count = Math.min(19, 10 + Math.floor(idx / 3) + (item.factions === 4 ? 2 : 0));
-    const nodes = buildSeededNodes(rng, item.factions, count, idx % 2 === 0, undefined, item.pool);
+    const count = Math.min(19, 10 + Math.floor((idx % 30) / 3) + (item.factions === 4 ? 2 : 0));
+    const terrain: MapTerrain =
+      item.terrainKind === 'urban'
+        ? buildUrbanTerrain(rng, index)
+        : item.terrainKind === 'sea'
+          ? buildSeaTerrain(rng, index)
+          : item.terrainKind === 'ocean'
+            ? buildArchipelagoTerrain(rng, index)
+            : item.terrainKind === 'space'
+              ? buildSpaceTerrain(rng, index)
+              : item.terrainKind === 'planet'
+                ? buildPlanetTerrain(rng, index)
+                : { theme: 'tactical' };
+    const nodes = buildSeededNodes(
+      rng,
+      item.factions,
+      count,
+      idx % 2 === 0 && !terrain.landmasses,
+      terrain,
+      item.pool
+    );
     const sectorId = `sector-${String(index).padStart(2, '0')}`;
-    const zones = generateTacticalTerrainZones(10000 + index * 7919, nodes, undefined, idx % 3 === 0 ? 'dense' : 'normal');
+    terrain.zones = generateTacticalTerrainZones(
+      10000 + index * 7919,
+      nodes,
+      terrain,
+      idx % 3 === 0 ? 'dense' : 'normal'
+    );
     return {
       id: sectorId,
       index,
@@ -666,9 +1181,9 @@ export function generateExtraCampaignSectors(): CampaignSector[] {
       subtitleEn: item.subEn,
       subtitleVi: item.subVi,
       difficulty: item.diff,
-      parTimeSec: 68 + item.factions * 9 + Math.floor(idx * 1.1),
+      parTimeSec: 68 + item.factions * 9 + Math.floor((idx % 30) * 1.1),
       factionsCount: item.factions,
-      terrain: { theme: 'tactical', zones },
+      terrain,
       nodes,
     };
   });
@@ -887,7 +1402,7 @@ const ZONE_NAMES_VI = [
   'Chân Trời', 'Huyết Chiến', 'Lôi Đài', 'Bá Vương',
 ];
 
-export function generateConquestSectors(count = 850): CampaignSector[] {
+export function generateConquestSectors(count = 1250): CampaignSector[] {
   const list: CampaignSector[] = [];
   for (let i = 0; i < count; i++) {
     const mapNumber = 151 + i;
@@ -896,15 +1411,59 @@ export function generateConquestSectors(count = 850): CampaignSector[] {
     const factions: 2 | 3 | 4 =
       i % 7 === 0 ? 4 : i % 3 === 0 ? 3 : 2;
     const diff: Difficulty =
-      i < 140 ? 'easy' : i < 380 ? 'normal' : i < 650 ? 'hard' : 'grandmaster';
+      i < 140 ? 'easy' : i < 420 ? 'normal' : i < 820 ? 'hard' : 'grandmaster';
 
-    const hasRiver = i % 3 === 1;
-    const terrain: MapTerrain = hasRiver
-      ? buildSeededRiverTerrain(rng, i)
-      : { theme: 'tactical' };
+    let terrain: MapTerrain;
+    let themeLabelEn = 'tactical';
+    let themeLabelVi = '';
+    if (i < 850) {
+      const hasRiver = i % 3 === 1;
+      terrain = hasRiver ? buildSeededRiverTerrain(rng, i) : { theme: 'tactical' };
+      themeLabelEn = hasRiver ? 'river crossing' : 'tactical';
+      themeLabelVi = hasRiver ? ' vượt sông' : '';
+    } else {
+      const envRoll = (i - 850) % 7;
+      if (envRoll === 0) {
+        terrain = buildUrbanTerrain(rng, i);
+        themeLabelEn = 'urban metro';
+        themeLabelVi = ' đô thị';
+      } else if (envRoll === 1) {
+        terrain = buildSeaTerrain(rng, i);
+        themeLabelEn = 'coastal sea';
+        themeLabelVi = ' biển duyên hải';
+      } else if (envRoll === 2) {
+        terrain = buildArchipelagoTerrain(rng, i);
+        themeLabelEn = 'deep ocean';
+        themeLabelVi = ' đại dương';
+      } else if (envRoll === 3) {
+        terrain = buildSpaceTerrain(rng, i);
+        themeLabelEn = 'outer space';
+        themeLabelVi = ' vũ trụ';
+      } else if (envRoll === 4) {
+        terrain = buildPlanetTerrain(rng, i);
+        themeLabelEn = 'exoplanet';
+        themeLabelVi = ' hành tinh';
+      } else if (envRoll === 5) {
+        terrain = buildSeededRiverTerrain(rng, i);
+        themeLabelEn = 'river crossing';
+        themeLabelVi = ' vượt sông';
+      } else {
+        terrain = { theme: 'tactical' };
+        themeLabelEn = 'highlands';
+        themeLabelVi = ' cao nguyên';
+      }
+    }
+
     const nodeCount = 8 + (i % 9) + (factions === 4 ? 2 : 0);
     const pool = i % 4 === 0 ? HEAVY_KINDS : i % 4 === 2 ? TECH_KINDS : ALL_KINDS;
-    const nodes = buildSeededNodes(rng, factions, nodeCount, i % 2 === 0, terrain, pool);
+    const nodes = buildSeededNodes(
+      rng,
+      factions,
+      nodeCount,
+      i % 2 === 0 && !terrain.landmasses,
+      terrain,
+      pool
+    );
     terrain.zones = generateTacticalTerrainZones(
       70000 + mapNumber * 3571,
       nodes,
@@ -921,8 +1480,8 @@ export function generateConquestSectors(count = 850): CampaignSector[] {
       category: 'conquest',
       nameEn: `${zEn} Sector #${mapNumber}`,
       nameVi: `${zVi} #${mapNumber}`,
-      subtitleEn: `${factions}-faction ${hasRiver ? 'river crossing' : 'tactical'} theater · ${nodes.length} nodes.`,
-      subtitleVi: `Chiến trường ${factions} phe${hasRiver ? ' vượt sông' : ''} · ${nodes.length} căn cứ.`,
+      subtitleEn: `${factions}-faction ${themeLabelEn} theater · ${nodes.length} nodes.`,
+      subtitleVi: `Chiến trường ${factions} phe${themeLabelVi} · ${nodes.length} căn cứ.`,
       difficulty: diff,
       parTimeSec: 52 + factions * 10 + (nodeCount - 8) * 3,
       factionsCount: factions,
@@ -989,26 +1548,63 @@ export function applyFlexibleTerrainToSector(
   let resolvedStyle: Exclude<FlexibleTerrainOption, 'original' | 'auto_flex'>;
   if (flexMode === 'auto_flex') {
     const pool: Exclude<FlexibleTerrainOption, 'original' | 'auto_flex'>[] = [
+      'urban',
       'river_cross',
+      'sea',
       'archipelago',
       'highland_ridge',
+      'space',
+      'planet',
     ];
     resolvedStyle = pool[variant % pool.length];
   } else {
     resolvedStyle = flexMode;
   }
 
-  // Country maps already have distinctive silhouettes; inject flexible rivers/bridges & fresh dense tactical zones inside them
+  // Country maps already have distinctive silhouettes; inject flexible rivers/bridges & biome styling cleanly
   if (sector.terrain?.landmasses && sector.terrain.countryCode) {
+    const styleTheme =
+      resolvedStyle === 'urban'
+        ? 'urban'
+        : resolvedStyle === 'sea'
+          ? 'sea'
+          : resolvedStyle === 'space'
+            ? 'space'
+            : resolvedStyle === 'planet'
+              ? 'planet'
+              : sector.terrain.theme;
+    const styleLandFill =
+      resolvedStyle === 'space'
+        ? '#24314f'
+        : resolvedStyle === 'planet'
+          ? '#4d2f44'
+          : resolvedStyle === 'urban'
+            ? '#f4f6f8'
+            : undefined;
     const baseTerrain: MapTerrain = {
-      theme: sector.terrain.theme,
+      theme: styleTheme,
+      biome:
+        resolvedStyle === 'urban'
+          ? 'urban'
+          : resolvedStyle === 'sea'
+            ? 'sea'
+            : resolvedStyle === 'space'
+              ? 'space'
+              : resolvedStyle === 'planet'
+                ? 'planet'
+                : undefined,
       countryCode: sector.terrain.countryCode,
       landmasses: sector.terrain.landmasses.map((l) => ({
-        fill: l.fill,
+        fill: styleLandFill ?? l.fill,
         points: l.points.map((p) => ({ ...p })),
       })),
     };
-    if (resolvedStyle === 'river_cross' || resolvedStyle === 'archipelago') {
+    if (
+      resolvedStyle === 'river_cross' ||
+      resolvedStyle === 'archipelago' ||
+      resolvedStyle === 'urban' ||
+      resolvedStyle === 'planet'
+    ) {
       const riverVariant = buildSeededRiverTerrain(rng, variant % 3);
       baseTerrain.rivers = riverVariant.rivers?.map((r) => ({ ...r, width: Math.min(42, r.width) }));
       baseTerrain.bridges = riverVariant.bridges;
@@ -1027,41 +1623,56 @@ export function applyFlexibleTerrainToSector(
     return { nodes, terrain };
   }
 
-  if (resolvedStyle === 'archipelago') {
-    const terrain = buildArchipelagoTerrain(rng, variant);
-    const nudged = nudgeNodesForTerrain(sector.nodes, terrain);
-    terrain.zones = generateTacticalTerrainZones(baseSeed, nudged, terrain, 'normal');
-    return { nodes: nudged, terrain };
+  let terrain: MapTerrain;
+  if (resolvedStyle === 'urban') {
+    terrain = buildUrbanTerrain(rng, variant);
+  } else if (resolvedStyle === 'sea') {
+    terrain = buildSeaTerrain(rng, variant);
+  } else if (resolvedStyle === 'archipelago') {
+    terrain = buildArchipelagoTerrain(rng, variant);
+  } else if (resolvedStyle === 'space') {
+    terrain = buildSpaceTerrain(rng, variant);
+  } else if (resolvedStyle === 'planet') {
+    terrain = buildPlanetTerrain(rng, variant);
+  } else {
+    terrain = buildSeededRiverTerrain(rng, variant);
   }
 
-  // river_cross
-  const terrain = buildSeededRiverTerrain(rng, variant);
   const nudged = nudgeNodesForTerrain(sector.nodes, terrain);
-  terrain.zones = generateTacticalTerrainZones(baseSeed, nudged, terrain, 'dense');
+  terrain.zones = generateTacticalTerrainZones(
+    baseSeed,
+    nudged,
+    terrain,
+    resolvedStyle === 'archipelago' || resolvedStyle === 'sea' ? 'normal' : 'dense'
+  );
   return { nodes: nudged, terrain };
 }
 
 // ==================== ENDLESS MODE GENERATOR ====================
-const ENDLESS_THEMES_EN = [
-  'Horizon Rift',
-  'Archipelago Siege',
-  'Twin Locks',
-  'Obsidian Pass',
-  'Tempest Delta',
-  'Crown Highland',
-  'Iron Bastion',
-  'Sapphire Strait',
-];
-const ENDLESS_THEMES_VI = [
-  'Vành Đai Vô Tận',
-  'Eo Biển Quần Đảo',
-  'Song Kênh Chiến Lược',
-  'Đèo Hắc Diện',
-  'Châu Thổ Bão Tố',
-  'Cao Nguyên Vương Miện',
-  'Pháo Tuyến Thép',
-  'Hải Trình Ngọc Bích',
-];
+const ENDLESS_THEMES_EN: Record<
+  'river' | 'archipelago' | 'tactical' | 'urban' | 'sea' | 'space' | 'planet',
+  string[]
+> = {
+  river: ['Twin Locks', 'Tempest Delta', 'Horizon Rift'],
+  archipelago: ['Archipelago Siege', 'Sapphire Strait', 'Pelagic Crown'],
+  tactical: ['Crown Highland', 'Obsidian Pass', 'Iron Bastion'],
+  urban: ['Metro Overpass', 'Skyline Boulevard', 'Capital Grid'],
+  sea: ['Coral Harbor', 'Emerald Bay', 'Azure Tide'],
+  space: ['Orbital Station', 'Nebula Drift', 'Asteroid Zenith'],
+  planet: ['Crimson Exoplanet', 'Magma Rift', 'Nova Crater'],
+};
+const ENDLESS_THEMES_VI: Record<
+  'river' | 'archipelago' | 'tactical' | 'urban' | 'sea' | 'space' | 'planet',
+  string[]
+> = {
+  river: ['Song Kênh Chiến Lược', 'Châu Thổ Bão Tố', 'Vành Đai Sông Ngòi'],
+  archipelago: ['Eo Biển Quần Đảo', 'Hải Trình Đại Dương', 'Đảo Thép Xa Khơi'],
+  tactical: ['Cao Nguyên Vương Miện', 'Đèo Hắc Diện', 'Pháo Tuyến Thép'],
+  urban: ['Đô Thị Cầu Vượt', 'Đại Lộ Trung Tâm', 'Siêu Đô Thị'],
+  sea: ['Vịnh Biển San Hô', 'Duyên Hải Xanh', 'Hải Cảng Ngọc'],
+  space: ['Trạm Vũ Trụ', 'Tinh Vân Vô Tận', 'Vành Đai Quỹ Đạo'],
+  planet: ['Hành Tinh Đỏ', 'Khe Nứt Dung Nham', 'Mặt Trăng Nova'],
+};
 
 export function generateEndlessSector(
   floor: number,
@@ -1092,25 +1703,43 @@ export function generateEndlessSector(
     8 + Math.floor(safeFloor * 0.65) + (factionsCount === 4 ? 2 : 0)
   );
 
-  // Pick terrain style cleanly unless user explicitly overrides it
-  let stylePick: 'river' | 'archipelago' | 'tactical';
+  type EndlessStyle = 'river' | 'archipelago' | 'tactical' | 'urban' | 'sea' | 'space' | 'planet';
+  let stylePick: EndlessStyle;
   if (flexOverride === 'river_cross') {
     stylePick = 'river';
   } else if (flexOverride === 'archipelago') {
     stylePick = 'archipelago';
   } else if (flexOverride === 'highland_ridge') {
     stylePick = 'tactical';
+  } else if (flexOverride === 'urban') {
+    stylePick = 'urban';
+  } else if (flexOverride === 'sea') {
+    stylePick = 'sea';
+  } else if (flexOverride === 'space') {
+    stylePick = 'space';
+  } else if (flexOverride === 'planet') {
+    stylePick = 'planet';
   } else {
-    const roll = (safeFloor + Math.floor(rng() * 3)) % 3;
-    stylePick = roll === 0 ? 'river' : roll === 1 ? 'archipelago' : 'tactical';
+    const styles: EndlessStyle[] = ['urban', 'sea', 'archipelago', 'space', 'planet', 'river', 'tactical'];
+    const roll = (safeFloor - 1 + Math.floor(rng() * 7)) % styles.length;
+    stylePick = styles[roll];
   }
 
+  const variant = safeFloor + Math.floor(rng() * 11);
   const terrain: MapTerrain =
     stylePick === 'river'
-      ? buildSeededRiverTerrain(rng, safeFloor + Math.floor(rng() * 5))
+      ? buildSeededRiverTerrain(rng, variant)
       : stylePick === 'archipelago'
-        ? buildArchipelagoTerrain(rng, safeFloor + Math.floor(rng() * 2))
-        : { theme: 'tactical' };
+        ? buildArchipelagoTerrain(rng, variant)
+        : stylePick === 'urban'
+          ? buildUrbanTerrain(rng, variant)
+          : stylePick === 'sea'
+            ? buildSeaTerrain(rng, variant)
+            : stylePick === 'space'
+              ? buildSpaceTerrain(rng, variant)
+              : stylePick === 'planet'
+                ? buildPlanetTerrain(rng, variant)
+                : { theme: 'tactical' };
 
   const pool =
     safeFloor % 4 === 0
@@ -1123,7 +1752,7 @@ export function generateEndlessSector(
     rng,
     factionsCount,
     nodeCount,
-    safeFloor % 2 === 1 && stylePick !== 'archipelago',
+    safeFloor % 2 === 1 && !terrain.landmasses,
     terrain,
     pool
   );
@@ -1149,21 +1778,39 @@ export function generateEndlessSector(
     stylePick === 'tactical' || safeFloor % 2 === 0 ? 'dense' : 'normal'
   );
 
-  const themeIdx = (safeFloor - 1 + (customSeed ? customSeed % 7 : 0)) % ENDLESS_THEMES_EN.length;
-  const enTitle = `Endless F${safeFloor} · ${ENDLESS_THEMES_EN[themeIdx]}`;
-  const viTitle = `Vô Tận Tầng ${safeFloor} · ${ENDLESS_THEMES_VI[themeIdx]}`;
+  const enPool = ENDLESS_THEMES_EN[stylePick];
+  const viPool = ENDLESS_THEMES_VI[stylePick];
+  const themeIdx = (safeFloor - 1 + (customSeed ? customSeed % 7 : 0)) % enPool.length;
+  const enTitle = `Endless F${safeFloor} · ${enPool[themeIdx]}`;
+  const viTitle = `Vô Tận Tầng ${safeFloor} · ${viPool[themeIdx]}`;
   const terrainTagVi =
-    stylePick === 'archipelago'
-      ? 'quần đảo & cầu biển'
-      : stylePick === 'river'
-        ? 'sông & cầu'
-        : 'cao nguyên & rừng rậm';
+    stylePick === 'urban'
+      ? 'đô thị & cầu vượt'
+      : stylePick === 'sea'
+        ? 'biển duyên hải'
+        : stylePick === 'archipelago'
+          ? 'đại dương & quần đảo'
+          : stylePick === 'space'
+            ? 'vũ trụ & trạm quỹ đạo'
+            : stylePick === 'planet'
+              ? 'hành tinh & dung nham'
+              : stylePick === 'river'
+                ? 'sông & cầu'
+                : 'cao nguyên & rừng rậm';
   const terrainTagEn =
-    stylePick === 'archipelago'
-      ? 'archipelago straits'
-      : stylePick === 'river'
-        ? 'river & bridges'
-        : 'highlands & forest';
+    stylePick === 'urban'
+      ? 'urban metro'
+      : stylePick === 'sea'
+        ? 'coastal sea'
+        : stylePick === 'archipelago'
+          ? 'deep ocean'
+          : stylePick === 'space'
+            ? 'outer space'
+            : stylePick === 'planet'
+              ? 'exoplanet surface'
+              : stylePick === 'river'
+                ? 'river & bridges'
+                : 'highlands & forest';
 
   return {
     id: `endless-f${safeFloor}`,

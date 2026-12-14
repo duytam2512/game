@@ -27,6 +27,8 @@ import {
   Eye,
   EyeOff,
   BatteryCharging,
+  Hash,
+  Keyboard,
 } from 'lucide-react';
 import { AudioSettingsControl } from './AudioSettingsPopover';
 import { ClubCrestBadge } from './CommanderEmblem';
@@ -78,6 +80,7 @@ interface GameHudProps {
   onSetNodeSizePreset: (preset: NodeSizePreset) => void;
   onRotateMap: () => void;
   onFocusHome: () => void;
+  onToggleNodeNumbers: () => void;
   onSelectWeapon: (weapon: WeaponId) => void;
   onToggleRally: () => void;
   onClearRallies: () => void;
@@ -177,6 +180,7 @@ export function GameHud({
   onSetNodeSizePreset,
   onRotateMap,
   onFocusHome,
+  onToggleNodeNumbers,
   onSelectWeapon,
   onToggleRally,
   onClearRallies,
@@ -216,6 +220,10 @@ export function GameHud({
   const fighterReady = hud.fighterCooldown <= 0.05 && hud.weaponEnergy >= 22;
   const hasWaterTerrain =
     meta.terrain?.theme === 'ocean' ||
+    meta.terrain?.theme === 'sea' ||
+    meta.terrain?.theme === 'space' ||
+    meta.terrain?.theme === 'planet' ||
+    (meta.terrain?.theme === 'urban' && Boolean(meta.terrain?.landmasses?.length)) ||
     (meta.terrain?.rivers && meta.terrain.rivers.length > 0);
 
   if (zenHud) {
@@ -402,20 +410,24 @@ export function GameHud({
               className="surface-hud hidden sm:flex items-center rounded-lg p-1"
               aria-label={t.sendRatio}
             >
-              {([0.5, 0.75, 1] as DispatchRatio[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onChangeRatio(r)}
-                  className={`px-2.5 min-h-[38px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
-                    ratio === r
-                      ? 'bg-[#2563eb] text-white shadow-xs'
-                      : 'text-[#4f5963] hover:text-[#1f2429]'
-                  }`}
-                >
-                  {Math.round(r * 100)}%
-                </button>
-              ))}
+              {([0.5, 0.75, 1] as DispatchRatio[]).map((r, idx) => {
+                const hotkey = idx === 0 ? 'Z' : idx === 1 ? 'X' : 'V';
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => onChangeRatio(r)}
+                    title={`${Math.round(r * 100)}% (${hotkey})`}
+                    className={`px-2.5 min-h-[38px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                      ratio === r
+                        ? 'bg-[#2563eb] text-white shadow-xs'
+                        : 'text-[#4f5963] hover:text-[#1f2429]'
+                    }`}
+                  >
+                    {Math.round(r * 100)}%
+                  </button>
+                );
+              })}
             </div>
 
             {/* Flexible Map View Controls Popover */}
@@ -527,6 +539,21 @@ export function GameHud({
                     </button>
                     <button
                       type="button"
+                      onClick={onToggleNodeNumbers}
+                      aria-pressed={hud.showNodeNumbers ?? true}
+                      className={`col-span-2 px-2 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
+                        hud.showNodeNumbers !== false
+                          ? 'bg-[#eef4ff] text-[#1d4ed8] border-[#2563eb]/45'
+                          : 'bg-[#f7f6f0] text-[#64748b] border-[#1f2429]/20'
+                      }`}
+                    >
+                      <Hash className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {hud.showNodeNumbers !== false ? t.nodeNumbersOn : t.nodeNumbersOff}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={onToggleBatterySaver}
                       aria-pressed={batterySaver}
                       title={t.batterySaverHint}
@@ -620,6 +647,21 @@ export function GameHud({
             </button>
           </div>
         </div>
+
+        {/* Live Multi-Digit House Number Keyboard Command Banner */}
+        {hud.nodeNumberInput && hud.nodeNumberInput.length > 0 && (
+          <div className="flex justify-center pointer-events-none">
+            <div className="bg-[#1f2429] text-[#f7f6f0] border-[1.5px] border-[#fde047] shadow-[2px_2px_0_#1f2429] rounded-xl sm:rounded-lg px-3 py-1 text-xs font-bold flex items-center gap-2 max-w-[92vw]">
+              <Keyboard className="w-3.5 h-3.5 text-[#fde047] shrink-0" />
+              <span className="font-mono-num text-[#fde047]">
+                {t.nodeNumberPrompt}: #{hud.nodeNumberInput}_
+              </span>
+              <span className="text-[11px] text-[#cbd5e1] hidden sm:inline">
+                ({t.nodeNumberHint})
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Armed Airlift Mode Banner */}
         {!hud.activeWeapon && hud.airMode && (
@@ -727,7 +769,7 @@ export function GameHud({
             const ready = cd <= 0.05 && hud.weaponEnergy >= w.energyCost;
             const fullName = language === 'vi' ? w.nameVi : w.nameEn;
             const desc = language === 'vi' ? w.descVi : w.descEn;
-            const keyHint = `${WEAPON_SHORT_KEYS[idx]}/${idx + 4}`;
+            const keyHint = WEAPON_SHORT_KEYS[idx];
 
             return (
               <button
@@ -996,6 +1038,9 @@ export function GameHud({
             <div className="hidden lg:block surface-hud text-xs text-[#3b444d] font-medium rounded-lg px-3.5 py-2 whitespace-nowrap">
               {hud.inspectedNode ? (
                 <span className="font-mono-num">
+                  <strong className="text-[#2563eb] mr-1">
+                    #{hud.inspectedNode.id}
+                  </strong>
                   <strong className="text-[#1f2429]">
                     {t.nodeNames[hud.inspectedNode.kind]}
                   </strong>{' '}

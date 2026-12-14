@@ -8,7 +8,11 @@ import {
 } from './types';
 import {
   buildArchipelagoTerrain,
+  buildPlanetTerrain,
+  buildSeaTerrain,
   buildSeededRiverTerrain,
+  buildSpaceTerrain,
+  buildUrbanTerrain,
   generateConquestSectors,
   generateExtraCampaignSectors,
   generateExtraRiverSectors,
@@ -2404,7 +2408,7 @@ export const WORLD_SECTORS: CampaignSector[] = [
   ...generateExtraWorldSectors(),
 ];
 
-export const CONQUEST_SECTORS: CampaignSector[] = generateConquestSectors(850);
+export const CONQUEST_SECTORS: CampaignSector[] = generateConquestSectors(1250);
 
 export const ALL_SECTORS: CampaignSector[] = [
   ...CAMPAIGN_SECTORS,
@@ -2449,17 +2453,31 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const rawPreset = config.terrainPreset ?? (config.hasRiver ? 'river' : 'tactical');
   const preset =
     rawPreset === 'auto_flex'
-      ? (['tactical', 'river', 'archipelago', 'all'] as const)[Math.floor(Math.random() * 4)]
+      ? (['tactical', 'urban', 'river', 'sea', 'archipelago', 'space', 'planet', 'all'] as const)[
+          Math.floor(Math.random() * 8)
+        ]
       : rawPreset;
 
   const useRiver = preset === 'river' || preset === 'all';
   const useArchipelago = preset === 'archipelago';
-  const useZones = preset === 'tactical' || preset === 'all' || useArchipelago;
+  const useUrban = preset === 'urban';
+  const useSea = preset === 'sea';
+  const useSpace = preset === 'space';
+  const usePlanet = preset === 'planet';
+  const useZones = preset !== 'plains';
 
   let terrain: MapTerrain | undefined;
   const rng = Math.random;
-  if (useArchipelago) {
+  if (useUrban) {
+    terrain = buildUrbanTerrain(rng, Math.floor(Math.random() * 10));
+  } else if (useSea) {
+    terrain = buildSeaTerrain(rng, Math.floor(Math.random() * 10));
+  } else if (useArchipelago) {
     terrain = buildArchipelagoTerrain(rng, Math.floor(Math.random() * 10));
+  } else if (useSpace) {
+    terrain = buildSpaceTerrain(rng, Math.floor(Math.random() * 10));
+  } else if (usePlanet) {
+    terrain = buildPlanetTerrain(rng, Math.floor(Math.random() * 10));
   } else if (useRiver) {
     terrain = buildSeededRiverTerrain(rng, Math.floor(Math.random() * 10));
   } else if (useZones) {
@@ -2533,7 +2551,13 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     3: [
       { x: 155 + jitter() * 0.4, y: 525 + jitter() * 0.4 },
       { x: 1045 + jitter() * 0.4, y: 525 + jitter() * 0.4 },
-      { x: useRiver || useArchipelago ? 345 : 600, y: 122 },
+      {
+        x:
+          useRiver || useArchipelago || useUrban || useSea || useSpace || usePlanet
+            ? 345
+            : 600,
+        y: 122,
+      },
     ],
     4: [
       { x: 145 + jitter() * 0.4, y: 132 + jitter() * 0.4 },
@@ -2617,7 +2641,8 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     return 'citadel';
   };
 
-  const minSpacing = useArchipelago
+  const hasIslandPlatforms = Boolean(terrain?.landmasses && terrain.landmasses.length > 0);
+  const minSpacing = hasIslandPlatforms
     ? config.mapSize === 'large'
       ? 136
       : 152
@@ -2675,7 +2700,7 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const basePar =
     (config.mapSize === 'small' ? 45 : config.mapSize === 'medium' ? 68 : 92) +
     (config.factionsCount - 2) * 14 +
-    (useRiver || useArchipelago ? 8 : 0) +
+    (useRiver || useArchipelago || useUrban || useSea || useSpace || usePlanet ? 8 : 0) +
     (useZones ? 6 : 0);
 
   return { nodes, parTimeSec: basePar, terrain };

@@ -8,6 +8,7 @@ import {
   Film,
   Flame,
   Hand,
+  Hash,
   Keyboard,
   Map as MapIcon,
   Mountain,
@@ -289,62 +290,111 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 </div>
               </div>
 
-              {/* Dispatch Ratio & Speed */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2">
+              {/* PC Numbered Bases Walkthrough */}
+              <div className="rounded-xl bg-[#eef4ff] border-[1.5px] border-[#2563eb] p-4 space-y-2.5">
+                <div className="flex items-center gap-2 font-bold text-[#1d4ed8] text-xs sm:text-sm">
+                  <Hash className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isVi
+                      ? 'Cách chọn nhà & xuất quân bằng phím số trên PC (1–N)'
+                      : 'How to Command Numbered Bases on PC (1–N)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#1f2429] leading-relaxed">
+                  <div className="rounded-lg bg-[#fcfbf7] border border-[#2563eb]/30 p-2.5">
+                    <strong className="text-[#1d4ed8]">
+                      {isVi ? '1. Bật số thứ tự nhà:' : '1. Toggle Base Numbers:'}
+                    </strong>{' '}
+                    {isVi
+                      ? 'Mỗi căn cứ đều được đánh số (mặc định bật trên PC). Vào nút Bản đồ (góc trên phải) → "Số nhà (PC): Hiện/Ẩn" nếu muốn tắt.'
+                      : 'Every base shows an index tag (enabled by default on PC). Open Map View (top-right) → "Base Numbers (PC)" to toggle.'}
+                  </div>
+                  <div className="rounded-lg bg-[#fcfbf7] border border-[#2563eb]/30 p-2.5">
+                    <strong className="text-[#1d4ed8]">
+                      {isVi ? '2. Chọn & đánh bằng phím số:' : '2. Select & Attack by Number:'}
+                    </strong>{' '}
+                    {isVi
+                      ? 'Bấm số nhà xanh để chọn (vd: 1) → bấm tiếp số mục tiêu (vd: 4) để xuất quân ngay. Với nhà 2 chữ số (vd: 12), gõ 1 rồi 2 rồi bấm Enter hoặc đợi 0.4s.'
+                      : 'Press a blue base number to select it (e.g. 1), then press target number (e.g. 4) to dispatch. For 2 digits (e.g. 12), type 1, 2 then Enter or pause 0.4s.'}
+                  </div>
+                  <div className="rounded-lg bg-[#fcfbf7] border border-[#2563eb]/30 p-2.5">
+                    <strong className="text-[#1d4ed8]">
+                      {isVi ? '3. Đánh tổng lực & Tiếp tế:' : '3. Surge, Rally & Cancel:'}
+                    </strong>{' '}
+                    {isVi
+                      ? 'Nhấn A chọn toàn bộ nhà bạn · giữ Shift + số để ép gửi 100% quân · nhấn L (hoặc Alt + số) để lập tuyến tiếp tế tự động · nhấn Esc bỏ chọn.'
+                      : 'Press A to select all owned bases · hold Shift + number for a 100% surge · press L (or Alt + number) to set an auto-rally · Esc clears selection.'}
+                  </div>
+                  <div className="rounded-lg bg-[#fcfbf7] border border-[#2563eb]/30 p-2.5">
+                    <strong className="text-[#1d4ed8]">
+                      {isVi ? '4. Chọn & bắn Vũ khí (Q–Y):' : '4. Select & Fire Weapons (Q–Y):'}
+                    </strong>{' '}
+                    {isVi
+                      ? 'Nhấn Q–Y để ngắm vũ khí, sau đó bấm chuột hoặc gõ số nhà mục tiêu để bắn chính xác. Nhấn lại phím đó lần 2 (hoặc Shift + Q–Y) để bắn ngay tại trỏ chuột.'
+                      : 'Press Q–Y to arm a weapon, then click or type a base number to strike it directly. Press the key twice (or Shift + Q–Y) to cast at cursor.'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Dispatch Ratio & Full Hotkeys */}
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
+                <div className="lg:col-span-2 rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2">
                   <div className="flex items-center gap-2 font-bold text-[#1f2429] text-xs sm:text-sm">
                     <Swords className="w-4 h-4 text-[#2563eb]" />
-                    <span>{isVi ? 'Tỉ lệ xuất quân (50% · 75% · 100%)' : 'Dispatch Ratio (50% · 75% · 100%)'}</span>
+                    <span>{isVi ? 'Tỉ lệ xuất quân (Z · X · V)' : 'Dispatch Ratio (Z · X · V)'}</span>
                   </div>
                   <ul className="space-y-1.5 text-xs text-[#46505a] leading-relaxed">
                     <li>
-                      <strong className="text-[#1f2429]">50%:</strong>{' '}
+                      <strong className="text-[#1f2429]">50% (Z):</strong>{' '}
                       {isVi
                         ? 'Mặc định cân bằng — luôn giữ lại một nửa quân để thủ nhà.'
                         : 'Balanced default — always leaves half your garrison behind to defend.'}
                     </li>
                     <li>
-                      <strong className="text-[#1f2429]">75%:</strong>{' '}
+                      <strong className="text-[#1f2429]">75% (X):</strong>{' '}
                       {isVi
                         ? 'Ép sân nhanh khi quân địch yếu hoặc đang chiếm nhà trung lập.'
                         : 'Strong push when pressing weak rivals or rushing neutral sectors.'}
                     </li>
                     <li>
-                      <strong className="text-[#1f2429]">100%:</strong>{' '}
+                      <strong className="text-[#1f2429]">100% (V / Shift):</strong>{' '}
                       {isVi
-                        ? 'Dốc toàn lực từ tuyến sau (chỉ nên dùng ở nhà an toàn, tránh hở sườn).'
+                        ? 'Dốc toàn lực từ tuyến sau (tránh dùng ở nhà tiền tuyến dễ bị phản công).'
                         : 'All-in surge from safe rear houses (avoid using on exposed frontlines).'}
                     </li>
                   </ul>
                 </div>
 
-                <div className="rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2">
+                <div className="lg:col-span-3 rounded-xl bg-[#fcfbf7] border border-[#1f2429]/30 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 font-bold text-[#1f2429] text-xs sm:text-sm">
                     <Keyboard className="w-4 h-4 text-[#2563eb]" />
-                    <span>{isVi ? 'Thao tác & Phím tắt nhanh' : 'Quick Actions & Hotkeys'}</span>
+                    <span>{isVi ? 'Bảng Phím Tắt Đầy Đủ (PC)' : 'Complete PC Keyboard Shortcuts'}</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                     {[
-                      ['1 / 2 / 3', isVi ? 'Chọn 50% / 75% / 100%' : 'Set 50% / 75% / 100%'],
-                      ['Q–Y / 4–9', isVi ? 'Nhấn 1 lần ngắm · Nhấn tiếp bắn ngay' : 'Arm Weapon · 2nd Tap Quick-Cast'],
-                      ['A / Tab / L', isVi ? 'Tất cả / Chọn nhà đầy / Tiếp tế' : 'All / Next Ready / Rally'],
+                      ['1–N / Enter', isVi ? 'Chọn nhà hoặc xuất quân tới số N' : 'Select or attack Base #N'],
+                      ['Backspace / Esc', isVi ? 'Xóa số đang gõ / Hủy chọn' : 'Delete digit / Cancel selection'],
+                      ['Shift + số', isVi ? 'Gửi 100% quân tới nhà số đó' : 'Send 100% surge to Base #N'],
+                      ['Alt + số / L', isVi ? 'Đặt tuyến tiếp tế tự động' : 'Set auto-rally supply line'],
+                      ['A / Tab', isVi ? 'Chọn tất cả nhà / Nhảy nhà đầy quân' : 'Select All / Cycle ready base'],
+                      ['U', isVi ? 'Nâng cấp các nhà đang chọn' : 'Upgrade selected bases'],
+                      ['Z / X / V', isVi ? 'Đổi tỉ lệ gửi 50% / 75% / 100%' : 'Set 50% / 75% / 100% ratio'],
+                      ['F / S', isVi ? 'Đổi đội hình / Tốc độ 0.75x–2x' : 'Cycle Formation / Speed 0.75x–2x'],
+                      ['Q / W / E', isVi ? 'Không Kích / EMP / Laser Quỹ Đạo' : 'Airstrike / EMP / Orbital Beam'],
+                      ['R / T / Y', isVi ? 'Nhảy Dù / Bãi Mìn / Giáp & Xung Phong' : 'Paratroop / Mines / Iron Shield'],
                       ['K / G', isVi ? 'Không vận chở quân / Tiêm kích' : 'Airlift Transport / Fighters'],
-                      ['F / S', isVi ? 'Đổi đội hình / Tốc độ 0.75x–2x' : 'Formation / Speed 0.75x–2x'],
-                      ['U / + / -', isVi ? 'Nâng cấp / Thu phóng bản đồ' : 'Upgrade / Map Zoom'],
-                      ['C / 0', isVi ? 'Về căn cứ chính / Toàn cảnh' : 'Focus Home Base / Fit Map'],
-                      ['H', isVi ? 'Ẩn bớt HUD (Chế độ sạch)' : 'Zen Clean Map View'],
-                      ['← ↑ ↓ →', isVi ? 'Di chuyển góc nhìn bản đồ' : 'Pan Camera View'],
-                      [isVi ? 'Kéo nền' : 'Drag Map', isVi ? 'Khoanh vùng chọn nhanh' : 'Marquee Box-Select'],
-                      ['Space / Esc', isVi ? 'Tạm dừng / Hủy chọn' : 'Pause / Cancel Mode'],
+                      ['C / 0 / + -', isVi ? 'Về nhà chính / Toàn cảnh / Thu phóng' : 'Home Base / Fit Map / Zoom'],
+                      ['← ↑ ↓ → / H / M', isVi ? 'Cuộn bản đồ / Ẩn HUD / Tắt bật tiếng' : 'Pan Camera / Zen HUD / Mute'],
+                      ['Space', isVi ? 'Tạm dừng / Tiếp tục trận' : 'Pause / Resume match'],
                     ].map(([k, desc]) => (
                       <div
                         key={k}
                         className="flex items-center justify-between gap-2 rounded-lg bg-[#f2f1ea] px-2.5 py-1.5 border border-[#1f2429]/15"
                       >
-                        <kbd className="font-mono-num font-bold text-[#1f2429] text-[11px]">
+                        <kbd className="font-mono-num font-bold text-[#1f2429] text-[11px] shrink-0">
                           {k}
                         </kbd>
-                        <span className="text-[11px] text-[#525c66] text-right truncate">
+                        <span className="text-[11px] text-[#525c66] text-right">
                           {desc}
                         </span>
                       </div>
@@ -450,13 +500,13 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 <ol className="list-decimal list-inside space-y-1 text-xs sm:text-[13px] text-[#1f2429] leading-relaxed">
                   <li>
                     {isVi
-                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím Q–Y / 4–9).'
-                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press Q–Y / 4–9).'}
+                      ? 'Bước 1: Nhấn chọn vũ khí trên thanh dọc ở mép trái màn hình (hoặc nhấn phím Q, W, E, R, T, Y).'
+                      : 'Step 1: Select a weapon from the vertical left-edge weapon rail (or press Q, W, E, R, T, Y).'}
                   </li>
                   <li>
                     {isVi
-                      ? 'Bước 2: Nhấn chuột/chạm vùng mục tiêu trên bản đồ để bắn — hoặc nhấn lại phím tắt đó lần 2 (hay giữ Shift + phím) để bắn tức thì ngay tại vị trí con trỏ! Nhấn Esc hoặc chuột phải để hủy.'
-                      : 'Step 2: Click/tap the target zone to fire — or press the same hotkey again (or Shift + key) to instant-cast at your cursor! Press Esc or right-click to cancel.'}
+                      ? 'Bước 2: Nhấn chuột/chạm vùng mục tiêu trên bản đồ để bắn — hoặc gõ số nhà mục tiêu, hay nhấn lại phím tắt đó lần 2 (hoặc giữ Shift + phím) để bắn tức thì tại vị trí con trỏ! Nhấn Esc hoặc chuột phải để hủy.'
+                      : 'Step 2: Click/tap the target zone, type a base number, or press the same hotkey again (or Shift + key) to instant-cast at your cursor! Press Esc or right-click to cancel.'}
                   </li>
                   <li>
                     {isVi
@@ -481,10 +531,10 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className="w-8 h-8 rounded-lg border border-[#1f2429] flex items-center justify-center text-white text-xs font-extrabold shrink-0"
+                          className="w-8 h-8 rounded-lg border border-[#1f2429] flex items-center justify-center text-white text-xs font-extrabold font-mono-num shrink-0"
                           style={{ backgroundColor: w.accent }}
                         >
-                          {idx + 4}
+                          {['Q', 'W', 'E', 'R', 'T', 'Y'][idx]}
                         </span>
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[#1f2429] truncate">
@@ -538,12 +588,16 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
               <div className="rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] p-4 space-y-2">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#0369a1]">
                   <Waves className="w-4 h-4 shrink-0" />
-                  <span>{isVi ? 'Địa hình Sông, Biển & Cầu' : 'Rivers, Sea & Bridges'}</span>
+                  <span>
+                    {isVi
+                      ? 'Đô thị · Sông · Biển · Đại dương · Vũ trụ & Hành tinh'
+                      : 'Urban · Sea · Ocean · Space & Exoplanet Bridges'}
+                  </span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Ở các bản đồ Sông & Cầu hoặc Quốc Gia Thế Giới, quân đi qua cầu giữ nguyên 100% tốc độ hành quân. Nếu lội thẳng qua sông hoặc eo biển, tốc độ bị giảm mạnh — hãy chiếm các đầu cầu hoặc dùng Nhảy Dù để vượt sông an toàn.'
-                    : 'On River & World Country maps, marching across bridges maintains 100% speed. Wading directly through water severely slows squads—control bridgeheads early or bypass water with Paratroop Drops.'}
+                    ? 'Trên bản đồ Sông, Đô thị (cầu vượt/kênh), Biển, Đại dương, Trạm Vũ trụ (cầu plasma) và Hành tinh (khe dung nham), quân đi qua cầu giữ 100% tốc độ. Đi xuyên qua nước, khoảng không hoặc dung nham sẽ bị chậm mạnh — hãy chiếm đầu cầu hoặc dùng Không vận (K) / Nhảy Dù (R) để vượt qua.'
+                    : 'Across River, Urban Canal, Coastal Sea, Ocean, Space Orbital Dock (plasma bridges), and Planet Rift maps, crossing bridges keeps 100% march speed. Stepping into water, void, or magma rifts severely slows troops—control bridges or bypass barriers with Airlift (K) or Paratroop Drops (R).'}
                 </p>
               </div>
 

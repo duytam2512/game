@@ -16,6 +16,8 @@ import {
   Shuffle,
   Infinity as InfinityIcon,
   Mountain,
+  Plus,
+  Sparkles,
 } from 'lucide-react';
 import { OrientationPreference } from '../game/deviceProfile';
 import { I18N, formatTime } from '../game/i18n';
@@ -86,16 +88,18 @@ export function CampaignModal({
   const [sortMode, setSortMode] = useState<SectorSortMode>('unfinishedFirst');
   const [flexTerrain, setFlexTerrain] = useState<FlexibleTerrainOption>('original');
   const [endlessSeedOffset, setEndlessSeedOffset] = useState<number>(0);
+  const [endlessBatchLimit, setEndlessBatchLimit] = useState<number>(24);
   const [page, setPage] = useState(1);
 
   const endlessUnlockedFloor = Math.max(1, save.profile.endlessUnlockedFloor ?? 1);
   const endlessBestFloor = Math.max(0, save.profile.endlessBestFloor ?? 0);
+  const endlessTotalDisplayed = Math.max(endlessUnlockedFloor, endlessBatchLimit);
 
   const endlessSectors = useMemo(() => {
     const list: CampaignSector[] = [];
     const endlessFlex: FlexibleTerrainOption =
       flexTerrain === 'original' ? 'auto_flex' : flexTerrain;
-    for (let floor = endlessUnlockedFloor; floor >= 1; floor--) {
+    for (let floor = 1; floor <= endlessTotalDisplayed; floor++) {
       const seed =
         endlessSeedOffset > 0
           ? (((floor * 2654435761) ^ (endlessSeedOffset * 1597334677)) >>> 0)
@@ -103,7 +107,7 @@ export function CampaignModal({
       list.push(generateEndlessSector(floor, seed, endlessFlex));
     }
     return list;
-  }, [endlessUnlockedFloor, endlessSeedOffset, flexTerrain]);
+  }, [endlessTotalDisplayed, endlessSeedOffset, flexTerrain]);
 
   const sectorsByCategory: Record<MapCategory, CampaignSector[]> = {
     campaign: CAMPAIGN_SECTORS,
@@ -136,12 +140,17 @@ export function CampaignModal({
     });
 
     if (category === 'endless' && sortMode === 'unfinishedFirst') {
-      return matched;
+      return [...matched].sort((a, b) => {
+        const aCleared = save.mapRecords[a.id] ? 1 : 0;
+        const bCleared = save.mapRecords[b.id] ? 1 : 0;
+        if (aCleared !== bCleared) return aCleared - bCleared;
+        return a.index - b.index;
+      });
     }
 
     return [...matched].sort((a, b) => {
       if (sortMode === 'index') {
-        return category === 'endless' ? b.index - a.index : a.index - b.index;
+        return a.index - b.index;
       }
       if (sortMode === 'easiest') {
         const dDiff = DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty];
@@ -209,7 +218,7 @@ export function CampaignModal({
 
   const handleLaunchRandom = () => {
     if (category === 'endless') {
-      const randomFloor = 1 + Math.floor(Math.random() * endlessUnlockedFloor);
+      const randomFloor = 1 + Math.floor(Math.random() * Math.max(30, endlessUnlockedFloor + 12));
       const randomSeed = Math.floor(Math.random() * 900000) + 100000;
       const sector = generateEndlessSector(
         randomFloor,
@@ -238,9 +247,9 @@ export function CampaignModal({
   const nextUnclearedInCategory = useMemo(
     () =>
       category === 'endless'
-        ? endlessSectors[0] ?? null
+        ? endlessSectors.find((s) => s.index === endlessUnlockedFloor) ?? endlessSectors[0] ?? null
         : categorySectors.find((s) => !save.mapRecords[s.id]) ?? null,
-    [category, categorySectors, endlessSectors, save.mapRecords]
+    [category, categorySectors, endlessSectors, endlessUnlockedFloor, save.mapRecords]
   );
 
   const theaterMeta: Record<
@@ -258,10 +267,10 @@ export function CampaignModal({
     campaign: {
       bg: 'linear-gradient(125deg, #fbf8ee 0%, #ebe3cc 100%)',
       accent: '#b45309',
-      titleVi: 'Chiến Trường Cổ Điển — 50 Chiến Dịch',
-      titleEn: 'Classic Frontlines — 50 Operations',
-      descVi: 'Từ đồng bằng nắng, thảo nguyên xanh đến cao nguyên tuyết và hẻm núi hoàng hôn.',
-      descEn: 'From sunlit plains and verdant valleys to alpine frost and crimson mesas.',
+      titleVi: 'Chiến Trường Cổ Điển — 70 Chiến Dịch',
+      titleEn: 'Classic Frontlines — 70 Operations',
+      descVi: 'Từ đồng bằng, đô thị, biển, đại dương đến trạm vũ trụ và hành tinh ngoại lai.',
+      descEn: 'From plains, cities, seas, and oceans to deep space and exoplanet battlegrounds.',
       Icon: Map,
     },
     river: {
@@ -285,10 +294,10 @@ export function CampaignModal({
     conquest: {
       bg: 'linear-gradient(125deg, #f3f6fa 0%, #d9e2ec 100%)',
       accent: '#334155',
-      titleVi: 'Đại Chiến Dịch Chinh Phạt — 850 Chiến Trường',
-      titleEn: 'Grand Conquest — 850 Procedural Theaters',
-      descVi: 'Mỗi chiến dịch mang một địa hình, bầu không khí và bố cục căn cứ riêng biệt.',
-      descEn: 'Every sector features distinct terrain hues, weather patterns, and fort layouts.',
+      titleVi: 'Đại Chiến Dịch Chinh Phạt — 1250 Chiến Trường',
+      titleEn: 'Grand Conquest — 1250 Procedural Theaters',
+      descVi: 'Bao gồm đô thị, biển duyên hải, đại dương, vũ trụ, hành tinh, sông núi và cao nguyên.',
+      descEn: 'Spans urban grids, coastal seas, oceans, deep space, exoplanets, rivers, and highlands.',
       Icon: Compass,
     },
     endless: {
@@ -518,9 +527,13 @@ export function CampaignModal({
                 [
                   'original',
                   'auto_flex',
+                  'urban',
                   'river_cross',
+                  'sea',
                   'archipelago',
                   'highland_ridge',
+                  'space',
+                  'planet',
                 ] as FlexibleTerrainOption[]
               )
                 .filter((opt) => (category === 'endless' ? opt !== 'original' : true))
@@ -536,7 +549,13 @@ export function CampaignModal({
                       onClick={() => setFlexTerrain(opt)}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         effectiveSelected
-                          ? 'bg-[#0369a1] text-white border-[#1f2429]'
+                          ? opt === 'space'
+                            ? 'bg-[#0f172a] text-[#e0f2fe] border-[#1f2429]'
+                            : opt === 'planet'
+                              ? 'bg-[#9a3412] text-[#fff7ed] border-[#1f2429]'
+                              : opt === 'urban'
+                                ? 'bg-[#334155] text-white border-[#1f2429]'
+                                : 'bg-[#0369a1] text-white border-[#1f2429]'
                           : 'bg-[#f7f6f0] text-[#4b5560] border-[#1f2429]/25 hover:text-[#1f2429]'
                       }`}
                     >
@@ -547,14 +566,24 @@ export function CampaignModal({
             </div>
 
             {category === 'endless' && (
-              <button
-                type="button"
-                onClick={() => setEndlessSeedOffset((n) => n + 1)}
-                className="btn-ink-paper min-h-[30px] px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3 text-[#b45309]" />
-                <span>{t.endlessRerollSeedBtn}</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEndlessSeedOffset((n) => n + 1)}
+                  className="btn-ink-paper min-h-[30px] px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3 text-[#b45309]" />
+                  <span>{t.endlessRerollSeedBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLaunchRandom}
+                  className="btn-ink-primary min-h-[30px] px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{t.endlessQuickLaunchBtn}</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -588,6 +617,10 @@ export function CampaignModal({
                 <>
                   <span className="text-[#9a3412]">
                     {t.endlessBestFloorLabel}: #{endlessBestFloor}
+                  </span>
+                  <span aria-hidden="true" className="text-[#68737e]">·</span>
+                  <span className="text-[#4b5560]">
+                    {endlessSectors.length} ∞
                   </span>
                   <span aria-hidden="true" className="text-[#68737e]">·</span>
                   {nextUnclearedInCategory && (
@@ -657,6 +690,17 @@ export function CampaignModal({
                 const isCleared = Boolean(record && record.stars > 0);
                 const isThreeStars = Boolean(record && record.stars >= 3);
                 const biomeLabel = language === 'vi' ? biome.nameVi : biome.nameEn;
+                const cardSurface =
+                  biome.id === 'space'
+                    ? 'linear-gradient(160deg, #fcfbf7 0%, #e7eef8 100%)'
+                    : biome.id === 'planet'
+                      ? 'linear-gradient(160deg, #fcfbf7 0%, #f5eae4 100%)'
+                      : `linear-gradient(160deg, #fcfbf7 0%, ${biome.bgInner} 100%)`;
+                const isSpacePreview = biome.id === 'space';
+                const isPlanetPreview = biome.id === 'planet';
+                const isUrbanPreview = biome.id === 'urban';
+                const hasUrbanCanalPreview =
+                  isUrbanPreview && Boolean(sector.terrain?.landmasses?.length);
 
                 return (
                   <button
@@ -664,7 +708,7 @@ export function CampaignModal({
                     type="button"
                     onClick={() => launchResolvedSector(sector)}
                     style={{
-                      background: `linear-gradient(160deg, #fcfbf7 0%, ${biome.bgInner} 100%)`,
+                      background: cardSurface,
                     }}
                     className={`group text-left border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_rgba(31,36,41,0.82)] sm:shadow-[3px_3px_0_rgba(31,36,41,0.82)] hover:shadow-[4px_4px_0_#1f2429] hover:-translate-x-0.5 hover:-translate-y-0.5 rounded-xl sm:rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-150 cursor-pointer ${
                       isThreeStars ? 'opacity-80 hover:opacity-100' : ''
@@ -711,7 +755,9 @@ export function CampaignModal({
                       <div
                         className="relative h-32 sm:h-28 [@media(max-height:500px)]:h-24 w-full rounded-lg sm:rounded-md border border-[#1f2429]/65 mb-2.5 sm:mb-3 overflow-hidden"
                         style={{
-                          background: `radial-gradient(circle at 50% 45%, ${biome.bgInner} 0%, ${biome.bgMid} 60%, ${biome.bgOuter} 100%)`,
+                          background: hasUrbanCanalPreview
+                            ? 'radial-gradient(circle at 50% 45%, #6a9ab0 0%, #4f7d94 60%, #365b6e 100%)'
+                            : `radial-gradient(circle at 50% 45%, ${biome.bgInner} 0%, ${biome.bgMid} 60%, ${biome.bgOuter} 100%)`,
                         }}
                       >
                         <svg
@@ -735,8 +781,8 @@ export function CampaignModal({
                               <path d="M 0 520 Q 300 450 600 520 T 1200 520" />
                             </g>
                           )}
-                          {biome.motif === 'grid' && (
-                            <g fill="none" stroke={biome.inkTint} strokeWidth={4}>
+                          {(biome.motif === 'grid' || (biome.motif === 'city' && !hasUrbanCanalPreview)) && (
+                            <g fill="none" stroke={biome.inkTint} strokeWidth={5}>
                               <line x1={300} y1={0} x2={300} y2={680} />
                               <line x1={600} y1={0} x2={600} y2={680} />
                               <line x1={900} y1={0} x2={900} y2={680} />
@@ -758,22 +804,54 @@ export function CampaignModal({
                               <circle cx={600} cy={340} r={290} />
                             </g>
                           )}
+                          {biome.motif === 'space' && (
+                            <g>
+                              <circle cx={600} cy={340} r={215} fill="none" stroke="rgba(125, 211, 252, 0.22)" strokeWidth={4} strokeDasharray="16 12" />
+                              <circle cx={140} cy={120} r={4} fill="#e0f2fe" />
+                              <circle cx={340} cy={80} r={3} fill="#bae6fd" />
+                              <circle cx={960} cy={130} r={4.5} fill="#7dd3fc" />
+                              <circle cx={1060} cy={520} r={4} fill="#f8fafc" />
+                              <circle cx={210} cy={560} r={3.5} fill="#cbd5e1" />
+                              <circle cx={780} cy={580} r={3} fill="#93c5fd" />
+                            </g>
+                          )}
+                          {biome.motif === 'planet' && (
+                            <g fill="none" stroke="rgba(251, 146, 60, 0.26)" strokeWidth={5}>
+                              <path d="M 80 650 Q 600 480 1120 650" strokeWidth={8} />
+                              <ellipse cx={260} cy={190} rx={110} ry={72} />
+                              <ellipse cx={940} cy={220} rx={125} ry={82} />
+                            </g>
+                          )}
 
-                          {/* Country landmasses as inked raised paper plateaus */}
+                          {/* Landmasses / Urban Blocks / Orbital Decks / Exoplanet Plateaus */}
                           {sector.terrain?.landmasses?.map((land, lIdx) => (
                             <g key={`land-${lIdx}`}>
                               <polygon
                                 transform="translate(0, 14)"
                                 points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                                fill="#b5aa93"
-                                stroke="#1f2429"
+                                fill={
+                                  isSpacePreview
+                                    ? '#162038'
+                                    : isPlanetPreview
+                                      ? '#2b1624'
+                                      : isUrbanPreview
+                                        ? '#94a3b8'
+                                        : '#b5aa93'
+                                }
+                                stroke={isSpacePreview ? '#0f172a' : '#1f2429'}
                                 strokeWidth={6}
                                 strokeLinejoin="round"
                               />
                               <polygon
                                 points={land.points.map((p) => `${p.x},${p.y}`).join(' ')}
                                 fill={land.fill ?? biome.landFill}
-                                stroke="#1f2429"
+                                stroke={
+                                  isSpacePreview
+                                    ? '#38bdf8'
+                                    : isPlanetPreview
+                                      ? '#f97316'
+                                      : '#1f2429'
+                                }
                                 strokeWidth={10}
                                 strokeLinejoin="round"
                               />
@@ -810,13 +888,19 @@ export function CampaignModal({
                             );
                           })}
 
-                          {/* Hand-inked Rivers */}
+                          {/* Hand-inked Rivers / Canals / Plasma Rifts / Magma Rifts */}
                           {sector.terrain?.rivers?.map((river, rIdx) => (
                             <g key={`river-${rIdx}`}>
                               <polyline
                                 points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
                                 fill="none"
-                                stroke="#1f2429"
+                                stroke={
+                                  isPlanetPreview
+                                    ? '#1a0a10'
+                                    : isSpacePreview
+                                      ? '#020617'
+                                      : '#1f2429'
+                                }
                                 strokeWidth={river.width + 12}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -824,7 +908,15 @@ export function CampaignModal({
                               <polyline
                                 points={river.points.map((p) => `${p.x},${p.y}`).join(' ')}
                                 fill="none"
-                                stroke="#7cbcd6"
+                                stroke={
+                                  isPlanetPreview
+                                    ? '#fb923c'
+                                    : isSpacePreview
+                                      ? '#38bdf8'
+                                      : isUrbanPreview
+                                        ? '#679bb3'
+                                        : '#7cbcd6'
+                                }
                                 strokeWidth={river.width * 0.88}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -832,7 +924,7 @@ export function CampaignModal({
                             </g>
                           ))}
 
-                          {/* Timber Ink Bridges */}
+                          {/* Biome-Matched Bridges */}
                           {sector.terrain?.bridges?.map((br, bIdx) => (
                             <line
                               key={`bridge-${bIdx}`}
@@ -840,7 +932,15 @@ export function CampaignModal({
                               y1={br.y1}
                               x2={br.x2}
                               y2={br.y2}
-                              stroke="#d1984d"
+                              stroke={
+                                isSpacePreview
+                                  ? '#38bdf8'
+                                  : isPlanetPreview
+                                    ? '#f97316'
+                                    : isUrbanPreview
+                                      ? '#64748b'
+                                      : '#d1984d'
+                              }
                               strokeWidth={(br.width ?? 28) * 0.72}
                               strokeLinecap="butt"
                             />
@@ -949,30 +1049,48 @@ export function CampaignModal({
             </div>
           )}
 
-          {/* Bottom Pagination Bar for fast mobile navigation */}
-          {totalPages > 1 && (
-            <div className="mt-5 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>{language === 'vi' ? 'Trước' : 'Prev'}</span>
-              </button>
-              <span className="font-mono-num text-xs font-bold text-[#1f2429] px-2">
-                {language === 'vi' ? 'Trang' : 'Page'} {safePage} / {totalPages} ({filteredSectors.length})
-              </span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-              >
-                <span>{language === 'vi' ? 'Sau' : 'Next'}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+          {/* Bottom Pagination & Infinite Endless Generator Bar */}
+          {(totalPages > 1 || category === 'endless') && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {totalPages > 1 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>{language === 'vi' ? 'Trước' : 'Prev'}</span>
+                  </button>
+                  <span className="font-mono-num text-xs font-bold text-[#1f2429] px-2">
+                    {language === 'vi' ? 'Trang' : 'Page'} {safePage} / {totalPages} ({filteredSectors.length})
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="btn-ink-paper min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>{language === 'vi' ? 'Sau' : 'Next'}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+
+              {category === 'endless' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEndlessBatchLimit((c) => c + 24);
+                    setPage((p) => p + 1);
+                  }}
+                  className="btn-ink-primary min-h-[38px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t.endlessLoadMoreBtn}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

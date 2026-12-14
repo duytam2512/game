@@ -376,8 +376,18 @@ export interface TerrainZone {
   angle: number;
 }
 
+export type MapTerrainTheme =
+  | 'tactical'
+  | 'river'
+  | 'urban'
+  | 'sea'
+  | 'ocean'
+  | 'space'
+  | 'planet';
+
 export interface MapTerrain {
-  theme: 'tactical' | 'river' | 'ocean';
+  theme: MapTerrainTheme;
+  biome?: BattlefieldBiomeId;
   landmasses?: LandmassPolygon[];
   rivers?: RiverPath[];
   bridges?: BridgeSegment[];
@@ -390,9 +400,13 @@ export type MapCategory = 'campaign' | 'river' | 'world' | 'conquest' | 'endless
 export type FlexibleTerrainOption =
   | 'original'
   | 'auto_flex'
+  | 'urban'
   | 'river_cross'
+  | 'sea'
   | 'archipelago'
-  | 'highland_ridge';
+  | 'highland_ridge'
+  | 'space'
+  | 'planet';
 
 export type BattlefieldBiomeId =
   | 'parchment'
@@ -401,8 +415,12 @@ export type BattlefieldBiomeId =
   | 'desert'
   | 'dusk'
   | 'steel'
+  | 'urban'
+  | 'sea'
   | 'ocean'
-  | 'lagoon';
+  | 'lagoon'
+  | 'space'
+  | 'planet';
 
 export interface BattlefieldBiomeDef {
   id: BattlefieldBiomeId;
@@ -414,7 +432,8 @@ export interface BattlefieldBiomeDef {
   accent: string;
   inkTint: string;
   landFill: string;
-  motif: 'rings' | 'contours' | 'dunes' | 'grid' | 'waves';
+  motif: 'rings' | 'contours' | 'dunes' | 'grid' | 'waves' | 'city' | 'space' | 'planet';
+  isDark?: boolean;
 }
 
 export const BATTLEFIELD_BIOMES: Record<BattlefieldBiomeId, BattlefieldBiomeDef> = {
@@ -490,15 +509,39 @@ export const BATTLEFIELD_BIOMES: Record<BattlefieldBiomeId, BattlefieldBiomeDef>
     landFill: '#f1f5f9',
     motif: 'grid',
   },
+  urban: {
+    id: 'urban',
+    nameEn: 'Metro Grid',
+    nameVi: 'Đô Thị Hiện Đại',
+    bgInner: '#edf0f4',
+    bgMid: '#d9e0e8',
+    bgOuter: '#bcc6d2',
+    accent: '#334155',
+    inkTint: 'rgba(30, 41, 59, 0.16)',
+    landFill: '#f4f6f8',
+    motif: 'city',
+  },
+  sea: {
+    id: 'sea',
+    nameEn: 'Coastal Sea',
+    nameVi: 'Biển Duyên Hải',
+    bgInner: '#98dce6',
+    bgMid: '#63b8c9',
+    bgOuter: '#35849c',
+    accent: '#0284c7',
+    inkTint: 'rgba(14, 58, 76, 0.14)',
+    landFill: '#f5efdc',
+    motif: 'waves',
+  },
   ocean: {
     id: 'ocean',
-    nameEn: 'Cerulean Sea',
-    nameVi: 'Đại Dương Xanh',
-    bgInner: '#a3cee0',
-    bgMid: '#78aec7',
-    bgOuter: '#4e83a1',
+    nameEn: 'Deep Ocean',
+    nameVi: 'Đại Dương Sâu',
+    bgInner: '#7cb8d4',
+    bgMid: '#4c8bab',
+    bgOuter: '#27597a',
     accent: '#0369a1',
-    inkTint: 'rgba(19, 41, 61, 0.13)',
+    inkTint: 'rgba(14, 34, 54, 0.16)',
     landFill: '#f3efe2',
     motif: 'waves',
   },
@@ -514,6 +557,32 @@ export const BATTLEFIELD_BIOMES: Record<BattlefieldBiomeId, BattlefieldBiomeDef>
     landFill: '#f4f2e8',
     motif: 'waves',
   },
+  space: {
+    id: 'space',
+    nameEn: 'Deep Space',
+    nameVi: 'Vũ Trụ Thẳm',
+    bgInner: '#131d3d',
+    bgMid: '#0a1026',
+    bgOuter: '#050814',
+    accent: '#0284c7',
+    inkTint: 'rgba(148, 197, 255, 0.16)',
+    landFill: '#24314f',
+    motif: 'space',
+    isDark: true,
+  },
+  planet: {
+    id: 'planet',
+    nameEn: 'Exoplanet Surface',
+    nameVi: 'Hành Tinh Xa Lạ',
+    bgInner: '#341e33',
+    bgMid: '#211224',
+    bgOuter: '#120816',
+    accent: '#ea580c',
+    inkTint: 'rgba(253, 186, 116, 0.16)',
+    landFill: '#4d2f44',
+    motif: 'planet',
+    isDark: true,
+  },
 };
 
 export function getBattlefieldBiome(input?: {
@@ -524,6 +593,10 @@ export function getBattlefieldBiome(input?: {
 }): BattlefieldBiomeDef {
   if (!input) return BATTLEFIELD_BIOMES.parchment;
 
+  if (input.terrain?.biome && BATTLEFIELD_BIOMES[input.terrain.biome]) {
+    return BATTLEFIELD_BIOMES[input.terrain.biome];
+  }
+
   let hash = input.index ?? 0;
   if (input.sectorId) {
     for (let i = 0; i < input.sectorId.length; i++) {
@@ -531,7 +604,12 @@ export function getBattlefieldBiome(input?: {
     }
   }
 
-  if (input.terrain?.theme === 'ocean') {
+  const theme = input.terrain?.theme;
+  if (theme === 'urban') return BATTLEFIELD_BIOMES.urban;
+  if (theme === 'sea') return BATTLEFIELD_BIOMES.sea;
+  if (theme === 'space') return BATTLEFIELD_BIOMES.space;
+  if (theme === 'planet') return BATTLEFIELD_BIOMES.planet;
+  if (theme === 'ocean') {
     return hash % 3 === 1 ? BATTLEFIELD_BIOMES.lagoon : BATTLEFIELD_BIOMES.ocean;
   }
 
@@ -822,8 +900,12 @@ export type SkirmishTerrainPreset =
   | 'auto_flex'
   | 'plains'
   | 'tactical'
+  | 'urban'
   | 'river'
+  | 'sea'
   | 'archipelago'
+  | 'space'
+  | 'planet'
   | 'all';
 
 export interface SkirmishConfig {
@@ -1018,7 +1100,10 @@ export interface HudSnapshot {
   isPortraitRotated: boolean;
   overdriveSec: number;
   supplyCrateCount: number;
+  nodeNumberInput?: string;
+  showNodeNumbers?: boolean;
   inspectedNode: {
+    id: number;
     kind: NodeKind;
     level: 1 | 2 | 3;
     units: number;

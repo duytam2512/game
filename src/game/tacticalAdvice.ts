@@ -18,7 +18,10 @@ export function getTacticalAdvice(
   const theme = terrain?.theme ?? 'tactical';
   const hasRivers = Boolean(terrain?.rivers && terrain.rivers.length > 0);
   const hasBridges = Boolean(terrain?.bridges && terrain.bridges.length > 0);
-  const isWorldCountry = Boolean(terrain?.countryCode || theme === 'ocean');
+  const isWorldCountry = Boolean(terrain?.countryCode || theme === 'ocean' || theme === 'sea');
+  const isUrban = theme === 'urban';
+  const isSpace = theme === 'space';
+  const isPlanet = theme === 'planet';
   const nodes = sector?.nodes ?? [];
   const hasArtillery = nodes.some((n) => n.kind === 'artillery');
   const hasForge = nodes.some((n) => n.kind === 'forge');
@@ -28,17 +31,33 @@ export function getTacticalAdvice(
 
   const isVi = language === 'vi';
 
-  const terrainTag = isWorldCountry
+  const terrainTag = isSpace
     ? isVi
-      ? 'Bản Đồ Quốc Gia / Biển'
-      : 'World Country / Sea'
-    : hasRivers || theme === 'river'
+      ? 'Chiến Trường Vũ Trụ'
+      : 'Outer Space Orbit'
+    : isPlanet
       ? isVi
-        ? 'Địa Hình Sông & Cầu'
-        : 'River & Bridges'
-      : isVi
-        ? 'Đồng Bằng Chiến Thuật'
-        : 'Open Tactical Plains';
+        ? 'Hành Tinh Ngoại Lai'
+        : 'Exoplanet Surface'
+      : isUrban
+        ? isVi
+          ? 'Đô Thị & Cầu Vượt'
+          : 'Urban & Metro Grid'
+        : isWorldCountry
+          ? isVi
+            ? theme === 'sea'
+              ? 'Biển & Đảo Chiến Lược'
+              : 'Bản Đồ Quốc Gia / Đại Dương'
+            : theme === 'sea'
+              ? 'Coastal Sea & Reefs'
+              : 'World Country / Ocean'
+          : hasRivers || theme === 'river'
+            ? isVi
+              ? 'Địa Hình Sông & Cầu'
+              : 'River & Bridges'
+            : isVi
+              ? 'Đồng Bằng Chiến Thuật'
+              : 'Open Tactical Plains';
 
   const difficultyLabels = {
     easy: isVi ? 'AI Dễ' : 'Easy AI',
@@ -50,7 +69,13 @@ export function getTacticalAdvice(
   const tips: string[] = [];
 
   // 1. Terrain-specific advice
-  if (isWorldCountry) {
+  if (isSpace || isPlanet || isUrban) {
+    tips.push(
+      isVi
+        ? 'Chiếm các cứ điểm gác đầu cầu vượt / cầu năng lượng trước để giữ 100% tốc độ tiến quân và tránh đi xuyên qua khe nứt cản địa hình.'
+        : 'Control bases guarding overpass and energy bridges to march at full speed and bypass terrain hazards.'
+    );
+  } else if (isWorldCountry) {
     if (hasBridges) {
       tips.push(
         isVi

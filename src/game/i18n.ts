@@ -224,6 +224,9 @@ export interface Translations {
   endlessPlayFloorBtn: string;
   endlessRerollSeedBtn: string;
   endlessFloorLabel: string;
+  endlessLoadMoreBtn: string;
+  endlessQuickLaunchBtn: string;
+  endlessSeedTag: string;
   audioSettingsBtn: string;
   audioSettingsTitle: string;
   sfxToggleLabel: string;
@@ -231,6 +234,10 @@ export interface Translations {
   speechToggleLabel: string;
   audioOnTag: string;
   audioOffTag: string;
+  nodeNumberPrompt: string;
+  nodeNumberHint: string;
+  nodeNumbersOn: string;
+  nodeNumbersOff: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -239,7 +246,7 @@ export const I18N: Record<Language, Translations> = {
     playCampaign: 'Chơi Chiến Dịch',
     quickSkirmish: 'Đấu Nhanh AI',
     leaderboards: 'Bảng Xếp Hạng',
-    controlsHint: 'Kéo điểm để điều quân · Kéo nối nhiều điểm để tổng công · Nhấp đúp nâng cấp · A Chọn tất cả · Space Tạm dừng',
+    controlsHint: 'Kéo điểm hoặc bấm số nhà 1–N để điều quân · Z/X/V Tỉ lệ · Q–Y Vũ khí · A Chọn tất cả · U Nâng cấp · Space Tạm dừng',
     controlsHintMobile: 'Chạm & kéo để xuất quân · Vuốt qua nhiều nhà để tổng công · Chạm 2 lần nâng nhà',
     offlineRank: 'Hạng',
     winRate: 'Tỉ lệ thắng',
@@ -372,10 +379,10 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Nâng cấp',
     maxLevel: 'Tối đa',
     levelLabel: 'Cấp',
-    tabClassic: 'Chiến Dịch (50)',
+    tabClassic: 'Chiến Dịch (70)',
     tabRiver: 'Sông & Cầu (50)',
     tabWorld: 'Thế Giới (50)',
-    tabConquest: '1000 Map (850)',
+    tabConquest: 'Chinh Phạt (1250)',
     tabEndless: 'Vô Tận ∞',
     riverToggle: 'Địa hình sông & cầu',
     riverOn: 'Có sông & cầu',
@@ -458,13 +465,17 @@ export const I18N: Record<Language, Translations> = {
       forest: 'Giảm 58% sát thương đạn pháo & không kích · hành quân 0.86x',
       marsh: 'Bùn lầy làm chậm mạnh tốc độ hành quân (0.64x) — nên dùng Không vận bay qua',
     },
-    skirmishTerrainLabel: 'Địa hình linh hoạt & Sông ngòi',
+    skirmishTerrainLabel: 'Địa hình linh hoạt & Môi trường',
     skirmishTerrains: {
       auto_flex: 'Linh hoạt (Tự biến hóa)',
       plains: 'Đồng bằng thoáng',
       tactical: 'Núi, Rừng & Đầm lầy',
+      urban: 'Đô thị & Đại lộ',
       river: 'Sông & Cầu biến thể',
-      archipelago: 'Quần đảo & Eo biển',
+      sea: 'Biển duyên hải',
+      archipelago: 'Đại dương & Quần đảo',
+      space: 'Vũ trụ & Trạm quỹ đạo',
+      planet: 'Hành tinh ngoại lai',
       all: 'Tổng hợp (Sông + Địa hình)',
     },
     mapViewBtn: 'Bản đồ',
@@ -523,17 +534,24 @@ export const I18N: Record<Language, Translations> = {
     flexTerrainOptions: {
       original: 'Gốc mặc định',
       auto_flex: 'Ngẫu nhiên linh hoạt',
+      urban: 'Đô thị',
       river_cross: 'Sông & Cầu',
-      archipelago: 'Đảo & Eo biển',
+      sea: 'Biển',
+      archipelago: 'Đại dương',
       highland_ridge: 'Cao nguyên & Rừng',
+      space: 'Vũ trụ',
+      planet: 'Hành tinh',
     },
-    endlessBannerTitle: 'Bản Đồ Vô Tận ∞ — Tầng Tiến Cấp Không Giới Hạn',
-    endlessBannerDesc: 'Mỗi tầng tự sinh bản đồ, địa hình sông/đảo/cao nguyên và độ khó tăng dần vô hạn.',
+    endlessBannerTitle: 'Bản Đồ Vô Tận ∞ — Khám Phá Không Giới Hạn',
+    endlessBannerDesc: 'Tự sinh vô hạn bản đồ Đô thị, Biển, Đại dương, Vũ trụ, Hành tinh và Sông núi theo seed tùy biến.',
     endlessBestFloorLabel: 'Kỷ lục tầng',
     endlessNextFloorBtn: 'Tầng Tiếp Theo',
     endlessPlayFloorBtn: 'Chinh Phục Tầng',
-    endlessRerollSeedBtn: 'Đổi Seed Map',
+    endlessRerollSeedBtn: 'Tạo Seed Mới ∞',
     endlessFloorLabel: 'Tầng',
+    endlessLoadMoreBtn: 'Sinh thêm 24 map vô tận',
+    endlessQuickLaunchBtn: 'Chơi ngay map vô tận',
+    endlessSeedTag: 'Seed ngẫu nhiên',
     audioSettingsBtn: 'Âm thanh',
     audioSettingsTitle: 'Cài Đặt Âm Thanh',
     sfxToggleLabel: 'Hiệu ứng (SFX)',
@@ -541,13 +559,17 @@ export const I18N: Record<Language, Translations> = {
     speechToggleLabel: 'Lời nói (Radio)',
     audioOnTag: 'Bật',
     audioOffTag: 'Tắt',
+    nodeNumberPrompt: 'Chọn nhà số',
+    nodeNumberHint: 'Enter xác nhận · Backspace xóa · Esc hủy',
+    nodeNumbersOn: 'Số nhà (PC): Hiện',
+    nodeNumbersOff: 'Số nhà (PC): Ẩn',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
     playCampaign: 'Play Campaign',
     quickSkirmish: 'Quick Skirmish',
     leaderboards: 'Leaderboards',
-    controlsHint: 'Drag to dispatch · Sweep nodes to chain-attack · Double-click to upgrade · A Select All · Space Pause',
+    controlsHint: 'Drag nodes or press base numbers 1–N to command · Z/X/V Ratio · Q–Y Weapons · A All · U Upgrade · Space Pause',
     controlsHintMobile: 'Touch & drag to attack · Sweep houses to chain-send · Double-tap to upgrade',
     offlineRank: 'Rank',
     winRate: 'Win Rate',
@@ -680,10 +702,10 @@ export const I18N: Record<Language, Translations> = {
     upgradeBtn: 'Upgrade',
     maxLevel: 'Maxed',
     levelLabel: 'Lv',
-    tabClassic: 'Campaign (50)',
+    tabClassic: 'Campaign (70)',
     tabRiver: 'River Maps (50)',
     tabWorld: 'World Countries (50)',
-    tabConquest: '1000 Maps (850)',
+    tabConquest: 'Conquest (1250)',
     tabEndless: 'Endless ∞',
     riverToggle: 'River & Bridges',
     riverOn: 'River & Bridges',
@@ -766,13 +788,17 @@ export const I18N: Record<Language, Translations> = {
       forest: 'Absorbs 58% splash damage from shells & airstrikes · march 0.86x',
       marsh: 'Deep mud slows ground march (0.64x) — fly over with Airlift',
     },
-    skirmishTerrainLabel: 'Flexible Battlefield Terrain',
+    skirmishTerrainLabel: 'Flexible Terrain & Environment',
     skirmishTerrains: {
       auto_flex: 'Flexible (Dynamic Mix)',
       plains: 'Open Plains',
       tactical: 'Highlands, Forest & Marsh',
+      urban: 'Urban & Metro Grid',
       river: 'Varied Rivers & Bridges',
-      archipelago: 'Archipelago & Straits',
+      sea: 'Coastal Sea',
+      archipelago: 'Deep Ocean Archipelago',
+      space: 'Outer Space & Orbit',
+      planet: 'Exoplanet Surface',
       all: 'Combined (Rivers + Terrain)',
     },
     mapViewBtn: 'Map View',
@@ -831,17 +857,24 @@ export const I18N: Record<Language, Translations> = {
     flexTerrainOptions: {
       original: 'Original Map',
       auto_flex: 'Auto Flexible Mix',
+      urban: 'Urban',
       river_cross: 'Rivers & Bridges',
-      archipelago: 'Islands & Straits',
+      sea: 'Coastal Sea',
+      archipelago: 'Deep Ocean',
       highland_ridge: 'Highlands & Forest',
+      space: 'Outer Space',
+      planet: 'Planet',
     },
-    endlessBannerTitle: 'Endless Frontier ∞ — Infinite Procedural Sectors',
-    endlessBannerDesc: 'Every floor shifts terrain geometry, water channels, and scaling enemy strength forever.',
+    endlessBannerTitle: 'Endless Frontier ∞ — Unlimited Procedural Worlds',
+    endlessBannerDesc: 'Generates infinite Urban, Sea, Ocean, Space, Planet, and River sectors from live seeds.',
     endlessBestFloorLabel: 'Best Floor',
     endlessNextFloorBtn: 'Next Endless Floor',
     endlessPlayFloorBtn: 'Challenge Floor',
-    endlessRerollSeedBtn: 'Reroll Seed',
+    endlessRerollSeedBtn: 'New Seed Mix ∞',
     endlessFloorLabel: 'Floor',
+    endlessLoadMoreBtn: 'Generate +24 Infinite Maps',
+    endlessQuickLaunchBtn: 'Play Random Endless',
+    endlessSeedTag: 'Live Seed',
     audioSettingsBtn: 'Audio',
     audioSettingsTitle: 'Audio Settings',
     sfxToggleLabel: 'Effects (SFX)',
@@ -849,6 +882,10 @@ export const I18N: Record<Language, Translations> = {
     speechToggleLabel: 'Radio Speech',
     audioOnTag: 'On',
     audioOffTag: 'Off',
+    nodeNumberPrompt: 'Target Base',
+    nodeNumberHint: 'Enter confirm · Backspace edit · Esc clear',
+    nodeNumbersOn: 'Base Numbers: On',
+    nodeNumbersOff: 'Base Numbers: Off',
   },
 };
 

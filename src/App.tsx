@@ -85,6 +85,8 @@ const DEFAULT_HUD: HudSnapshot = {
   isPortraitRotated: false,
   overdriveSec: 0,
   supplyCrateCount: 0,
+  nodeNumberInput: '',
+  showNodeNumbers: true,
   inspectedNode: null,
 };
 
@@ -300,27 +302,43 @@ export default function App() {
       const presetEn =
         preset === 'all'
           ? ' · Combined'
-          : preset === 'river'
-            ? ' · River'
-            : preset === 'archipelago'
-              ? ' · Archipelago'
-              : preset === 'auto_flex'
-                ? ' · Flexible'
-                : preset === 'tactical'
-                  ? ' · Highlands'
-                  : '';
+          : preset === 'urban'
+            ? ' · Urban'
+            : preset === 'sea'
+              ? ' · Sea'
+              : preset === 'river'
+                ? ' · River'
+                : preset === 'archipelago'
+                  ? ' · Ocean'
+                  : preset === 'space'
+                    ? ' · Space'
+                    : preset === 'planet'
+                      ? ' · Planet'
+                      : preset === 'auto_flex'
+                        ? ' · Flexible'
+                        : preset === 'tactical'
+                          ? ' · Highlands'
+                          : '';
       const presetVi =
         preset === 'all'
           ? ' · Tổng hợp'
-          : preset === 'river'
-            ? ' · Sông'
-            : preset === 'archipelago'
-              ? ' · Quần đảo'
-              : preset === 'auto_flex'
-                ? ' · Linh hoạt'
-                : preset === 'tactical'
-                  ? ' · Địa hình'
-                  : '';
+          : preset === 'urban'
+            ? ' · Đô thị'
+            : preset === 'sea'
+              ? ' · Biển'
+              : preset === 'river'
+                ? ' · Sông'
+                : preset === 'archipelago'
+                  ? ' · Đại dương'
+                  : preset === 'space'
+                    ? ' · Vũ trụ'
+                    : preset === 'planet'
+                      ? ' · Hành tinh'
+                      : preset === 'auto_flex'
+                        ? ' · Linh hoạt'
+                        : preset === 'tactical'
+                          ? ' · Địa hình'
+                          : '';
       const meta: ActiveMatchMeta = {
         mode: 'skirmish',
         sectorId: `skirmish-${cfg.factionsCount}p-${cfg.mapSize}-${cfg.mapStyle}-${preset}`,
@@ -613,6 +631,9 @@ export default function App() {
           setOverlay('none');
           return;
         }
+        if (screen === 'PLAYING' && engineRef.current?.clearPendingNumberInput()) {
+          return;
+        }
         if (screen === 'PLAYING' && hud.activeWeapon) {
           engineRef.current?.setActiveWeapon(null);
           return;
@@ -651,23 +672,23 @@ export default function App() {
         if (e.key === ' ') {
           e.preventDefault();
           handleTogglePause();
-        } else if (e.key === '1') {
+        } else if (lower === 'z' && !e.ctrlKey && !e.metaKey) {
           handleChangeRatio(0.5);
-        } else if (e.key === '2') {
+        } else if (lower === 'x' && !e.ctrlKey && !e.metaKey) {
           handleChangeRatio(0.75);
-        } else if (e.key === '3') {
+        } else if (lower === 'v' && !e.ctrlKey && !e.metaKey) {
           handleChangeRatio(1);
-        } else if (screen === 'PLAYING' && (e.key === '4' || lower === 'q')) {
+        } else if (screen === 'PLAYING' && lower === 'q' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('airstrike', e.shiftKey);
-        } else if (screen === 'PLAYING' && (e.key === '5' || lower === 'w')) {
+        } else if (screen === 'PLAYING' && lower === 'w' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('emp', e.shiftKey);
-        } else if (screen === 'PLAYING' && (e.key === '6' || lower === 'e')) {
+        } else if (screen === 'PLAYING' && lower === 'e' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('orbital', e.shiftKey);
-        } else if (screen === 'PLAYING' && (e.key === '7' || lower === 'r')) {
+        } else if (screen === 'PLAYING' && lower === 'r' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('paratroop', e.shiftKey);
-        } else if (screen === 'PLAYING' && (e.key === '8' || lower === 't')) {
+        } else if (screen === 'PLAYING' && lower === 't' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('minefield', e.shiftKey);
-        } else if (screen === 'PLAYING' && (e.key === '9' || lower === 'y')) {
+        } else if (screen === 'PLAYING' && lower === 'y' && !e.ctrlKey && !e.metaKey) {
           engineRef.current?.triggerWeaponHotkey('frenzy', e.shiftKey);
         } else if (lower === 's') {
           handleToggleSpeed();
@@ -794,6 +815,7 @@ export default function App() {
           }
           onRotateMap={() => engineRef.current?.toggleMatchOrientation()}
           onFocusHome={() => engineRef.current?.focusPlayerHome()}
+          onToggleNodeNumbers={() => engineRef.current?.toggleShowNodeNumbers()}
           onSelectWeapon={(w: WeaponId) => {
             audio.playClick();
             engineRef.current?.setActiveWeapon(w);
