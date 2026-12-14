@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Swords, Waves, Mountain, Zap, Package } from 'lucide-react';
+import { X, Swords, Waves, Mountain, Zap, Package, Shuffle, Globe, Compass } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { Difficulty, Language, MapSize, MapStyle, SkirmishConfig, SkirmishTerrainPreset } from '../game/types';
 
@@ -152,10 +152,11 @@ export function SkirmishModal({
             <label className="block text-xs font-bold text-[#1f2429] mb-2">
               {t.skirmishTerrainLabel}
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['plains', 'tactical', 'river', 'all'] as SkirmishTerrainPreset[]).map((preset) => {
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {(['auto_flex', 'tactical', 'river', 'archipelago', 'all', 'plains'] as SkirmishTerrainPreset[]).map((preset) => {
                 const selected = activePreset === preset;
-                const isRiverLike = preset === 'river' || preset === 'all';
+                const isWaterLike =
+                  preset === 'river' || preset === 'all' || preset === 'archipelago';
                 return (
                   <button
                     key={preset}
@@ -164,19 +165,27 @@ export function SkirmishModal({
                       setConfig((c) => ({
                         ...c,
                         terrainPreset: preset,
-                        hasRiver: isRiverLike,
+                        hasRiver: isWaterLike,
                       }))
                     }
-                    className={`min-h-[44px] px-2.5 rounded-lg text-[11px] sm:text-xs font-bold border-[1.5px] flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] px-2.5 rounded-lg text-[11px] font-bold border-[1.5px] flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       selected
-                        ? isRiverLike
+                        ? isWaterLike
                           ? 'bg-[#2563eb] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
-                          : 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
+                          : preset === 'auto_flex'
+                            ? 'bg-[#b45309] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429]'
+                            : 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee] shadow-[2px_2px_0_#2563eb]'
                         : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
                     }`}
                   >
-                    {isRiverLike ? (
+                    {preset === 'auto_flex' ? (
+                      <Shuffle className="w-3.5 h-3.5 shrink-0" />
+                    ) : preset === 'archipelago' ? (
+                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                    ) : preset === 'river' ? (
                       <Waves className="w-3.5 h-3.5 shrink-0" />
+                    ) : preset === 'all' ? (
+                      <Compass className="w-3.5 h-3.5 shrink-0" />
                     ) : preset === 'tactical' ? (
                       <Mountain className="w-3.5 h-3.5 shrink-0" />
                     ) : null}

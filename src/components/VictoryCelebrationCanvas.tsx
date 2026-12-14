@@ -4,6 +4,7 @@ import { TeamColorDef } from '../game/types';
 interface VictoryCelebrationCanvasProps {
   teamVis: TeamColorDef;
   activeKey: string;
+  batterySaver?: boolean;
 }
 
 interface FireworkRocket {
@@ -77,6 +78,7 @@ function buildTeamPalette(teamVis: TeamColorDef): {
 export function VictoryCelebrationCanvas({
   teamVis,
   activeKey,
+  batterySaver = false,
 }: VictoryCelebrationCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -99,14 +101,22 @@ export function VictoryCelebrationCanvas({
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const isMobileTouch =
+      typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resolveDpr = () => {
+      const raw = window.devicePixelRatio || 1;
+      if (batterySaver) return Math.min(raw, 1.15);
+      if (width < 768 || isMobileTouch) return Math.min(raw, 1.5);
+      return Math.min(raw, 2);
+    };
+    let dpr = resolveDpr();
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = resolveDpr();
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
@@ -293,10 +303,12 @@ export function VictoryCelebrationCanvas({
 
     // Immediate opening celebratory bursts + corner team confetti
     const compact = width < 640;
-    spawnBurst(width * 0.2, height * 0.2, compact ? 0.85 : 1.05);
-    spawnBurst(width * 0.8, height * 0.22, compact ? 0.85 : 1.05);
-    fireConfettiCannon('left', compact ? 26 : 36);
-    fireConfettiCannon('right', compact ? 26 : 36);
+    const burstScale = batterySaver ? (compact ? 0.56 : 0.68) : compact ? 0.78 : 1.05;
+    const cannonMult = batterySaver ? 0.52 : compact ? 0.75 : 1;
+    spawnBurst(width * 0.2, height * 0.2, burstScale);
+    spawnBurst(width * 0.8, height * 0.22, burstScale);
+    fireConfettiCannon('left', Math.round((compact ? 24 : 36) * cannonMult));
+    fireConfettiCannon('right', Math.round((compact ? 24 : 36) * cannonMult));
 
     const schedule: { at: number; fired: boolean; action: () => void }[] = [
       { at: 0.22, fired: false, action: () => launchRocket('center') },
@@ -306,8 +318,8 @@ export function VictoryCelebrationCanvas({
         at: 1.45,
         fired: false,
         action: () => {
-          fireConfettiCannon('left', compact ? 18 : 26);
-          fireConfettiCannon('right', compact ? 18 : 26);
+          fireConfettiCannon('left', Math.round((compact ? 18 : 26) * cannonMult));
+          fireConfettiCannon('right', Math.round((compact ? 18 : 26) * cannonMult));
         },
       },
       { at: 1.9, fired: false, action: () => launchRocket('left') },
@@ -322,10 +334,22 @@ export function VictoryCelebrationCanvas({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawAt = 0;
     let elapsed = 0;
+    let destroyed = false;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      if (destroyed || (typeof document !== 'undefined' && document.hidden)) {
+        rafId = 0;
+        return;
+      }
+      const minFrameMs = batterySaver ? 32 : compact || isMobileTouch ? 15.6 : 0;
+      if (minFrameMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameMs) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastDrawAt = now;
+      const dt = Math.min(0.06, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       elapsed += dt;
 
@@ -375,7 +399,7 @@ export function VictoryCelebrationCanvas({
         ctx.restore();
 
         if (r.y <= r.targetY || r.vy >= -25) {
-          spawnBurst(r.x, r.y, compact ? 0.85 : 1.08);
+          spawnBurst(r.x, r.y, burstScale);
           rockets.splice(i, 1);
         }
       }
@@ -512,13 +536,28 @@ export function VictoryCelebrationCanvas({
       }
     };
 
+    const onVisChange = () => {
+      if (!document.hidden && !destroyed && rafId === 0) {
+        lastTime = performance.now();
+        lastDrawAt = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisChange);
+    }
+
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      destroyed = true;
       window.removeEventListener('resize', resize);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisChange);
+      }
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [teamVis, activeKey]);
+  }, [teamVis, activeKey, batterySaver]);
 
   return (
     <canvas

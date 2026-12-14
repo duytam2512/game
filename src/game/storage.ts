@@ -3,14 +3,18 @@ import {
   DEFAULT_UPGRADES,
   DIFFICULTY_PARAMS,
   LeaderboardRow,
+  MAX_WEAPON_UPGRADE_POINTS,
   MatchHistoryItem,
   MatchOutcome,
   MatchReplay,
   OfflineSaveData,
   PlayerProfile,
+  PlayerUpgrades,
   RivalCommander,
   UPGRADE_DEFS,
   UpgradeKey,
+  WEAPON_TIER_REQUIRED_CLEARS,
+  WEAPON_UPGRADE_KEYS,
   getDivisionForRating,
 } from './types';
 
@@ -66,8 +70,12 @@ export function createDefaultSave(): OfflineSaveData {
     language: 'vi',
     muted: false,
     musicMuted: false,
+    radioMuted: false,
     deviceProfile: 'auto',
     orientationPreference: 'auto',
+    batterySaver: false,
+    endlessBestFloor: 0,
+    endlessUnlockedFloor: 1,
   };
 
   return {
@@ -79,12 +87,186 @@ export function createDefaultSave(): OfflineSaveData {
   };
 }
 
+export function getClearedSectorCount(save: OfflineSaveData): number {
+  return Object.keys(save.mapRecords).length;
+}
+
+export function getWeaponUpgradePointsUsed(upgrades: PlayerUpgrades): number {
+  return WEAPON_UPGRADE_KEYS.reduce((sum, key) => sum + (upgrades[key] ?? 0), 0);
+}
+
+export interface UpgradeRestrictionStatus {
+  allowed: boolean;
+  reason: 'maxed' | 'weapon_quota' | 'sector_gate' | 'gold' | null;
+  requiredClears: number;
+  clearedCount: number;
+  weaponPointsUsed: number;
+  weaponPointsCap: number;
+}
+
+export function getUpgradeRestrictionStatus(
+  save: OfflineSaveData,
+  key: UpgradeKey
+): UpgradeRestrictionStatus {
+  const def = UPGRADE_DEFS.find((d) => d.key === key);
+  const clearedCount = getClearedSectorCount(save);
+  const weaponPointsUsed = getWeaponUpgradePointsUsed(save.profile.upgrades);
+
+  if (!def) {
+    return {
+      allowed: false,
+      reason: 'maxed',
+      requiredClears: 0,
+      clearedCount,
+      weaponPointsUsed,
+      weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+    };
+  }
+
+  const currentLvl = save.profile.upgrades[key] ?? 0;
+  if (currentLvl >= def.maxLevel) {
+    return {
+      allowed: false,
+      reason: 'maxed',
+      requiredClears: 0,
+      clearedCount,
+      weaponPointsUsed,
+      weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+    };
+  }
+
+  if (def.category === 'weapon') {
+    if (weaponPointsUsed >= MAX_WEAPON_UPGRADE_POINTS) {
+      return {
+        allowed: false,
+        reason: 'weapon_quota',
+        requiredClears: 0,
+        clearedCount,
+        weaponPointsUsed,
+        weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+      };
+    }
+
+    const reqIdx = Math.min(currentLvl, WEAPON_TIER_REQUIRED_CLEARS.length - 1);
+    const requiredClears = WEAPON_TIER_REQUIRED_CLEARS[reqIdx];
+    if (clearedCount < requiredClears) {
+      return {
+        allowed: false,
+        reason: 'sector_gate',
+        requiredClears,
+        clearedCount,
+        weaponPointsUsed,
+        weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+      };
+    }
+  }
+
+  const cost = def.costs[currentLvl];
+  if ((save.profile.gold ?? 0) < cost) {
+    return {
+      allowed: false,
+      reason: 'gold',
+      requiredClears: 0,
+      clearedCount,
+      weaponPointsUsed,
+      weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+    };
+  }
+
+  return {
+    allowed: true,
+    reason: null,
+    requiredClears: 0,
+    clearedCount,
+    weaponPointsUsed,
+    weaponPointsCap: MAX_WEAPON_UPGRADE_POINTS,
+  };
+}
+
+export function resetWeaponUpgrades(currentSave: OfflineSaveData): OfflineSaveData | null {
+  let refund = 0;
+  const nextUpgrades: PlayerUpgrades = { ...currentSave.profile.upgrades };
+  let changed = false;
+
+  for (const key of WEAPON_UPGRADE_KEYS) {
+    const def = UPGRADE_DEFS.find((d) => d.key === key);
+    const lvl = Math.max(0, Math.min(def?.maxLevel ?? 3, nextUpgrades[key] ?? 0));
+    if (lvl > 0 && def) {
+      changed = true;
+      for (let i = 0; i < lvl; i++) {
+        refund += def.costs[i] ?? 0;
+      }
+      nextUpgrades[key] = 0;
+    }
+  }
+
+  if (!changed) return null;
+
+  const updated: OfflineSaveData = {
+    ...currentSave,
+    profile: {
+      ...currentSave.profile,
+      gold: (currentSave.profile.gold ?? 0) + refund,
+      upgrades: nextUpgrades,
+    },
+  };
+  saveOfflineData(updated);
+  return updated;
+}
+
+function sanitizeLoadedUpgrades(
+  rawUpgrades: Partial<PlayerUpgrades> | undefined,
+  gold: number
+): { upgrades: PlayerUpgrades; adjustedGold: number } {
+  const upgrades: PlayerUpgrades = {
+    ...DEFAULT_UPGRADES,
+    ...(rawUpgrades ?? {}),
+  };
+  let adjustedGold = gold;
+
+  for (const def of UPGRADE_DEFS) {
+    const rawLvl = Math.max(0, Math.floor(upgrades[def.key] ?? 0));
+    if (rawLvl > def.maxLevel) {
+      for (let i = def.maxLevel; i < rawLvl; i++) {
+        adjustedGold += def.costs[def.costs.length - 1] ?? 180;
+      }
+      upgrades[def.key] = def.maxLevel;
+    } else {
+      upgrades[def.key] = rawLvl;
+    }
+  }
+
+  // Enforce global weapon point cap (MAX_WEAPON_UPGRADE_POINTS = 5) with fair gold refund
+  while (getWeaponUpgradePointsUsed(upgrades) > MAX_WEAPON_UPGRADE_POINTS) {
+    let highestKey: UpgradeKey = WEAPON_UPGRADE_KEYS[0];
+    let highestLvl = -1;
+    for (const k of WEAPON_UPGRADE_KEYS) {
+      if ((upgrades[k] ?? 0) > highestLvl) {
+        highestLvl = upgrades[k] ?? 0;
+        highestKey = k;
+      }
+    }
+    if (highestLvl <= 0) break;
+    const def = UPGRADE_DEFS.find((d) => d.key === highestKey);
+    upgrades[highestKey] = highestLvl - 1;
+    adjustedGold += def?.costs[highestLvl - 1] ?? 220;
+  }
+
+  return { upgrades, adjustedGold };
+}
+
 export function loadOfflineSave(): OfflineSaveData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultSave();
     const parsed = JSON.parse(raw) as Partial<OfflineSaveData>;
     const defaults = createDefaultSave();
+    const rawGold =
+      typeof parsed.profile?.gold === 'number' ? parsed.profile.gold : defaults.profile.gold;
+    const { upgrades: sanitizedUpgrades, adjustedGold } = sanitizeLoadedUpgrades(
+      parsed.profile?.upgrades,
+      rawGold
+    );
     const mergedProfile: PlayerProfile = {
       ...defaults.profile,
       ...(parsed.profile ?? {}),
@@ -93,13 +275,20 @@ export function loadOfflineSave(): OfflineSaveData {
           ? Math.max(0, Math.min(11, parsed.profile.clubLogoIndex))
           : 0,
       playerColorId: parsed.profile?.playerColorId ?? 'blue',
-      gold: typeof parsed.profile?.gold === 'number' ? parsed.profile.gold : defaults.profile.gold,
+      gold: adjustedGold,
+      radioMuted: parsed.profile?.radioMuted ?? false,
       deviceProfile: parsed.profile?.deviceProfile ?? 'auto',
       orientationPreference: parsed.profile?.orientationPreference ?? 'auto',
-      upgrades: {
-        ...DEFAULT_UPGRADES,
-        ...(parsed.profile?.upgrades ?? {}),
-      },
+      batterySaver: parsed.profile?.batterySaver ?? false,
+      endlessBestFloor:
+        typeof parsed.profile?.endlessBestFloor === 'number'
+          ? Math.max(0, Math.floor(parsed.profile.endlessBestFloor))
+          : 0,
+      endlessUnlockedFloor:
+        typeof parsed.profile?.endlessUnlockedFloor === 'number'
+          ? Math.max(1, Math.floor(parsed.profile.endlessUnlockedFloor))
+          : 1,
+      upgrades: sanitizedUpgrades,
     };
     return {
       version: 2,
@@ -122,10 +311,10 @@ export function purchaseArmyUpgrade(
 ): OfflineSaveData | null {
   const def = UPGRADE_DEFS.find((d) => d.key === key);
   if (!def) return null;
+  const status = getUpgradeRestrictionStatus(currentSave, key);
+  if (!status.allowed) return null;
   const currentLvl = currentSave.profile.upgrades[key] ?? 0;
-  if (currentLvl >= def.maxLevel) return null;
   const cost = def.costs[currentLvl];
-  if (currentSave.profile.gold < cost) return null;
 
   const updated: OfflineSaveData = {
     ...currentSave,
@@ -314,11 +503,22 @@ export function recordMatchResult(
     score = Math.round((baseWin + speedBonus + dominanceBonus + factionBonus + streakBonus) * diffParams.scoreMult);
 
     const firstClearBonus =
-      params.meta.mode === 'campaign' && !currentSave.mapRecords[params.meta.sectorId] ? 60 : 0;
+      (params.meta.mode === 'campaign' || params.meta.mode === 'endless') &&
+      !currentSave.mapRecords[params.meta.sectorId]
+        ? 22
+        : 0;
+    const endlessFloorBonus =
+      params.meta.mode === 'endless'
+        ? Math.min(70, (params.meta.sectorIndex ?? 1) * 3)
+        : 0;
     coinsEarned = Math.round(
-      (75 + stars * 25 + (params.meta.factionsCount - 2) * 25 + params.nodesCaptured * 4) *
+      (28 +
+        stars * 10 +
+        (params.meta.factionsCount - 2) * 10 +
+        Math.min(10, params.nodesCaptured) * 2) *
         diffParams.scoreMult +
-        firstClearBonus
+        firstClearBonus +
+        endlessFloorBonus
     );
 
     const speedRp = params.elapsedSec <= params.meta.parTimeSec ? 10 : params.elapsedSec <= params.meta.parTimeSec * 1.3 ? 4 : 0;
@@ -328,7 +528,7 @@ export function recordMatchResult(
     ratingDelta = Math.max(12, Math.round((diffParams.rpBonus + speedRp + factionRp + streakRp) * highRatingFactor));
   } else {
     score = Math.round((params.nodesCaptured * 35 + Math.min(params.elapsedSec, 120) * 2) * diffParams.scoreMult);
-    coinsEarned = Math.max(20, Math.round(20 + params.nodesCaptured * 5));
+    coinsEarned = Math.max(5, Math.min(20, Math.round(5 + params.nodesCaptured * 2)));
     const lossBase = params.meta.difficulty === 'easy' ? -18 : params.meta.difficulty === 'normal' ? -14 : params.meta.difficulty === 'hard' ? -11 : -8;
     ratingDelta = currentSave.profile.rating <= 750 ? -4 : lossBase;
   }
@@ -350,17 +550,26 @@ export function recordMatchResult(
     nextProfile.avgWinTimeSec = Math.round((prevWinTotalTime + params.elapsedSec) / nextProfile.wins);
     nextProfile.streak += 1;
     nextProfile.bestStreak = Math.max(nextProfile.bestStreak, nextProfile.streak);
+
+    if (params.meta.mode === 'endless') {
+      const clearedFloor = Math.max(1, params.meta.sectorIndex ?? 1);
+      nextProfile.endlessBestFloor = Math.max(nextProfile.endlessBestFloor ?? 0, clearedFloor);
+      nextProfile.endlessUnlockedFloor = Math.max(
+        nextProfile.endlessUnlockedFloor ?? 1,
+        clearedFloor + 1
+      );
+    }
   } else {
     nextProfile.losses += 1;
     nextProfile.streak = 0;
   }
 
-  // Update map records for campaign sectors
+  // Update map records for campaign and endless sectors
   const nextMapRecords = { ...currentSave.mapRecords };
   let isNewBestTime = false;
   let isNewBestScore = false;
 
-  if (params.won && params.meta.mode === 'campaign') {
+  if (params.won && (params.meta.mode === 'campaign' || params.meta.mode === 'endless')) {
     const existing = nextMapRecords[params.meta.sectorId];
     if (!existing) {
       isNewBestTime = true;

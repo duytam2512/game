@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  BatteryCharging,
   Check,
   Download,
   Monitor,
@@ -27,10 +28,12 @@ interface PWAInstallButtonProps {
   compact?: boolean;
   deviceProfile: DevicePresetId;
   orientationPreference: OrientationPreference;
+  batterySaver?: boolean;
   onApplyDeviceCompatibility: (
     presetId: DevicePresetId,
     orientationPref: OrientationPreference
   ) => void;
+  onToggleBatterySaver?: () => void;
 }
 
 export function PWAInstallButton({
@@ -38,7 +41,9 @@ export function PWAInstallButton({
   compact = false,
   deviceProfile,
   orientationPreference,
+  batterySaver = false,
   onApplyDeviceCompatibility,
+  onToggleBatterySaver,
 }: PWAInstallButtonProps) {
   const t = I18N[language];
   const { canNativeInstall, isInstalled, isIOS, install } = usePWAInstall();
@@ -264,6 +269,45 @@ export function PWAInstallButton({
                       {t.landscapeSupportNote}
                     </p>
                   </div>
+
+                  {/* Battery Saver Mode Toggle */}
+                  {onToggleBatterySaver && (
+                    <button
+                      type="button"
+                      onClick={onToggleBatterySaver}
+                      aria-pressed={batterySaver}
+                      className={`w-full text-left rounded-lg p-2.5 border-[1.5px] transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
+                        batterySaver
+                          ? 'bg-[#ecfdf5] border-[#059669] text-[#065f46] shadow-[2px_2px_0_#059669]'
+                          : 'bg-[#fcfbf7] border-[#1f2429]/35 text-[#1f2429] hover:border-[#1f2429]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <BatteryCharging
+                          className={`w-4 h-4 mt-0.5 shrink-0 ${
+                            batterySaver ? 'text-[#059669]' : 'text-[#2563eb]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold leading-tight">
+                            {batterySaver ? t.batterySaverOn : t.batterySaverOff}
+                          </div>
+                          <p className="mt-0.5 text-[10.5px] opacity-80 leading-snug">
+                            {t.batterySaverHint}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                          batterySaver
+                            ? 'bg-[#059669] text-white'
+                            : 'bg-[#e2e8f0] text-[#475569]'
+                        }`}
+                      >
+                        {batterySaver ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  )}
 
                   {/* Optimize Now Action */}
                   <button

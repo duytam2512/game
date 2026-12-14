@@ -51,6 +51,7 @@ import {
   TerrainZone,
   TerrainZoneKind,
   UPGRADE_COST,
+  UPGRADE_DEFS,
   WEAPON_DEFS,
   WeaponId,
   WeatherType,
@@ -168,8 +169,12 @@ export class PointWarEngine {
 
   private rafId: number | null = null;
   private lastFrameTime = 0;
+  private lastStepAt = 0;
   private hudTimer = 0;
   private destroyed = false;
+  private batterySaver = false;
+  private backgroundSleep = false;
+  private isTabHidden = typeof document !== 'undefined' ? document.hidden : false;
 
   // Viewport transform (world 1200x680 -> canvas CSS pixels)
   private viewWidth = 1280;
@@ -490,6 +495,10 @@ export class PointWarEngine {
     img.onload = () => {
       this.bgImage = img;
       this.bgLoaded = true;
+      this.bgCacheKey = '';
+      if (!this.destroyed && (this.paused || this.backgroundSleep)) {
+        this.render();
+      }
     };
     img.onerror = () => {
       this.bgLoaded = false;
@@ -498,7 +507,7 @@ export class PointWarEngine {
     this.bindEvents();
     this.resize();
     this.startDemo();
-    this.startLoop();
+    this.ensureLoopRunning();
   }
 
   private bindEvents() {
@@ -506,6 +515,9 @@ export class PointWarEngine {
     window.addEventListener('orientationchange', this.handleOrientationChange);
     window.visualViewport?.addEventListener('resize', this.handleResize);
     window.addEventListener('blur', this.handleWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
 
@@ -538,6 +550,9 @@ export class PointWarEngine {
     window.removeEventListener('orientationchange', this.handleOrientationChange);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('blur', this.handleWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
@@ -586,6 +601,16 @@ export class PointWarEngine {
     this.orientationPreference = orientationPref;
     this.resize();
   }
+
+  private handleVisibilityChange = () => {
+    this.isTabHidden = typeof document !== 'undefined' ? document.hidden : false;
+    if (this.isTabHidden) {
+      this.handleWindowBlur();
+      this.stopLoop();
+    } else {
+      this.ensureLoopRunning();
+    }
+  };
 
   private handleWindowBlur = () => {
     this.shiftHeld = false;
@@ -673,6 +698,43 @@ export class PointWarEngine {
     return this.viewWidth < 768 || this.viewHeight < 520;
   }
 
+  private isMobilePowerProfile(): boolean {
+    const hasTouch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+    return this.devicePresetId !== 'tablet_desktop' && (this.isCompactViewport() || hasTouch);
+  }
+
+  private getEffectiveDpr(): number {
+    const raw = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    if (this.batterySaver) {
+      return Math.min(raw, 1.15);
+    }
+    if (this.isMobilePowerProfile()) {
+      return Math.min(raw, 1.5);
+    }
+    return Math.min(raw, 2);
+  }
+
+  setBatterySaver(enabled: boolean) {
+    if (this.batterySaver === enabled) return;
+    this.batterySaver = enabled;
+    this.bgCacheKey = '';
+    this.resize();
+    if (this.terrain) {
+      this.rebuildTerrainCaches();
+    }
+    this.render();
+  }
+
+  setBackgroundSleep(sleeping: boolean) {
+    if (this.backgroundSleep === sleeping) return;
+    this.backgroundSleep = sleeping;
+    if (sleeping) {
+      this.stopLoop();
+    } else {
+      this.ensureLoopRunning();
+    }
+  }
+
   private getNodeSizeScale(): number {
     return this.nodeSizePreset === 'compact' ? 0.86 : this.nodeSizePreset === 'large' ? 1.18 : 1;
   }
@@ -686,6 +748,9 @@ export class PointWarEngine {
     this.mapTheme = theme;
     this.bgCacheKey = '';
     this.rebuildTerrainCaches();
+    if (this.paused || this.backgroundSleep) {
+      this.render();
+    }
     if (!this.isDemo) {
       audio.playSelect();
       this.emitHudNow();
@@ -695,6 +760,9 @@ export class PointWarEngine {
   setNodeSizePreset(preset: NodeSizePreset) {
     if (this.nodeSizePreset === preset) return;
     this.nodeSizePreset = preset;
+    if (this.paused || this.backgroundSleep) {
+      this.render();
+    }
     if (!this.isDemo) {
       audio.playSelect();
       this.emitHudNow();
@@ -1154,9 +1222,9 @@ export class PointWarEngine {
     const rect = this.canvas.parentElement?.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect?.width ?? window.innerWidth));
     const h = Math.max(320, Math.floor(rect?.height ?? window.innerHeight));
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.viewWidth = w;
     this.viewHeight = h;
+    this.dpr = this.getEffectiveDpr();
 
     this.canvas.width = Math.floor(w * this.dpr);
     this.canvas.height = Math.floor(h * this.dpr);
@@ -1256,6 +1324,9 @@ export class PointWarEngine {
       );
     } else {
       this.mobileVisualBoost = 1;
+    }
+    if (this.paused || this.backgroundSleep) {
+      this.render();
     }
   }
 
@@ -1470,11 +1541,14 @@ export class PointWarEngine {
 
     if (hit && hit.owner === 'player') {
       const now = performance.now();
-      // Check double click / double tap for upgrade (generous 380ms touch window)
-      if (this.lastClickNodeId === hit.id && now - this.lastClickTime < 380) {
+      // Check double click / double tap for upgrade (generous 340ms touch window)
+      if (this.lastClickNodeId === hit.id && now - this.lastClickTime < 340) {
         this.lastClickNodeId = null;
         if (this.tryUpgradeNode(hit)) {
           this.isDragging = false;
+          this.dragStartNodeId = null;
+          this.dragDidSweepOrLeave = false;
+          this.emitHudNow();
           return;
         }
       }
@@ -1483,11 +1557,9 @@ export class PointWarEngine {
 
       this.dragStartNodeId = hit.id;
 
-      if (this.selectedIds.size === 0 || !this.selectedIds.has(hit.id)) {
-        if (this.selectedIds.size === 0) {
-          this.selectedIds.add(hit.id);
-          audio.playSelect();
-        }
+      if (this.selectedIds.size === 0) {
+        this.selectedIds.add(hit.id);
+        audio.playSelect();
       }
 
       this.isDragging = true;
@@ -1727,7 +1799,7 @@ export class PointWarEngine {
           // Click another friendly node while one or more were selected -> reinforce it!
           this.dispatchFromSelected(clickedNode);
           this.selectedIds.clear();
-        } else {
+        } else if (!this.selectedIds.has(clickedNode.id) || this.selectedIds.size !== 1) {
           this.selectedIds.clear();
           this.selectedIds.add(clickedNode.id);
           audio.playSelect();
@@ -1770,7 +1842,14 @@ export class PointWarEngine {
   }
 
   setPaused(paused: boolean) {
+    if (this.paused === paused) return;
     this.paused = paused;
+    if (paused) {
+      this.stopLoop();
+      this.render();
+    } else {
+      this.ensureLoopRunning();
+    }
   }
 
   setActiveWeapon(weapon: WeaponId | null) {
@@ -1850,6 +1929,7 @@ export class PointWarEngine {
     const enemyNodes = this.nodes.filter(
       (n) => n.owner !== owner && n.owner !== 'neutral'
     );
+    const worldDims = this.getWorldBoundsDims();
     const frontTarget = hostilePlane
       ? { x: hostilePlane.x, y: hostilePlane.y }
       : enemyNodes.length > 0
@@ -1858,7 +1938,7 @@ export class PointWarEngine {
               Math.hypot(a.x - launchBase.x, a.y - launchBase.y) -
               Math.hypot(b.x - launchBase.x, b.y - launchBase.y)
           )[0]
-        : { x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5 };
+        : { x: worldDims.width * 0.5, y: worldDims.height * 0.5 };
 
     const baseAng = Math.atan2(frontTarget.y - launchBase.y, frontTarget.x - launchBase.x);
     for (let i = 0; i < count; i++) {
@@ -2015,7 +2095,7 @@ export class PointWarEngine {
     }
 
     const weaponLvl = this.playerUpgrades.weapons ?? 0;
-    const techMult = 1 + weaponLvl * 0.15;
+    const techMult = 1 + weaponLvl * 0.08;
     this.weaponEnergy = Math.max(0, this.weaponEnergy - def.energyCost);
     this.weaponCooldowns[weapon] = def.cooldownSec;
     this.activeWeapon = null;
@@ -2043,8 +2123,9 @@ export class PointWarEngine {
         audio.playJetFlyby();
       }
       // Spawn visible Heavy Bomber flyover passing across the strike point
-      const entryX = wx < WORLD_WIDTH * 0.5 ? -90 : WORLD_WIDTH + 90;
-      const entryY = Math.max(40, Math.min(WORLD_HEIGHT - 40, wy - 120));
+      const dims = this.getWorldBoundsDims();
+      const entryX = wx < dims.width * 0.5 ? -90 : dims.width + 90;
+      const entryY = Math.max(40, Math.min(dims.height - 40, wy - 120));
       const bomberAng = Math.atan2(wy - entryY, wx - entryX);
       this.aircraft.push({
         id: this.nextAircraftId++,
@@ -2085,8 +2166,8 @@ export class PointWarEngine {
       this.spawnShockwave(wx, wy, 92, owner === 'player' ? '#ef4444' : ownerVis.color, 2.4);
     } else if (weapon === 'emp') {
       if (!this.isDemo) audio.playEmpBlast();
-      const empRadius = def.radius * (1 + weaponLvl * 0.05);
-      const dur = (owner === 'player' ? 5.0 : 4.2) * (1 + weaponLvl * 0.08);
+      const empRadius = def.radius * (1 + weaponLvl * 0.03);
+      const dur = (owner === 'player' ? 5.0 : 4.2) * (1 + weaponLvl * 0.04);
       this.empZones.push({
         x: wx,
         y: wy,
@@ -2164,9 +2245,12 @@ export class PointWarEngine {
       this.spawnCallout(wx, wy - 18, `+${dropCount}`, ownerVis.bright);
 
       if (targetNode) {
-        const startX = wx < WORLD_WIDTH * 0.5 ? wx - 165 : wx + 165;
-        const startY = Math.max(30, wy - 75);
+        const dims = this.getWorldBoundsDims();
+        const startX = wx < dims.width * 0.5 ? wx - 165 : wx + 165;
+        const startY = Math.max(30, Math.min(dims.height - 30, wy - 75));
+        const dist = Math.hypot(targetNode.x - startX, targetNode.y - startY);
         const flyAng = Math.atan2(targetNode.y - startY, targetNode.x - startX);
+        const speed = 205;
         this.aircraft.push({
           id: this.nextAircraftId++,
           kind: 'transport',
@@ -2177,7 +2261,7 @@ export class PointWarEngine {
           targetY: targetNode.y,
           targetNodeId: targetNode.id,
           angle: flyAng,
-          speed: 205,
+          speed,
           altitude: 34,
           hp: 42,
           maxHp: 42,
@@ -2186,14 +2270,14 @@ export class PointWarEngine {
           cargoShape: 'crescent',
           fireCooldown: 99,
           life: 0,
-          maxLife: 4.5,
+          maxLife: Math.max(7.5, dist / speed + 4.0),
           orbitAngle: 0,
           payloadDropped: false,
         });
       }
     } else if (weapon === 'minefield') {
       if (!this.isDemo) audio.playMinePlant();
-      const splash = 58 * (1 + weaponLvl * 0.05);
+      const splash = 58 * (1 + weaponLvl * 0.03);
       const dmg = (owner === 'player' ? 5.8 : 4.6) * techMult;
       const clusterRadius = 32;
       const baseAngle = Math.random() * Math.PI * 2;
@@ -2220,8 +2304,8 @@ export class PointWarEngine {
       this.spawnCallout(wx, wy - 16, 'MINES x3', mineAccent);
     } else if (weapon === 'frenzy') {
       if (!this.isDemo) audio.playWarHorn();
-      const frenzyRadius = def.radius * (1 + weaponLvl * 0.04);
-      const duration = (owner === 'player' ? 6.5 : 5.5) * (1 + weaponLvl * 0.08);
+      const frenzyRadius = def.radius * (1 + weaponLvl * 0.03);
+      const duration = (owner === 'player' ? 6.5 : 5.5) * (1 + weaponLvl * 0.04);
       const frenzyAccent = owner === 'player' ? '#d97706' : ownerVis.color;
       this.frenzyZones.push({
         x: wx,
@@ -2307,6 +2391,22 @@ export class PointWarEngine {
       audio.playChainLink(Math.min(count, 6));
       this.emitHudNow();
     }
+  }
+
+  deselectAll() {
+    if (this.selectedIds.size === 0 && !this.rallyArmed && !this.airMode && !this.activeWeapon) {
+      return;
+    }
+    this.selectedIds.clear();
+    this.rallyArmed = false;
+    this.airMode = false;
+    this.activeWeapon = null;
+    this.isAimingWeapon = false;
+    this.isDragging = false;
+    this.dragDidSweepOrLeave = false;
+    this.dragStartNodeId = null;
+    audio.playSelect();
+    this.emitHudNow();
   }
 
   upgradeSelectedNodes() {
@@ -2402,6 +2502,7 @@ export class PointWarEngine {
     this.bgCacheKey = '';
     this.initWeatherForMatch(undefined);
     this.resize();
+    this.ensureLoopRunning();
   }
 
   startMatch(blueprints: NodeBlueprint[], meta: ActiveMatchMeta, upgrades?: PlayerUpgrades) {
@@ -2437,7 +2538,14 @@ export class PointWarEngine {
       category: meta.category,
       terrain: resolvedTerrain,
     });
-    this.playerUpgrades = upgrades ? { ...upgrades } : { ...DEFAULT_UPGRADES };
+    const clampedUpgrades: PlayerUpgrades = { ...DEFAULT_UPGRADES };
+    if (upgrades) {
+      for (const def of UPGRADE_DEFS) {
+        const raw = upgrades[def.key] ?? 0;
+        clampedUpgrades[def.key] = Math.max(0, Math.min(def.maxLevel, Math.floor(raw)));
+      }
+    }
+    this.playerUpgrades = clampedUpgrades;
     this.elapsedSec = 0;
     this.playerUnitsSent = 0;
     this.playerNodesCaptured = 0;
@@ -2468,7 +2576,7 @@ export class PointWarEngine {
     this.hitstop = 0;
     this.shakeIntensity = 0;
     const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 85 : 45;
-    this.weaponEnergy = Math.min(this.maxWeaponEnergy, baseEnergy + (this.playerUpgrades.weapons ?? 0) * 6);
+    this.weaponEnergy = Math.min(this.maxWeaponEnergy, baseEnergy + (this.playerUpgrades.weapons ?? 0) * 3);
     this.activeWeapon = null;
     this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
     this.laserBeams = [];
@@ -2486,6 +2594,7 @@ export class PointWarEngine {
     this.initReplayRecorder(meta);
     this.initWeatherForMatch(meta);
     this.resize();
+    this.ensureLoopRunning();
     this.emitHudNow();
   }
 
@@ -2523,7 +2632,12 @@ export class PointWarEngine {
     this.replaySampleTimer = 0;
     this.lastAssaultHighlightSec = -10;
 
-    if (this.terrain && meta.mode === 'skirmish') {
+    if (
+      this.terrain &&
+      (meta.mode === 'skirmish' ||
+        meta.mode === 'endless' ||
+        (meta.flexibleTerrain && meta.flexibleTerrain !== 'original'))
+    ) {
       this.replayTerrain = {
         theme: this.terrain.theme,
         rivers: this.terrain.rivers?.map((r) => ({
@@ -2960,6 +3074,9 @@ export class PointWarEngine {
     const ang = Math.atan2(target.y - src.y, target.x - src.x);
     const vis = this.getFactionVisual(src.owner);
 
+    const dist = Math.hypot(target.x - src.x, target.y - src.y);
+    const transportSpeed = 148;
+
     this.aircraft.push({
       id: this.nextAircraftId++,
       kind: 'transport',
@@ -2970,7 +3087,7 @@ export class PointWarEngine {
       targetY: target.y,
       targetNodeId: target.id,
       angle: ang,
-      speed: 148,
+      speed: transportSpeed,
       altitude: 34,
       hp: 30 + count * 0.7,
       maxHp: 30 + count * 0.7,
@@ -2979,7 +3096,7 @@ export class PointWarEngine {
       cargoShape: stats.unitShape,
       fireCooldown: 99,
       life: 0,
-      maxLife: 16,
+      maxLife: Math.max(9.5, dist / transportSpeed + 4.5),
       orbitAngle: 0,
       payloadDropped: false,
     });
@@ -3164,7 +3281,7 @@ export class PointWarEngine {
       const dist = Math.hypot(other.x - node.x, other.y - node.y);
       const auraRange = 285 + (other.level - 1) * 45;
       if (dist <= auraRange) {
-        const techBonus = !this.isDemo && node.owner === 'player' ? (this.playerUpgrades.laserTech ?? 0) * 0.04 : 0;
+        const techBonus = !this.isDemo && node.owner === 'player' ? (this.playerUpgrades.laserTech ?? 0) * 0.03 : 0;
         boost = Math.max(boost, 1.25 + (other.level - 1) * 0.1 + techBonus);
       }
     }
@@ -3242,6 +3359,12 @@ export class PointWarEngine {
     return inside;
   }
 
+  private getWorldBoundsDims(): { width: number; height: number } {
+    return this.isPortraitRotated
+      ? { width: WORLD_HEIGHT, height: WORLD_WIDTH }
+      : { width: WORLD_WIDTH, height: WORLD_HEIGHT };
+  }
+
   private isPointOnBridge(px: number, py: number): boolean {
     const bridges = this.terrain?.bridges;
     if (!bridges || bridges.length === 0) return false;
@@ -3252,6 +3375,49 @@ export class PointWarEngine {
       }
     }
     return false;
+  }
+
+  private segmentCrossesWater(x1: number, y1: number, x2: number, y2: number): boolean {
+    if (!this.terrain) return false;
+    const steps = 7;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (this.isPointInWater(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private resolveBridgeWaypoint(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
+  ): { x: number; y: number } | null {
+    const bridges = this.terrain?.bridges;
+    if (!bridges || bridges.length === 0) return null;
+    if (!this.segmentCrossesWater(x1, y1, x2, y2)) return null;
+
+    const directDist = Math.hypot(x2 - x1, y2 - y1);
+    if (directDist < 40) return null;
+
+    let best: { x: number; y: number } | null = null;
+    let bestPathLen = directDist * 1.65;
+
+    for (const br of bridges) {
+      const mx = (br.x1 + br.x2) * 0.5;
+      const my = (br.y1 + br.y2) * 0.5;
+      const d1 = Math.hypot(mx - x1, my - y1);
+      const d2 = Math.hypot(x2 - mx, y2 - my);
+      if (d1 < 24 || d2 < 24) continue;
+      const total = d1 + d2;
+      if (total < bestPathLen) {
+        bestPathLen = total;
+        best = { x: mx, y: my };
+      }
+    }
+    return best;
   }
 
   private computeIsPointInWater(px: number, py: number): boolean {
@@ -3374,7 +3540,7 @@ export class PointWarEngine {
     this.terrainZoneMask = zMask;
 
     if (typeof document !== 'undefined') {
-      const cacheScale = 2;
+      const cacheScale = this.batterySaver ? 1.15 : this.isMobilePowerProfile() ? 1.5 : 1.75;
       const canvas = this.terrainCacheCanvas ?? document.createElement('canvas');
       canvas.width = Math.ceil((wW + pad * 2) * cacheScale);
       canvas.height = Math.ceil((wH + pad * 2) * cacheScale);
@@ -3393,11 +3559,56 @@ export class PointWarEngine {
     }
   }
 
+  private shouldSleepLoop(): boolean {
+    return this.destroyed || this.isTabHidden || this.paused || this.backgroundSleep;
+  }
+
+  private stopLoop() {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private ensureLoopRunning() {
+    if (this.shouldSleepLoop()) {
+      this.stopLoop();
+      return;
+    }
+    if (this.rafId === null) {
+      this.lastFrameTime = performance.now();
+      this.lastStepAt = 0;
+      this.startLoop();
+    }
+  }
+
   private startLoop() {
+    this.stopLoop();
+    if (this.shouldSleepLoop()) return;
     this.lastFrameTime = performance.now();
     const tick = (now: number) => {
-      if (this.destroyed) return;
-      const rawDt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+      if (this.shouldSleepLoop()) {
+        this.rafId = null;
+        return;
+      }
+
+      const targetFrameMs = this.batterySaver
+        ? this.isDemo
+          ? 50
+          : 32
+        : this.isDemo
+          ? 32
+          : this.isMobilePowerProfile()
+            ? 15.6
+            : 0;
+
+      if (targetFrameMs > 0 && this.lastStepAt > 0 && now - this.lastStepAt < targetFrameMs) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+      this.lastStepAt = now;
+
+      const rawDt = Math.min((now - this.lastFrameTime) / 1000, 0.06);
       this.lastFrameTime = now;
 
       this.ambientTime += rawDt;
@@ -3533,8 +3744,11 @@ export class PointWarEngine {
           break;
         }
 
-        const dx = tgt.x - src.x;
-        const dy = tgt.y - src.y;
+        const bridgeWp = this.resolveBridgeWaypoint(src.x, src.y, tgt.x, tgt.y);
+        const steerX = bridgeWp ? bridgeWp.x : tgt.x;
+        const steerY = bridgeWp ? bridgeWp.y : tgt.y;
+        const dx = steerX - src.x;
+        const dy = steerY - src.y;
         const dist = Math.hypot(dx, dy) || 1;
         const nx = dx / dist;
         const ny = dy / dist;
@@ -3638,6 +3852,9 @@ export class PointWarEngine {
             lateralOffset: lat,
             aimOffsetX: px * lat,
             aimOffsetY: py * lat,
+            waypointX: bridgeWp?.x,
+            waypointY: bridgeWp?.y,
+            waypointReached: !bridgeWp,
           });
           pd.remainingUnits -= 1;
           pd.spawnedUnits += 1;
@@ -3672,15 +3889,27 @@ export class PointWarEngine {
         continue;
       }
 
-      // Preserve lateral formation alignment across the field, then funnel smoothly onto the base
-      const aimScale =
-        u.aimOffsetX !== undefined && u.aimOffsetY !== undefined
+      if (!u.waypointReached && u.waypointX !== undefined && u.waypointY !== undefined) {
+        const wpDist = Math.hypot(u.waypointX - u.x, u.waypointY - u.y);
+        if (wpDist <= 26) {
+          u.waypointReached = true;
+        }
+      }
+
+      // Preserve lateral formation alignment across the field, funneling across bridges or onto the base
+      const useWaypoint =
+        !u.waypointReached && u.waypointX !== undefined && u.waypointY !== undefined;
+      const aimScale = useWaypoint
+        ? 0.35
+        : u.aimOffsetX !== undefined && u.aimOffsetY !== undefined
           ? dist > tgt.radius + 44
             ? 1
             : Math.max(0, (dist - tgt.radius - 8) / 36)
           : 0;
-      const aimX = tgt.x + (u.aimOffsetX ?? 0) * aimScale;
-      const aimY = tgt.y + (u.aimOffsetY ?? 0) * aimScale;
+      const baseAimX = useWaypoint ? u.waypointX! : tgt.x;
+      const baseAimY = useWaypoint ? u.waypointY! : tgt.y;
+      const aimX = baseAimX + (u.aimOffsetX ?? 0) * aimScale;
+      const aimY = baseAimY + (u.aimOffsetY ?? 0) * aimScale;
       const desiredAngle = Math.atan2(aimY - u.y, aimX - u.x);
 
       const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
@@ -3878,7 +4107,12 @@ export class PointWarEngine {
         }
       }
       this.hudTimer += realDt;
-      if (this.hudTimer >= 0.1) {
+      const hudInterval = this.batterySaver
+        ? 0.26
+        : this.isMobilePowerProfile()
+          ? 0.18
+          : 0.1;
+      if (this.hudTimer >= hudInterval) {
         this.hudTimer = 0;
         this.emitHudNow();
       }
@@ -4411,6 +4645,22 @@ export class PointWarEngine {
     for (const pd of this.pendingDispatches) {
       if (pd.remainingUnits > 0 && pd.owner !== 'neutral') aliveFactions.add(pd.owner);
     }
+    for (const ac of this.aircraft) {
+      if (
+        ac.kind === 'transport' &&
+        !ac.payloadDropped &&
+        ac.cargoUnits > 0 &&
+        ac.hp > 0 &&
+        ac.owner !== 'neutral'
+      ) {
+        aliveFactions.add(ac.owner);
+      }
+    }
+    for (const p of this.parachutes) {
+      if (p.units > 0 && p.owner !== 'neutral') {
+        aliveFactions.add(p.owner);
+      }
+    }
 
     if (this.isDemo) {
       if (aliveFactions.size <= 1) {
@@ -4630,8 +4880,8 @@ export class PointWarEngine {
     if (!this.isDemo && node.owner === 'player') {
       const bonus =
         node.kind === 'laser' || node.kind === 'radar'
-          ? (this.playerUpgrades.laserTech ?? 0) * 0.05
-          : this.playerUpgrades.artillery * 0.05;
+          ? (this.playerUpgrades.laserTech ?? 0) * 0.04
+          : this.playerUpgrades.artillery * 0.04;
       return base * highlandMult * (1 + bonus);
     }
     return base * highlandMult;
@@ -4826,7 +5076,7 @@ export class PointWarEngine {
       const playerCount = this.nodes.filter((n) => n.owner === 'player').length;
       const regen =
         (3.8 + Math.min(4, playerCount * 0.38)) *
-        (1 + (this.playerUpgrades.weapons ?? 0) * 0.14);
+        (1 + (this.playerUpgrades.weapons ?? 0) * 0.06);
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
       if (this.fighterCooldown > 0) {
         this.fighterCooldown = Math.max(0, this.fighterCooldown - dt);
@@ -5150,6 +5400,14 @@ export class PointWarEngine {
       }
 
       if (ac.life >= ac.maxLife) {
+        if (
+          ac.kind === 'transport' &&
+          !ac.payloadDropped &&
+          ac.cargoUnits > 0 &&
+          ac.targetNodeId
+        ) {
+          this.deployParachutesFromTransport(ac, ac.targetNodeId, ac.cargoUnits);
+        }
         this.aircraft.splice(i, 1);
         continue;
       }
@@ -5205,9 +5463,10 @@ export class PointWarEngine {
           const patrolUnit = this.units.find(
             (u) => u.alive && u.owner !== ac.owner && u.owner !== 'neutral'
           );
+          const dims = this.getWorldBoundsDims();
           const center = patrolUnit
             ? { x: patrolUnit.x, y: patrolUnit.y }
-            : { x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5 };
+            : { x: dims.width * 0.5, y: dims.height * 0.5 };
           desiredX = center.x + Math.cos(ac.orbitAngle) * 145;
           desiredY = center.y + Math.sin(ac.orbitAngle) * 115;
         }
@@ -5296,7 +5555,7 @@ export class PointWarEngine {
 
       if (targetUnit) {
         const techLvl = !this.isDemo && node.owner === 'player' ? this.playerUpgrades.laserTech ?? 0 : 0;
-        const cd = Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.08));
+        const cd = Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.06));
         node.fireCooldown = cd;
         node.muzzleFlash = 0.85;
         targetUnit.alive = false;
@@ -5390,7 +5649,7 @@ export class PointWarEngine {
         const isPlayerBoost = !this.isDemo && node.owner === 'player';
         const artLvl = isPlayerBoost ? this.playerUpgrades.artillery : 0;
         const baseCd = (isMortar ? 3.15 : 2.65) - (node.level - 1) * 0.34;
-        node.fireCooldown = baseCd / (1 + artLvl * 0.08);
+        node.fireCooldown = baseCd / (1 + artLvl * 0.05);
         node.recoil = 1;
         node.muzzleFlash = 1;
 
@@ -5406,7 +5665,7 @@ export class PointWarEngine {
         const dist = Math.hypot(tx - startX, ty - startY);
         const duration = Math.max(0.62, Math.min(1.42, dist / (isMortar ? 295 : 335)));
         const arcHeight = Math.max(isMortar ? 92 : 62, Math.min(185, dist * (isMortar ? 0.48 : 0.36)));
-        const damage = ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) * (1 + artLvl * 0.12);
+        const damage = ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) * (1 + artLvl * 0.08);
         const splashRadius = (isMortar ? 66 : 46) + (node.level - 1) * 9;
 
         this.shells.push({
@@ -6315,6 +6574,23 @@ export class PointWarEngine {
   }
 
   private drawTerritoryAuras(ctx: CanvasRenderingContext2D) {
+    if (this.batterySaver) {
+      ctx.save();
+      for (const node of this.nodes) {
+        if (node.owner === 'neutral') continue;
+        const vis = this.getFactionVisual(node.owner);
+        const nr = this.getVisualRadius(node);
+        const haloR = nr * (2.35 + node.level * 0.22);
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = vis.glow;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
     for (const node of this.nodes) {
       if (node.owner === 'neutral') continue;
       const vis = this.getFactionVisual(node.owner);
@@ -6511,12 +6787,20 @@ export class PointWarEngine {
         const dy = endY - src.y;
         const dist = Math.hypot(dx, dy);
         if (dist > sr + 6) {
-          const ang = Math.atan2(dy, dx);
+          const bridgeWp = this.airMode
+            ? null
+            : this.resolveBridgeWaypoint(src.x, src.y, endX, endY);
+          const startAng = bridgeWp
+            ? Math.atan2(bridgeWp.y - src.y, bridgeWp.x - src.x)
+            : Math.atan2(dy, dx);
+          const endAng = bridgeWp
+            ? Math.atan2(endY - bridgeWp.y, endX - bridgeWp.x)
+            : startAng;
           const tr = hoveredTarget ? this.getVisualRadius(hoveredTarget) : 0;
-          const sx = src.x + Math.cos(ang) * (sr + 6);
-          const sy = src.y + Math.sin(ang) * (sr + 6);
-          const tx = hoveredTarget ? endX - Math.cos(ang) * (tr + 8) : endX;
-          const ty = hoveredTarget ? endY - Math.sin(ang) * (tr + 8) : endY;
+          const sx = src.x + Math.cos(startAng) * (sr + 6);
+          const sy = src.y + Math.sin(startAng) * (sr + 6);
+          const tx = hoveredTarget ? endX - Math.cos(endAng) * (tr + 8) : endX;
+          const ty = hoveredTarget ? endY - Math.sin(endAng) * (tr + 8) : endY;
 
           const isReinforce = hoveredTarget && hoveredTarget.owner === 'player';
           const lineColor = this.airMode
@@ -6538,14 +6822,28 @@ export class PointWarEngine {
           ctx.lineDashOffset = -this.ambientTime * (this.airMode ? 56 : 42);
           ctx.beginPath();
           ctx.moveTo(sx, sy);
+          if (bridgeWp) {
+            ctx.lineTo(bridgeWp.x, bridgeWp.y);
+          }
           ctx.lineTo(tx, ty);
           ctx.stroke();
+
+          if (bridgeWp) {
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.arc(bridgeWp.x, bridgeWp.y, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
 
           // Arrowhead & live formation cue along the drag lane
           ctx.setLineDash([]);
           ctx.fillStyle = lineColor;
           ctx.translate(tx, ty);
-          ctx.rotate(ang);
+          ctx.rotate(endAng);
           const ah = Math.min(1.35, this.mobileVisualBoost);
           ctx.beginPath();
           ctx.moveTo(5 * ah, 0);
@@ -6556,7 +6854,9 @@ export class PointWarEngine {
           ctx.fill();
 
           // Subtle marching formation pattern glyph along the arrow shaft
-          const span = Math.hypot(tx - sx, ty - sy);
+          const legStartX = bridgeWp ? bridgeWp.x : sx;
+          const legStartY = bridgeWp ? bridgeWp.y : sy;
+          const span = Math.hypot(tx - legStartX, ty - legStartY);
           if (span > 54) {
             ctx.translate(-span * 0.42, 0);
             ctx.fillStyle = lineColor;
@@ -7048,8 +7348,10 @@ export class PointWarEngine {
         }
       }
 
-      // 2. High-contrast faction-tinted foundation pad
-      if (isNeutral) {
+      // 2. High-contrast faction-tinted foundation pad (flat GPU-friendly fill in Battery Saver)
+      if (this.batterySaver) {
+        ctx.fillStyle = isNeutral ? '#dfe6ee' : vis.bright;
+      } else if (isNeutral) {
         const neutGrad = ctx.createRadialGradient(0, -r * 0.2, 2, 0, 0, r + 1.5 * boost);
         neutGrad.addColorStop(0, '#eef2f6');
         neutGrad.addColorStop(1, '#cbd5e1');
@@ -8673,15 +8975,18 @@ export class PointWarEngine {
       return;
     }
 
+    const dims = this.getWorldBoundsDims();
     const minX = -220;
-    const maxX = WORLD_WIDTH + 220;
+    const maxX = dims.width + 220;
     const spanX = maxX - minX;
     const minY = -180;
-    const maxY = WORLD_HEIGHT + 180;
+    const maxY = dims.height + 180;
     const spanY = maxY - minY;
 
+    const dropStep = this.batterySaver ? 2 : 1;
     if (this.weatherType === 'rain') {
-      for (const d of this.weatherDrops) {
+      for (let i = 0; i < this.weatherDrops.length; i += dropStep) {
+        const d = this.weatherDrops[i];
         d.x -= 115 * d.speed * realDt;
         d.y += 490 * d.speed * realDt;
         if (d.y > maxY) {
@@ -8691,6 +8996,11 @@ export class PointWarEngine {
         if (d.x < minX) {
           d.x += spanX;
         }
+      }
+
+      if (this.batterySaver) {
+        for (const s of this.weatherSplashes) s.active = false;
+        return;
       }
 
       this.weatherSplashCooldown -= realDt;
@@ -8707,8 +9017,8 @@ export class PointWarEngine {
               s.x = node.x + Math.cos(ang) * dist;
               s.y = node.y + Math.sin(ang) * dist;
             } else {
-              s.x = 30 + Math.random() * (WORLD_WIDTH - 60);
-              s.y = 30 + Math.random() * (WORLD_HEIGHT - 60);
+              s.x = 30 + Math.random() * (dims.width - 60);
+              s.y = 30 + Math.random() * (dims.height - 60);
             }
             s.life = 0;
             s.maxLife = 0.34 + Math.random() * 0.2;
@@ -8725,7 +9035,8 @@ export class PointWarEngine {
       }
     } else {
       for (const s of this.weatherSplashes) s.active = false;
-      for (const d of this.weatherDrops) {
+      for (let i = 0; i < this.weatherDrops.length; i += dropStep) {
+        const d = this.weatherDrops[i];
         const sway = Math.sin(this.ambientTime * 1.5 + d.swayPhase) * d.swayAmp;
         d.x += (-22 + sway) * realDt;
         d.y += 58 * d.speed * realDt;
@@ -8766,7 +9077,8 @@ export class PointWarEngine {
       return;
     }
 
-    // Raindrop surface splashes across terrain and around nodes
+    // Raindrop surface splashes across terrain and around nodes (skipped in Battery Saver)
+    if (this.batterySaver) return;
     for (const s of this.weatherSplashes) {
       if (!s.active) continue;
       const p = s.life / s.maxLife;
@@ -8785,17 +9097,20 @@ export class PointWarEngine {
   private drawWeatherPrecipitation(ctx: CanvasRenderingContext2D) {
     if (this.weatherType === 'clear' || this.weatherIntensity <= 0.02) return;
 
+    const dims = this.getWorldBoundsDims();
     // Atmospheric tint wash spanning the entire map & zoomed borders
     ctx.save();
     ctx.fillStyle =
       this.weatherType === 'rain'
         ? `rgba(29, 78, 137, ${(0.095 * this.weatherIntensity).toFixed(3)})`
         : `rgba(226, 238, 249, ${(0.125 * this.weatherIntensity).toFixed(3)})`;
-    ctx.fillRect(-460, -460, WORLD_WIDTH + 920, WORLD_HEIGHT + 920);
+    ctx.fillRect(-460, -460, dims.width + 920, dims.height + 920);
 
+    const step = this.batterySaver ? 2 : 1;
     if (this.weatherType === 'rain') {
       ctx.lineCap = 'round';
-      for (const d of this.weatherDrops) {
+      for (let i = 0; i < this.weatherDrops.length; i += step) {
+        const d = this.weatherDrops[i];
         const dx = -d.length * 0.23;
         const dy = d.length;
         ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.85;
@@ -8807,7 +9122,8 @@ export class PointWarEngine {
         ctx.stroke();
       }
     } else {
-      for (const d of this.weatherDrops) {
+      for (let i = 0; i < this.weatherDrops.length; i += step) {
+        const d = this.weatherDrops[i];
         ctx.globalAlpha = d.alpha * this.weatherIntensity * 0.92;
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = 'rgba(71, 85, 105, 0.42)';
@@ -8815,7 +9131,9 @@ export class PointWarEngine {
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
+        if (!this.batterySaver) {
+          ctx.stroke();
+        }
       }
     }
 

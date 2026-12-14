@@ -1,4 +1,4 @@
-import { Difficulty, Language, MapRenderTheme, MapSize, MapStyle, NodeKind, NodeSizePreset, SkirmishTerrainPreset, TerrainZoneKind } from './types';
+import { Difficulty, FlexibleTerrainOption, Language, MapRenderTheme, MapSize, MapStyle, NodeKind, NodeSizePreset, SkirmishTerrainPreset, TerrainZoneKind } from './types';
 
 export interface Translations {
   subtitle: string;
@@ -79,6 +79,7 @@ export interface Translations {
   notCleared: string;
   modeCampaign: string;
   modeSkirmish: string;
+  modeEndless: string;
   youTag: string;
   legendTitle: string;
   nodeNames: Record<NodeKind, string>;
@@ -102,6 +103,7 @@ export interface Translations {
   tabRiver: string;
   tabWorld: string;
   tabConquest: string;
+  tabEndless: string;
   riverToggle: string;
   riverOn: string;
   riverOff: string;
@@ -199,6 +201,36 @@ export interface Translations {
   nextHighlight: string;
   replayBadge: string;
   noReplaySaved: string;
+  radioOn: string;
+  radioOff: string;
+  deselectBtn: string;
+  continueSectorBtn: string;
+  allSectorsCleared: string;
+  forceCurveTitle: string;
+  batterySaverOn: string;
+  batterySaverOff: string;
+  batterySaverHint: string;
+  weaponSectionRestrictedTitle: string;
+  weaponQuotaLabel: string;
+  weaponLockSectorHint: string;
+  weaponCapReached: string;
+  weaponResetBtn: string;
+  flexTerrainLabel: string;
+  flexTerrainOptions: Record<FlexibleTerrainOption, string>;
+  endlessBannerTitle: string;
+  endlessBannerDesc: string;
+  endlessBestFloorLabel: string;
+  endlessNextFloorBtn: string;
+  endlessPlayFloorBtn: string;
+  endlessRerollSeedBtn: string;
+  endlessFloorLabel: string;
+  audioSettingsBtn: string;
+  audioSettingsTitle: string;
+  sfxToggleLabel: string;
+  musicToggleLabel: string;
+  speechToggleLabel: string;
+  audioOnTag: string;
+  audioOffTag: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -244,10 +276,10 @@ export const I18N: Record<Language, Translations> = {
     dragTip: 'Kéo từ điểm xanh sang mục tiêu để xuất quân',
     sendRatio: 'Tỉ lệ gửi',
     speed: 'Tốc độ',
-    soundOn: 'Âm thanh: Bật',
-    soundOff: 'Âm thanh: Tắt',
-    musicOn: 'Nhạc chiến trận: Bật',
-    musicOff: 'Nhạc chiến trận: Tắt',
+    soundOn: 'Hiệu ứng SFX: Bật',
+    soundOff: 'Hiệu ứng SFX: Tắt',
+    musicOn: 'Nhạc nền: Bật',
+    musicOff: 'Nhạc nền: Tắt',
     pause: 'Tạm dừng',
     tabLadder: 'Xếp Hạng Mùa',
     tabRecords: 'Kỷ Lục Bản Đồ',
@@ -281,6 +313,7 @@ export const I18N: Record<Language, Translations> = {
     notCleared: 'Chưa hoàn thành',
     modeCampaign: 'Chiến dịch',
     modeSkirmish: 'Đấu nhanh',
+    modeEndless: 'Vô tận ∞',
     youTag: 'Bạn',
     legendTitle: 'Loại điểm chiến thuật',
     nodeNames: {
@@ -343,6 +376,7 @@ export const I18N: Record<Language, Translations> = {
     tabRiver: 'Sông & Cầu (50)',
     tabWorld: 'Thế Giới (50)',
     tabConquest: '1000 Map (850)',
+    tabEndless: 'Vô Tận ∞',
     riverToggle: 'Địa hình sông & cầu',
     riverOn: 'Có sông & cầu',
     riverOff: 'Đồng bằng',
@@ -424,11 +458,13 @@ export const I18N: Record<Language, Translations> = {
       forest: 'Giảm 58% sát thương đạn pháo & không kích · hành quân 0.86x',
       marsh: 'Bùn lầy làm chậm mạnh tốc độ hành quân (0.64x) — nên dùng Không vận bay qua',
     },
-    skirmishTerrainLabel: 'Địa hình & Sông ngòi',
+    skirmishTerrainLabel: 'Địa hình linh hoạt & Sông ngòi',
     skirmishTerrains: {
+      auto_flex: 'Linh hoạt (Tự biến hóa)',
       plains: 'Đồng bằng thoáng',
       tactical: 'Núi, Rừng & Đầm lầy',
-      river: 'Sông & Cầu',
+      river: 'Sông & Cầu biến thể',
+      archipelago: 'Quần đảo & Eo biển',
       all: 'Tổng hợp (Sông + Địa hình)',
     },
     mapViewBtn: 'Bản đồ',
@@ -469,6 +505,42 @@ export const I18N: Record<Language, Translations> = {
     nextHighlight: 'Pha sau',
     replayBadge: 'Replay',
     noReplaySaved: 'Bản phát lại của trận này không còn lưu trên máy.',
+    radioOn: 'Radio chỉ huy: Bật',
+    radioOff: 'Radio chỉ huy: Tắt',
+    deselectBtn: 'Bỏ chọn',
+    continueSectorBtn: 'Chơi tiếp màn',
+    allSectorsCleared: 'Đã chinh phục tất cả màn trong mục này!',
+    forceCurveTitle: 'Biểu đồ tương quan lực lượng',
+    batterySaverOn: 'Tiết kiệm pin: Bật (30 FPS)',
+    batterySaverOff: 'Tiết kiệm pin: Tắt (60 FPS)',
+    batterySaverHint: 'Giảm 30 FPS, hạ độ phân giải nền & hiệu ứng nặng giúp máy mát và lâu hết pin hơn.',
+    weaponSectionRestrictedTitle: 'Vũ Khí Chiến Thuật (Giới Hạn Cân Bằng)',
+    weaponQuotaLabel: 'Hạn mức điểm vũ khí',
+    weaponLockSectorHint: 'Cần thắng {req} màn ({cur}/{req})',
+    weaponCapReached: 'Đã đạt hạn mức 5/5 điểm',
+    weaponResetBtn: 'Hoàn vàng vũ khí',
+    flexTerrainLabel: 'Địa hình linh hoạt',
+    flexTerrainOptions: {
+      original: 'Gốc mặc định',
+      auto_flex: 'Ngẫu nhiên linh hoạt',
+      river_cross: 'Sông & Cầu',
+      archipelago: 'Đảo & Eo biển',
+      highland_ridge: 'Cao nguyên & Rừng',
+    },
+    endlessBannerTitle: 'Bản Đồ Vô Tận ∞ — Tầng Tiến Cấp Không Giới Hạn',
+    endlessBannerDesc: 'Mỗi tầng tự sinh bản đồ, địa hình sông/đảo/cao nguyên và độ khó tăng dần vô hạn.',
+    endlessBestFloorLabel: 'Kỷ lục tầng',
+    endlessNextFloorBtn: 'Tầng Tiếp Theo',
+    endlessPlayFloorBtn: 'Chinh Phục Tầng',
+    endlessRerollSeedBtn: 'Đổi Seed Map',
+    endlessFloorLabel: 'Tầng',
+    audioSettingsBtn: 'Âm thanh',
+    audioSettingsTitle: 'Cài Đặt Âm Thanh',
+    sfxToggleLabel: 'Hiệu ứng (SFX)',
+    musicToggleLabel: 'Nhạc nền',
+    speechToggleLabel: 'Lời nói (Radio)',
+    audioOnTag: 'Bật',
+    audioOffTag: 'Tắt',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -512,10 +584,10 @@ export const I18N: Record<Language, Translations> = {
     dragTip: 'Drag from a blue node to any target to attack or reinforce',
     sendRatio: 'Send',
     speed: 'Speed',
-    soundOn: 'Sound: On',
-    soundOff: 'Sound: Off',
-    musicOn: 'War Music: On',
-    musicOff: 'War Music: Off',
+    soundOn: 'SFX: On',
+    soundOff: 'SFX: Off',
+    musicOn: 'Music: On',
+    musicOff: 'Music: Off',
     pause: 'Pause',
     tabLadder: 'Season Ladder',
     tabRecords: 'Map Records',
@@ -549,6 +621,7 @@ export const I18N: Record<Language, Translations> = {
     notCleared: 'Not cleared',
     modeCampaign: 'Campaign',
     modeSkirmish: 'Skirmish',
+    modeEndless: 'Endless ∞',
     youTag: 'You',
     legendTitle: 'Node Types',
     nodeNames: {
@@ -611,6 +684,7 @@ export const I18N: Record<Language, Translations> = {
     tabRiver: 'River Maps (50)',
     tabWorld: 'World Countries (50)',
     tabConquest: '1000 Maps (850)',
+    tabEndless: 'Endless ∞',
     riverToggle: 'River & Bridges',
     riverOn: 'River & Bridges',
     riverOff: 'Open Plains',
@@ -692,11 +766,13 @@ export const I18N: Record<Language, Translations> = {
       forest: 'Absorbs 58% splash damage from shells & airstrikes · march 0.86x',
       marsh: 'Deep mud slows ground march (0.64x) — fly over with Airlift',
     },
-    skirmishTerrainLabel: 'Battlefield Terrain',
+    skirmishTerrainLabel: 'Flexible Battlefield Terrain',
     skirmishTerrains: {
+      auto_flex: 'Flexible (Dynamic Mix)',
       plains: 'Open Plains',
       tactical: 'Highlands, Forest & Marsh',
-      river: 'River & Bridges',
+      river: 'Varied Rivers & Bridges',
+      archipelago: 'Archipelago & Straits',
       all: 'Combined (Rivers + Terrain)',
     },
     mapViewBtn: 'Map View',
@@ -737,6 +813,42 @@ export const I18N: Record<Language, Translations> = {
     nextHighlight: 'Next Highlight',
     replayBadge: 'Replay',
     noReplaySaved: 'Saved replay data is no longer stored for this older match.',
+    radioOn: 'Radio Voice: On',
+    radioOff: 'Radio Voice: Off',
+    deselectBtn: 'Clear',
+    continueSectorBtn: 'Continue Sector',
+    allSectorsCleared: 'All sectors cleared in this theater!',
+    forceCurveTitle: 'Force Advantage Timeline',
+    batterySaverOn: 'Battery Saver: On (30 FPS)',
+    batterySaverOff: 'Battery Saver: Off (60 FPS)',
+    batterySaverHint: 'Caps to 30 FPS, lowers canvas scale, and simplifies heavy shaders for cool long sessions.',
+    weaponSectionRestrictedTitle: 'Tactical Weapon Tech (Balanced Cap)',
+    weaponQuotaLabel: 'Weapon Slot Quota',
+    weaponLockSectorHint: 'Clear {req} maps ({cur}/{req})',
+    weaponCapReached: '5/5 Weapon Quota Reached',
+    weaponResetBtn: 'Respec Weapons',
+    flexTerrainLabel: 'Flexible Terrain',
+    flexTerrainOptions: {
+      original: 'Original Map',
+      auto_flex: 'Auto Flexible Mix',
+      river_cross: 'Rivers & Bridges',
+      archipelago: 'Islands & Straits',
+      highland_ridge: 'Highlands & Forest',
+    },
+    endlessBannerTitle: 'Endless Frontier ∞ — Infinite Procedural Sectors',
+    endlessBannerDesc: 'Every floor shifts terrain geometry, water channels, and scaling enemy strength forever.',
+    endlessBestFloorLabel: 'Best Floor',
+    endlessNextFloorBtn: 'Next Endless Floor',
+    endlessPlayFloorBtn: 'Challenge Floor',
+    endlessRerollSeedBtn: 'Reroll Seed',
+    endlessFloorLabel: 'Floor',
+    audioSettingsBtn: 'Audio',
+    audioSettingsTitle: 'Audio Settings',
+    sfxToggleLabel: 'Effects (SFX)',
+    musicToggleLabel: 'Music',
+    speechToggleLabel: 'Radio Speech',
+    audioOnTag: 'On',
+    audioOffTag: 'Off',
   },
 };
 

@@ -169,6 +169,8 @@ class TacticalAudio {
   private lastRadioByKind: Partial<Record<RadioBarkKind, number>> = {};
   private barkIndices: Partial<Record<RadioBarkKind, number>> = {};
   private duckTimeoutId: number | null = null;
+  private radioFinishTimeoutId: number | null = null;
+  private radioSessionId = 0;
 
   setLanguage(lang: RadioVoiceLang) {
     this.voiceLang = lang;
@@ -176,10 +178,6 @@ class TacticalAudio {
 
   setMuted(muted: boolean) {
     this.muted = muted;
-    if (muted) {
-      this.stopRadio();
-    }
-    this.syncMusicPlayback();
   }
 
   isMuted(): boolean {
@@ -206,7 +204,16 @@ class TacticalAudio {
     return this.radioMuted;
   }
 
+  private clearRadioFinishTimeout() {
+    if (this.radioFinishTimeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.radioFinishTimeoutId);
+      this.radioFinishTimeoutId = null;
+    }
+  }
+
   stopRadio() {
+    this.radioSessionId += 1;
+    this.clearRadioFinishTimeout();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -233,14 +240,18 @@ class TacticalAudio {
     this.listenersAttached = true;
 
     const unlock = () => {
-      if (this.muted || this.musicMuted || this.musicMode === 'none') return;
-      const ctx = this.ensureContext();
-      if (ctx) {
-        if (ctx.state === 'suspended') {
-          ctx.resume().then(() => this.syncMusicPlayback()).catch(() => {});
-        } else {
-          this.syncMusicPlayback();
+      if (this.muted && this.musicMuted && this.radioMuted) return;
+      if (!this.musicMuted && this.musicMode !== 'none') {
+        const ctx = this.ensureChannelContext();
+        if (ctx) {
+          if (ctx.state === 'suspended') {
+            ctx.resume().then(() => this.syncMusicPlayback()).catch(() => {});
+          } else {
+            this.syncMusicPlayback();
+          }
         }
+      } else if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
       }
     };
 
@@ -258,8 +269,19 @@ class TacticalAudio {
               // Ignore
             }
           }
+          if (this.ctx && this.ctx.state === 'running') {
+            this.ctx.suspend().catch(() => {});
+          }
         } else {
-          this.syncMusicPlayback();
+          if (
+            this.ctx &&
+            this.ctx.state === 'suspended' &&
+            (!this.muted || !this.musicMuted || !this.radioMuted)
+          ) {
+            this.ctx.resume().then(() => this.syncMusicPlayback()).catch(() => {});
+          } else {
+            this.syncMusicPlayback();
+          }
         }
       });
     }
@@ -267,6 +289,10 @@ class TacticalAudio {
 
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
+    return this.ensureChannelContext();
+  }
+
+  private ensureChannelContext(): AudioContext | null {
     try {
       if (!this.ctx && typeof window !== 'undefined') {
         const AudioCtx =
@@ -338,7 +364,6 @@ class TacticalAudio {
 
   private syncMusicPlayback() {
     const shouldPlay =
-      !this.muted &&
       !this.musicMuted &&
       this.musicMode !== 'none' &&
       (typeof document === 'undefined' || !document.hidden);
@@ -355,7 +380,7 @@ class TacticalAudio {
       return;
     }
 
-    const ctx = this.ensureContext();
+    const ctx = this.ensureChannelContext();
     if (!ctx || !this.musicBus) return;
 
     const targetGain = this.musicMode === 'battle' ? 0.42 : 0.25;
@@ -373,7 +398,7 @@ class TacticalAudio {
       this.nextNoteTime = ctx.currentTime + 0.05;
       this.schedulerId = window.setInterval(() => {
         this.scheduleMusicLookahead();
-      }, 55);
+      }, 135);
       this.scheduleMusicLookahead();
     }
   }
@@ -382,13 +407,13 @@ class TacticalAudio {
     const ctx = this.ctx;
     const bus = this.musicBus;
     if (!ctx || !bus || ctx.state !== 'running') return;
-    if (this.muted || this.musicMuted || this.musicMode === 'none') {
+    if (this.musicMuted || this.musicMode === 'none') {
       this.stopScheduler();
       return;
     }
 
-    const scheduleAhead = 0.24;
-    if (this.nextNoteTime < ctx.currentTime - 0.35) {
+    const scheduleAhead = 0.42;
+    if (this.nextNoteTime < ctx.currentTime - 0.5) {
       this.nextNoteTime = ctx.currentTime + 0.04;
     }
 
@@ -1698,7 +1723,8 @@ class TacticalAudio {
 
   // Walkie-talkie PTT squelch open/close burst + Roger chirp
   private playRadioSquelch(open: boolean, delaySec = 0) {
-    const ctx = this.ensureContext();
+    if (this.radioMuted) return;
+    const ctx = this.ensureChannelContext();
     if (!ctx) return;
     const t = ctx.currentTime + delaySec;
     const out = ctx.destination;
@@ -1736,7 +1762,8 @@ class TacticalAudio {
 
   // Procedural formant-vocoder fallback if SpeechSynthesis voices are unavailable
   private playSynthRadioVoice(kind: RadioBarkKind) {
-    const ctx = this.ensureContext();
+    if (this.radioMuted) return;
+    const ctx = this.ensureChannelContext();
     if (!ctx) return;
     const now = ctx.currentTime + 0.06;
     const out = ctx.destination;
@@ -1775,7 +1802,7 @@ class TacticalAudio {
   }
 
   private duckMusicForRadio(durationMs = 1750) {
-    if (!this.ctx || !this.musicBus || this.muted || this.musicMuted || this.musicMode === 'none') {
+    if (!this.ctx || !this.musicBus || this.musicMuted || this.musicMode === 'none') {
       return;
     }
     try {
@@ -1799,7 +1826,7 @@ class TacticalAudio {
       window.clearTimeout(this.duckTimeoutId);
       this.duckTimeoutId = null;
     }
-    if (!this.ctx || !this.musicBus || this.muted || this.musicMuted || this.musicMode === 'none') {
+    if (!this.ctx || !this.musicBus || this.musicMuted || this.musicMode === 'none') {
       return;
     }
     try {
@@ -1811,7 +1838,7 @@ class TacticalAudio {
   }
 
   playRadioBark(kind: RadioBarkKind) {
-    if (this.muted || this.radioMuted) return;
+    if (this.radioMuted) return;
     if (typeof document !== 'undefined' && document.hidden) return;
 
     const nowMs = Date.now();
@@ -1823,6 +1850,8 @@ class TacticalAudio {
 
     this.lastRadioAt = nowMs;
     this.lastRadioByKind[kind] = nowMs;
+    const sessionId = ++this.radioSessionId;
+    this.clearRadioFinishTimeout();
 
     const cursor = this.barkIndices[kind] ?? 0;
     this.barkIndices[kind] = cursor + 1;
@@ -1866,6 +1895,9 @@ class TacticalAudio {
         }
 
         synth.cancel();
+        if (typeof synth.resume === 'function') {
+          synth.resume();
+        }
         const utter = new SpeechSynthesisUtterance(line);
         utter.lang = chosenLang === 'vi' ? 'vi-VN' : 'en-US';
         if (matchedVoice) {
@@ -1879,6 +1911,11 @@ class TacticalAudio {
         const finishRadio = () => {
           if (finished) return;
           finished = true;
+          this.clearRadioFinishTimeout();
+          if (sessionId !== this.radioSessionId || this.radioMuted) {
+            this.restoreMusicDuck();
+            return;
+          }
           this.playRadioSquelch(false, 0);
           this.restoreMusicDuck();
         };
@@ -1886,12 +1923,15 @@ class TacticalAudio {
         utter.onerror = () => {
           if (!finished) {
             finished = true;
-            this.playSynthRadioVoice(kind);
+            this.clearRadioFinishTimeout();
+            if (sessionId === this.radioSessionId && !this.radioMuted) {
+              this.playSynthRadioVoice(kind);
+            }
             this.restoreMusicDuck();
           }
         };
         if (typeof window !== 'undefined') {
-          window.setTimeout(finishRadio, 2400);
+          this.radioFinishTimeoutId = window.setTimeout(finishRadio, 2400);
         }
         synth.speak(utter);
         return;

@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Music, Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
+import { Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
@@ -9,8 +9,9 @@ import {
   getPlayerTeamVisual,
 } from '../game/types';
 import { DevicePresetId, OrientationPreference } from '../game/deviceProfile';
-import { getPlayerRank } from '../game/storage';
+import { getPlayerRank, getUpgradeRestrictionStatus } from '../game/storage';
 import { SyncCheckState } from '../hooks/useAppUpdateSync';
+import { AudioSettingsControl } from './AudioSettingsPopover';
 import { ClubCrestBadge, NodeKindIcon } from './CommanderEmblem';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -19,19 +20,23 @@ interface TitleOverlayProps {
   language: Language;
   muted: boolean;
   musicMuted: boolean;
+  radioMuted: boolean;
   syncState: SyncCheckState;
   updateAvailable: boolean;
   deviceProfile: DevicePresetId;
   orientationPreference: OrientationPreference;
+  batterySaver: boolean;
   onApplyDeviceCompatibility: (
     presetId: DevicePresetId,
     orientationPref: OrientationPreference
   ) => void;
+  onToggleBatterySaver: () => void;
   onSyncNow: () => void;
   onApplyUpdate: () => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
+  onToggleRadio: () => void;
   onOpenCampaign: () => void;
   onOpenSkirmish: () => void;
   onOpenUpgrades: () => void;
@@ -45,16 +50,20 @@ export function TitleOverlay({
   language,
   muted,
   musicMuted,
+  radioMuted,
   syncState,
   updateAvailable,
   deviceProfile,
   orientationPreference,
+  batterySaver,
   onApplyDeviceCompatibility,
+  onToggleBatterySaver,
   onSyncNow,
   onApplyUpdate,
   onChangeLanguage,
   onToggleMute,
   onToggleMusic,
+  onToggleRadio,
   onOpenCampaign,
   onOpenSkirmish,
   onOpenUpgrades,
@@ -72,10 +81,9 @@ export function TitleOverlay({
   const clearedSectors = Object.keys(save.mapRecords).length;
   const gold = save.profile.gold ?? 0;
 
-  const affordableUpgrades = UPGRADE_DEFS.filter((def) => {
-    const lvl = save.profile.upgrades[def.key] ?? 0;
-    return lvl < def.maxLevel && gold >= def.costs[lvl];
-  }).length;
+  const affordableUpgrades = UPGRADE_DEFS.filter(
+    (def) => getUpgradeRestrictionStatus(save, def.key).allowed
+  ).length;
 
   const syncLabel = updateAvailable
     ? t.syncApplyNow
@@ -137,7 +145,9 @@ export function TitleOverlay({
             compact
             deviceProfile={deviceProfile}
             orientationPreference={orientationPreference}
+            batterySaver={batterySaver}
             onApplyDeviceCompatibility={onApplyDeviceCompatibility}
+            onToggleBatterySaver={onToggleBatterySaver}
           />
           <button
             type="button"
@@ -190,27 +200,15 @@ export function TitleOverlay({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleMusic}
-            aria-label={musicMuted || muted ? t.musicOff : t.musicOn}
-            title={musicMuted || muted ? t.musicOff : t.musicOn}
-            className={`btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all cursor-pointer ${
-              musicMuted || muted ? 'text-[#7c8791] opacity-75' : 'text-[#2563eb]'
-            }`}
-          >
-            <Music className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? t.soundOff : t.soundOn}
-            title={muted ? t.soundOff : t.soundOn}
-            className="btn-ink-paper min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg text-[#1f2429] transition-all cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
+          <AudioSettingsControl
+            language={language}
+            muted={muted}
+            musicMuted={musicMuted}
+            radioMuted={radioMuted}
+            onToggleMute={onToggleMute}
+            onToggleMusic={onToggleMusic}
+            onToggleRadio={onToggleRadio}
+          />
         </div>
       </header>
 

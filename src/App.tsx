@@ -18,6 +18,7 @@ import {
 } from './game/deviceProfile';
 import { PointWarEngine } from './game/engine';
 import { useAppUpdateSync } from './hooks/useAppUpdateSync';
+import { applyFlexibleTerrainToSector, generateEndlessSector } from './game/mapGenerator';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
 import {
   clearAllReplays,
@@ -26,6 +27,7 @@ import {
   loadOfflineSave,
   purchaseArmyUpgrade,
   recordMatchResult,
+  resetWeaponUpgrades,
   saveMatchReplay,
   saveOfflineData,
 } from './game/storage';
@@ -33,6 +35,7 @@ import {
   ActiveMatchMeta,
   CampaignSector,
   DispatchRatio,
+  FlexibleTerrainOption,
   GameScreenState,
   GameSpeed,
   HudSnapshot,
@@ -91,7 +94,7 @@ const DEFAULT_SKIRMISH: SkirmishConfig = {
   difficulty: 'normal',
   mapStyle: 'balanced',
   hasRiver: false,
-  terrainPreset: 'tactical',
+  terrainPreset: 'auto_flex',
   startingEnergy: 'standard',
   enableCrates: true,
 };
@@ -104,6 +107,7 @@ export default function App() {
     const loaded = loadOfflineSave();
     audio.setMuted(loaded.profile.muted);
     audio.setMusicMuted(loaded.profile.musicMuted ?? false);
+    audio.setRadioMuted(loaded.profile.radioMuted ?? false);
     return loaded;
   });
 
@@ -121,11 +125,13 @@ export default function App() {
   const language: Language = save.profile.language;
   const muted: boolean = save.profile.muted;
   const musicMuted: boolean = save.profile.musicMuted ?? false;
+  const radioMuted: boolean = save.profile.radioMuted ?? false;
   const clubLogoIndex: number = save.profile.clubLogoIndex ?? 0;
   const playerColorId: string = save.profile.playerColorId ?? 'blue';
   const deviceProfile: DevicePresetId = save.profile.deviceProfile ?? 'auto';
   const orientationPreference: OrientationPreference =
     save.profile.orientationPreference ?? 'auto';
+  const batterySaver: boolean = save.profile.batterySaver ?? false;
 
   const {
     updateAvailable,
@@ -182,11 +188,25 @@ export default function App() {
       saveRef.current.profile.clubLogoIndex ?? 0,
       saveRef.current.profile.playerColorId ?? 'blue'
     );
+    engine.setBatterySaver(saveRef.current.profile.batterySaver ?? false);
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    engineRef.current?.setBatterySaver(batterySaver);
+  }, [batterySaver]);
+
+  const shouldSleepCanvas =
+    overlay !== 'none' ||
+    activeReplay !== null ||
+    ((screen === 'PAUSED' || screen === 'VICTORY' || screen === 'DEFEAT') && overlay === 'none');
+
+  useEffect(() => {
+    engineRef.current?.setBackgroundSleep(shouldSleepCanvas);
+  }, [shouldSleepCanvas]);
 
   useEffect(() => {
     engineRef.current?.setPlayerCustomization(clubLogoIndex, playerColorId);
@@ -223,23 +243,38 @@ export default function App() {
   }, [deviceProfile, orientationPreference]);
 
   const launchCampaignSector = useCallback(
-    (sector: CampaignSector) => {
+    (
+      sector: CampaignSector,
+      flexTerrain: FlexibleTerrainOption = 'original',
+      customSeed?: number
+    ) => {
       const engine = engineRef.current;
       if (!engine) return;
       audio.playClick();
 
+      const isEndless = sector.category === 'endless';
+      const resolved =
+        !isEndless && flexTerrain !== 'original'
+          ? applyFlexibleTerrainToSector(sector, flexTerrain, customSeed)
+          : { nodes: sector.nodes, terrain: sector.terrain };
+
       const padLen = sector.category === 'conquest' ? 3 : 2;
+      const numTag = isEndless
+        ? `F${sector.index}`
+        : String(sector.index).padStart(padLen, '0');
       const meta: ActiveMatchMeta = {
-        mode: 'campaign',
+        mode: isEndless ? 'endless' : 'campaign',
         sectorId: sector.id,
         sectorIndex: sector.index,
         category: sector.category,
-        titleEn: `${String(sector.index).padStart(padLen, '0')}. ${sector.nameEn}`,
-        titleVi: `${String(sector.index).padStart(padLen, '0')}. ${sector.nameVi}`,
+        titleEn: isEndless ? sector.nameEn : `${numTag}. ${sector.nameEn}`,
+        titleVi: isEndless ? sector.nameVi : `${numTag}. ${sector.nameVi}`,
         difficulty: sector.difficulty,
         parTimeSec: sector.parTimeSec,
         factionsCount: sector.factionsCount,
-        terrain: sector.terrain,
+        terrain: resolved.terrain,
+        customSeed,
+        flexibleTerrain: flexTerrain,
       };
 
       setActiveMeta(meta);
@@ -248,7 +283,7 @@ export default function App() {
       setScreen('PLAYING');
       engine.setDispatchRatio(ratio);
       engine.setSpeed(speed);
-      engine.startMatch(sector.nodes, meta, saveRef.current.profile.upgrades);
+      engine.startMatch(resolved.nodes, meta, saveRef.current.profile.upgrades);
     },
     [ratio, speed]
   );
@@ -267,17 +302,25 @@ export default function App() {
           ? ' · Combined'
           : preset === 'river'
             ? ' · River'
-            : preset === 'tactical'
-              ? ' · Highlands'
-              : '';
+            : preset === 'archipelago'
+              ? ' · Archipelago'
+              : preset === 'auto_flex'
+                ? ' · Flexible'
+                : preset === 'tactical'
+                  ? ' · Highlands'
+                  : '';
       const presetVi =
         preset === 'all'
           ? ' · Tổng hợp'
           : preset === 'river'
             ? ' · Sông'
-            : preset === 'tactical'
-              ? ' · Địa hình'
-              : '';
+            : preset === 'archipelago'
+              ? ' · Quần đảo'
+              : preset === 'auto_flex'
+                ? ' · Linh hoạt'
+                : preset === 'tactical'
+                  ? ' · Địa hình'
+                  : '';
       const meta: ActiveMatchMeta = {
         mode: 'skirmish',
         sectorId: `skirmish-${cfg.factionsCount}p-${cfg.mapSize}-${cfg.mapStyle}-${preset}`,
@@ -304,9 +347,20 @@ export default function App() {
   const handleRestartMatch = useCallback(() => {
     const meta = activeMetaRef.current;
     if (!meta) return;
-    if (meta.mode === 'campaign') {
+    if (meta.mode === 'endless') {
+      const floor = meta.sectorIndex ?? 1;
+      const flex = meta.flexibleTerrain ?? 'auto_flex';
+      const sector = generateEndlessSector(floor, meta.customSeed, flex);
+      launchCampaignSector(sector, flex, meta.customSeed);
+    } else if (meta.mode === 'campaign') {
       const sector = ALL_SECTORS.find((s) => s.id === meta.sectorId);
-      if (sector) launchCampaignSector(sector);
+      if (sector) {
+        launchCampaignSector(
+          sector,
+          meta.flexibleTerrain ?? 'original',
+          meta.customSeed
+        );
+      }
     } else if (meta.skirmishConfig) {
       launchSkirmish(meta.skirmishConfig);
     }
@@ -314,12 +368,20 @@ export default function App() {
 
   const handleNextSector = useCallback(() => {
     const meta = activeMetaRef.current;
-    if (!meta || meta.mode !== 'campaign' || !meta.sectorIndex) return;
+    if (!meta || !meta.sectorIndex) return;
+    if (meta.mode === 'endless') {
+      const nextFloor = meta.sectorIndex + 1;
+      const flex = meta.flexibleTerrain ?? 'auto_flex';
+      const nextSector = generateEndlessSector(nextFloor, undefined, flex);
+      launchCampaignSector(nextSector, flex);
+      return;
+    }
+    if (meta.mode !== 'campaign') return;
     const cat = meta.category ?? 'campaign';
     const next = ALL_SECTORS.find(
       (s) => s.category === cat && s.index === meta.sectorIndex! + 1
     );
-    if (next) launchCampaignSector(next);
+    if (next) launchCampaignSector(next, meta.flexibleTerrain ?? 'original');
   }, [launchCampaignSector]);
 
   const handleReturnMenu = useCallback(() => {
@@ -395,6 +457,34 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleRadio = useCallback(() => {
+    setSave((prev) => {
+      const nextRadioMuted = !(prev.profile.radioMuted ?? false);
+      audio.setRadioMuted(nextRadioMuted);
+      if (!prev.profile.muted) audio.playClick();
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, radioMuted: nextRadioMuted },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleToggleBatterySaver = useCallback(() => {
+    setSave((prev) => {
+      const nextBatterySaver = !(prev.profile.batterySaver ?? false);
+      engineRef.current?.setBatterySaver(nextBatterySaver);
+      if (!prev.profile.muted) audio.playClick();
+      const updated: OfflineSaveData = {
+        ...prev,
+        profile: { ...prev.profile, batterySaver: nextBatterySaver },
+      };
+      saveOfflineData(updated);
+      return updated;
+    });
+  }, []);
+
   const handleChangeLanguage = useCallback((lang: Language) => {
     audio.playClick();
     setSave((prev) => {
@@ -447,6 +537,15 @@ export default function App() {
     });
   }, []);
 
+  const handleResetWeaponUpgrades = useCallback(() => {
+    setSave((prev) => {
+      const updated = resetWeaponUpgrades(prev);
+      if (!updated) return prev;
+      audio.playUpgrade();
+      return updated;
+    });
+  }, []);
+
   const handleUpdateProfile = useCallback((callsign: string, emblemIndex: number) => {
     audio.playClick();
     setSave((prev) => {
@@ -487,9 +586,11 @@ export default function App() {
     fresh.profile.language = saveRef.current.profile.language;
     fresh.profile.muted = saveRef.current.profile.muted;
     fresh.profile.musicMuted = saveRef.current.profile.musicMuted ?? false;
+    fresh.profile.radioMuted = saveRef.current.profile.radioMuted ?? false;
     fresh.profile.deviceProfile = saveRef.current.profile.deviceProfile ?? 'auto';
     fresh.profile.orientationPreference =
       saveRef.current.profile.orientationPreference ?? 'auto';
+    fresh.profile.batterySaver = saveRef.current.profile.batterySaver ?? false;
     saveOfflineData(fresh);
     setSave(fresh);
   }, []);
@@ -522,6 +623,10 @@ export default function App() {
         }
         if (screen === 'PLAYING' && hud.rallyArmed) {
           engineRef.current?.cancelRallyMode();
+          return;
+        }
+        if (screen === 'PLAYING' && hud.selectedCount > 0) {
+          engineRef.current?.deselectAll();
           return;
         }
         if (screen === 'PLAYING' || screen === 'PAUSED') {
@@ -587,6 +692,7 @@ export default function App() {
     hud.activeWeapon,
     hud.airMode,
     hud.rallyArmed,
+    hud.selectedCount,
     handleTogglePause,
     handleChangeRatio,
     handleToggleSpeed,
@@ -612,16 +718,20 @@ export default function App() {
           language={language}
           muted={muted}
           musicMuted={musicMuted}
+          radioMuted={radioMuted}
           deviceProfile={deviceProfile}
           orientationPreference={orientationPreference}
+          batterySaver={batterySaver}
           syncState={syncState}
           updateAvailable={updateAvailable}
           onSyncNow={syncNow}
           onApplyUpdate={applyPendingUpdate}
           onApplyDeviceCompatibility={handleApplyDeviceCompatibility}
+          onToggleBatterySaver={handleToggleBatterySaver}
           onChangeLanguage={handleChangeLanguage}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
+          onToggleRadio={handleToggleRadio}
           onOpenCampaign={() => {
             audio.playClick();
             setOverlay('campaign');
@@ -661,14 +771,19 @@ export default function App() {
           speed={speed}
           muted={muted}
           musicMuted={musicMuted}
+          radioMuted={radioMuted}
+          batterySaver={batterySaver}
           zenHud={zenHud}
           onToggleZenHud={() => setZenHud((v) => !v)}
           onChangeRatio={handleChangeRatio}
           onToggleSpeed={handleToggleSpeed}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
+          onToggleRadio={handleToggleRadio}
+          onToggleBatterySaver={handleToggleBatterySaver}
           onPause={handleTogglePause}
           onSelectAll={() => engineRef.current?.selectAllPlayerNodes()}
+          onDeselectAll={() => engineRef.current?.deselectAll()}
           onUpgradeSelected={() => engineRef.current?.upgradeSelectedNodes()}
           onZoomIn={() => engineRef.current?.stepZoom(0.32)}
           onZoomOut={() => engineRef.current?.stepZoom(-0.32)}
@@ -716,8 +831,15 @@ export default function App() {
             playerCallsign={save.profile.callsign}
             clubLogoIndex={clubLogoIndex}
             playerColorId={playerColorId}
+            batterySaver={batterySaver}
+            muted={muted}
+            musicMuted={musicMuted}
+            radioMuted={radioMuted}
             updateAvailable={updateAvailable}
             onApplyUpdate={applyPendingUpdate}
+            onToggleMute={handleToggleMute}
+            onToggleMusic={handleToggleMusic}
+            onToggleRadio={handleToggleRadio}
             onResume={handleTogglePause}
             onRestart={handleRestartMatch}
             onNextSector={handleNextSector}
@@ -774,6 +896,7 @@ export default function App() {
           save={save}
           language={language}
           onPurchaseUpgrade={handlePurchaseUpgrade}
+          onResetWeaponUpgrades={handleResetWeaponUpgrades}
           onClose={() => {
             audio.playClick();
             setOverlay('none');

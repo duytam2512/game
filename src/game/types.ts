@@ -385,7 +385,14 @@ export interface MapTerrain {
   countryCode?: string;
 }
 
-export type MapCategory = 'campaign' | 'river' | 'world' | 'conquest';
+export type MapCategory = 'campaign' | 'river' | 'world' | 'conquest' | 'endless';
+
+export type FlexibleTerrainOption =
+  | 'original'
+  | 'auto_flex'
+  | 'river_cross'
+  | 'archipelago'
+  | 'highland_ridge';
 
 export type BattlefieldBiomeId =
   | 'parchment'
@@ -531,7 +538,7 @@ export function getBattlefieldBiome(input?: {
   const landPool: BattlefieldBiomeId[] =
     input.category === 'river'
       ? ['meadow', 'parchment', 'alpine', 'dusk', 'desert', 'steel']
-      : input.category === 'conquest'
+      : input.category === 'conquest' || input.category === 'endless'
         ? ['steel', 'desert', 'meadow', 'alpine', 'dusk', 'parchment']
         : ['parchment', 'meadow', 'desert', 'alpine', 'dusk', 'steel'];
 
@@ -564,8 +571,13 @@ export const DEFAULT_UPGRADES: PlayerUpgrades = {
   laserTech: 0,
 };
 
+export const WEAPON_UPGRADE_KEYS: UpgradeKey[] = ['artillery', 'weapons', 'laserTech'];
+export const MAX_WEAPON_UPGRADE_POINTS = 5;
+export const WEAPON_TIER_REQUIRED_CLEARS = [3, 8, 15] as const;
+
 export interface UpgradeDefinition {
   key: UpgradeKey;
+  category: 'army' | 'weapon';
   maxLevel: number;
   costs: number[];
   bonusPerLevel: number;
@@ -579,6 +591,7 @@ export interface UpgradeDefinition {
 export const UPGRADE_DEFS: UpgradeDefinition[] = [
   {
     key: 'speed',
+    category: 'army',
     maxLevel: 5,
     costs: [100, 180, 290, 440, 650],
     bonusPerLevel: 7,
@@ -590,6 +603,7 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'production',
+    category: 'army',
     maxLevel: 5,
     costs: [120, 220, 340, 500, 720],
     bonusPerLevel: 8,
@@ -601,6 +615,7 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'garrison',
+    category: 'army',
     maxLevel: 5,
     costs: [110, 200, 320, 460, 660],
     bonusPerLevel: 3,
@@ -612,6 +627,7 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'armor',
+    category: 'army',
     maxLevel: 5,
     costs: [110, 200, 310, 450, 640],
     bonusPerLevel: 7,
@@ -623,6 +639,7 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'capacity',
+    category: 'army',
     maxLevel: 5,
     costs: [95, 170, 270, 400, 580],
     bonusPerLevel: 10,
@@ -634,6 +651,7 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'discount',
+    category: 'army',
     maxLevel: 5,
     costs: [105, 190, 300, 440, 620],
     bonusPerLevel: 2,
@@ -645,36 +663,39 @@ export const UPGRADE_DEFS: UpgradeDefinition[] = [
   },
   {
     key: 'artillery',
-    maxLevel: 5,
-    costs: [130, 230, 360, 520, 750],
-    bonusPerLevel: 12,
+    category: 'weapon',
+    maxLevel: 3,
+    costs: [220, 420, 720],
+    bonusPerLevel: 8,
     unitSuffix: '%',
     nameEn: 'Heavy Artillery & Mortar',
     nameVi: 'Pháo Tầm Xa & Pháo Cối',
-    descEn: 'Boosts artillery & mortar fire rate, range, and explosive shell damage.',
-    descVi: 'Tăng tốc bắn, tầm bắn và sát thương nổ lan cho Pháo & Pháo Cối.',
+    descEn: 'Moderately boosts artillery & mortar fire rate, range, and shell power (capped Lv 3).',
+    descVi: 'Tăng vừa phải tốc bắn, tầm bắn và sát thương Pháo & Pháo Cối (giới hạn cấp 3).',
   },
   {
     key: 'weapons',
-    maxLevel: 5,
-    costs: [140, 250, 390, 560, 800],
-    bonusPerLevel: 15,
+    category: 'weapon',
+    maxLevel: 3,
+    costs: [260, 480, 820],
+    bonusPerLevel: 8,
     unitSuffix: '%',
     nameEn: 'Tactical Ordnance',
     nameVi: 'Kho Vũ Khí Chiến Thuật',
-    descEn: 'Boosts Airstrike, EMP, Orbital Laser, Paratroops, Mines, Frenzy power & energy recharge.',
-    descVi: 'Tăng sức mạnh & tốc hồi năng lượng cho Không kích, EMP, Laser, Nhảy dù, Bãi Mìn & Xung Phong.',
+    descEn: 'Moderately tunes tactical weapons & energy recharge without breaking balance (capped Lv 3).',
+    descVi: 'Điều chỉnh vừa phải sát thương vũ khí & hồi năng lượng để giữ cân bằng (giới hạn cấp 3).',
   },
   {
     key: 'laserTech',
-    maxLevel: 5,
-    costs: [135, 240, 370, 530, 760],
-    bonusPerLevel: 14,
+    category: 'weapon',
+    maxLevel: 3,
+    costs: [220, 420, 720],
+    bonusPerLevel: 8,
     unitSuffix: '%',
     nameEn: 'Prism & Radar Tech',
     nameVi: 'Công Nghệ Laser & Radar',
-    descEn: 'Enhances Laser Prism beam power and War Beacon allied production aura.',
-    descVi: 'Tăng sát thương Tháp Laser và hiệu ứng tăng tốc của Đài Chỉ Huy.',
+    descEn: 'Moderately boosts Laser Prism fire cadence and War Beacon allied aura (capped Lv 3).',
+    descVi: 'Tăng vừa phải tốc bắn Tháp Laser và hiệu ứng Đài Chỉ Huy (giới hạn cấp 3).',
   },
 ];
 
@@ -797,7 +818,13 @@ export interface CampaignSector {
   terrain?: MapTerrain;
 }
 
-export type SkirmishTerrainPreset = 'plains' | 'tactical' | 'river' | 'all';
+export type SkirmishTerrainPreset =
+  | 'auto_flex'
+  | 'plains'
+  | 'tactical'
+  | 'river'
+  | 'archipelago'
+  | 'all';
 
 export interface SkirmishConfig {
   factionsCount: 2 | 3 | 4;
@@ -811,7 +838,7 @@ export interface SkirmishConfig {
 }
 
 export interface ActiveMatchMeta {
-  mode: 'campaign' | 'skirmish';
+  mode: 'campaign' | 'skirmish' | 'endless';
   sectorId: string;
   sectorIndex?: number;
   category?: MapCategory;
@@ -822,6 +849,8 @@ export interface ActiveMatchMeta {
   factionsCount: 2 | 3 | 4;
   skirmishConfig?: SkirmishConfig;
   terrain?: MapTerrain;
+  customSeed?: number;
+  flexibleTerrain?: FlexibleTerrainOption;
 }
 
 export interface GameNode {
@@ -900,6 +929,9 @@ export interface SquadUnit {
   lateralOffset?: number;
   aimOffsetX?: number;
   aimOffsetY?: number;
+  waypointX?: number;
+  waypointY?: number;
+  waypointReached?: boolean;
 }
 
 export interface PendingDispatch {
@@ -1036,7 +1068,7 @@ export interface MapRecord {
 export interface MatchHistoryItem {
   id: string;
   timestamp: number;
-  mode: 'campaign' | 'skirmish';
+  mode: 'campaign' | 'skirmish' | 'endless';
   sectorId: string;
   titleEn: string;
   titleVi: string;
@@ -1113,7 +1145,7 @@ export interface ReplayHighlight {
 export interface MatchReplay {
   id: string;
   timestamp: number;
-  mode: 'campaign' | 'skirmish';
+  mode: 'campaign' | 'skirmish' | 'endless';
   sectorId: string;
   sectorIndex?: number;
   category?: MapCategory;
@@ -1171,8 +1203,12 @@ export interface PlayerProfile {
   language: Language;
   muted: boolean;
   musicMuted?: boolean;
+  radioMuted?: boolean;
   deviceProfile?: 'auto' | 'iphone_pro' | 'iphone_standard' | 'android_flagship' | 'tablet_desktop';
   orientationPreference?: 'auto' | 'landscape' | 'portrait';
+  batterySaver?: boolean;
+  endlessBestFloor?: number;
+  endlessUnlockedFloor?: number;
 }
 
 export interface OfflineSaveData {

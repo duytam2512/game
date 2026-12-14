@@ -14,9 +14,15 @@ import {
   ChevronRight,
   Award,
   Shuffle,
+  Infinity as InfinityIcon,
+  Mountain,
 } from 'lucide-react';
 import { OrientationPreference } from '../game/deviceProfile';
 import { I18N, formatTime } from '../game/i18n';
+import {
+  applyFlexibleTerrainToSector,
+  generateEndlessSector,
+} from '../game/mapGenerator';
 import {
   ALL_SECTORS,
   CAMPAIGN_SECTORS,
@@ -28,6 +34,7 @@ import {
 } from '../game/maps';
 import {
   CampaignSector,
+  FlexibleTerrainOption,
   Language,
   MapCategory,
   OfflineSaveData,
@@ -42,7 +49,11 @@ interface CampaignModalProps {
   orientationPreference?: OrientationPreference;
   onCycleOrientation?: () => void;
   onApplyUpdate?: () => void;
-  onSelectSector: (sector: CampaignSector) => void;
+  onSelectSector: (
+    sector: CampaignSector,
+    flexTerrain?: FlexibleTerrainOption,
+    customSeed?: number
+  ) => void;
   onClose: () => void;
 }
 
@@ -73,13 +84,33 @@ export function CampaignModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<SectorFilterMode>('all');
   const [sortMode, setSortMode] = useState<SectorSortMode>('unfinishedFirst');
+  const [flexTerrain, setFlexTerrain] = useState<FlexibleTerrainOption>('original');
+  const [endlessSeedOffset, setEndlessSeedOffset] = useState<number>(0);
   const [page, setPage] = useState(1);
+
+  const endlessUnlockedFloor = Math.max(1, save.profile.endlessUnlockedFloor ?? 1);
+  const endlessBestFloor = Math.max(0, save.profile.endlessBestFloor ?? 0);
+
+  const endlessSectors = useMemo(() => {
+    const list: CampaignSector[] = [];
+    const endlessFlex: FlexibleTerrainOption =
+      flexTerrain === 'original' ? 'auto_flex' : flexTerrain;
+    for (let floor = endlessUnlockedFloor; floor >= 1; floor--) {
+      const seed =
+        endlessSeedOffset > 0
+          ? (((floor * 2654435761) ^ (endlessSeedOffset * 1597334677)) >>> 0)
+          : undefined;
+      list.push(generateEndlessSector(floor, seed, endlessFlex));
+    }
+    return list;
+  }, [endlessUnlockedFloor, endlessSeedOffset, flexTerrain]);
 
   const sectorsByCategory: Record<MapCategory, CampaignSector[]> = {
     campaign: CAMPAIGN_SECTORS,
     river: RIVER_SECTORS,
     world: WORLD_SECTORS,
     conquest: CONQUEST_SECTORS,
+    endless: endlessSectors,
   };
 
   const filteredSectors = useMemo(() => {
@@ -104,9 +135,13 @@ export function CampaignModal({
       );
     });
 
+    if (category === 'endless' && sortMode === 'unfinishedFirst') {
+      return matched;
+    }
+
     return [...matched].sort((a, b) => {
       if (sortMode === 'index') {
-        return a.index - b.index;
+        return category === 'endless' ? b.index - a.index : a.index - b.index;
       }
       if (sortMode === 'easiest') {
         const dDiff = DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty];
@@ -118,14 +153,25 @@ export function CampaignModal({
       if (aDone3 !== bDone3) return aDone3 - bDone3;
       return a.index - b.index;
     });
-  }, [category, searchQuery, filterMode, sortMode, language, t.difficulties, save.mapRecords]);
+  }, [category, sectorsByCategory, searchQuery, filterMode, sortMode, language, t.difficulties, save.mapRecords]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSectors.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageSectors = useMemo(() => {
     const start = (safePage - 1) * PAGE_SIZE;
-    return filteredSectors.slice(start, start + PAGE_SIZE);
-  }, [filteredSectors, safePage]);
+    const rawSlice = filteredSectors.slice(start, start + PAGE_SIZE);
+    if (category === 'endless' || flexTerrain === 'original') {
+      return rawSlice;
+    }
+    return rawSlice.map((s) => {
+      const applied = applyFlexibleTerrainToSector(s, flexTerrain);
+      return {
+        ...s,
+        nodes: applied.nodes,
+        terrain: applied.terrain,
+      };
+    });
+  }, [filteredSectors, safePage, category, flexTerrain]);
 
   const totalStars = Object.values(save.mapRecords).reduce((sum, r) => sum + r.stars, 0);
   const maxStars = ALL_SECTORS.length * 3;
@@ -149,11 +195,38 @@ export function CampaignModal({
     setPage(1);
   };
 
+  const launchResolvedSector = (sector: CampaignSector) => {
+    if (category === 'endless') {
+      const seed =
+        endlessSeedOffset > 0
+          ? (((sector.index * 2654435761) ^ (endlessSeedOffset * 1597334677)) >>> 0)
+          : undefined;
+      onSelectSector(sector, flexTerrain === 'original' ? 'auto_flex' : flexTerrain, seed);
+    } else {
+      onSelectSector(sector, flexTerrain);
+    }
+  };
+
   const handleLaunchRandom = () => {
+    if (category === 'endless') {
+      const randomFloor = 1 + Math.floor(Math.random() * endlessUnlockedFloor);
+      const randomSeed = Math.floor(Math.random() * 900000) + 100000;
+      const sector = generateEndlessSector(
+        randomFloor,
+        randomSeed,
+        flexTerrain === 'original' ? 'auto_flex' : flexTerrain
+      );
+      onSelectSector(
+        sector,
+        flexTerrain === 'original' ? 'auto_flex' : flexTerrain,
+        randomSeed
+      );
+      return;
+    }
     const pool = filteredSectors.length > 0 ? filteredSectors : sectorsByCategory[category];
     if (pool.length === 0) return;
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    onSelectSector(pick);
+    launchResolvedSector(pick);
   };
 
   const categorySectors = sectorsByCategory[category];
@@ -161,6 +234,13 @@ export function CampaignModal({
   const categoryStars = categorySectors.reduce(
     (sum, s) => sum + (save.mapRecords[s.id]?.stars ?? 0),
     0
+  );
+  const nextUnclearedInCategory = useMemo(
+    () =>
+      category === 'endless'
+        ? endlessSectors[0] ?? null
+        : categorySectors.find((s) => !save.mapRecords[s.id]) ?? null,
+    [category, categorySectors, endlessSectors, save.mapRecords]
   );
 
   const theaterMeta: Record<
@@ -210,6 +290,15 @@ export function CampaignModal({
       descVi: 'Mỗi chiến dịch mang một địa hình, bầu không khí và bố cục căn cứ riêng biệt.',
       descEn: 'Every sector features distinct terrain hues, weather patterns, and fort layouts.',
       Icon: Compass,
+    },
+    endless: {
+      bg: 'linear-gradient(125deg, #fff5e6 0%, #ead8b8 100%)',
+      accent: '#9a3412',
+      titleVi: t.endlessBannerTitle,
+      titleEn: t.endlessBannerTitle,
+      descVi: t.endlessBannerDesc,
+      descEn: t.endlessBannerDesc,
+      Icon: InfinityIcon,
     },
   };
   const activeTheater = theaterMeta[category];
@@ -288,6 +377,7 @@ export function CampaignModal({
                   ['river', t.tabRiver, Waves],
                   ['world', t.tabWorld, Globe],
                   ['conquest', t.tabConquest, Compass],
+                  ['endless', t.tabEndless, InfinityIcon],
                 ] as [MapCategory, string, typeof Map][]
               ).map(([key, label, Icon]) => (
                 <button
@@ -296,7 +386,9 @@ export function CampaignModal({
                   onClick={() => handleSelectCategory(key)}
                   className={`flex-1 lg:flex-initial min-h-[38px] px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-md flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     category === key
-                      ? 'bg-[#1f2429] text-[#f5f4ee]'
+                      ? key === 'endless'
+                        ? 'bg-[#9a3412] text-[#fffbeb]'
+                        : 'bg-[#1f2429] text-[#f5f4ee]'
                       : 'text-[#4b5560] hover:text-[#1f2429]'
                   }`}
                 >
@@ -415,6 +507,56 @@ export function CampaignModal({
               ))}
             </div>
           </div>
+          {/* Flexible Terrain Overlay Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#1f2429]/12">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto">
+              <span className="text-[11px] font-bold text-[#4f5963] flex items-center gap-1 whitespace-nowrap shrink-0">
+                <Mountain className="w-3.5 h-3.5 text-[#0369a1]" />
+                {t.flexTerrainLabel}:
+              </span>
+              {(
+                [
+                  'original',
+                  'auto_flex',
+                  'river_cross',
+                  'archipelago',
+                  'highland_ridge',
+                ] as FlexibleTerrainOption[]
+              )
+                .filter((opt) => (category === 'endless' ? opt !== 'original' : true))
+                .map((opt) => {
+                  const effectiveSelected =
+                    category === 'endless' && flexTerrain === 'original'
+                      ? opt === 'auto_flex'
+                      : flexTerrain === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setFlexTerrain(opt)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        effectiveSelected
+                          ? 'bg-[#0369a1] text-white border-[#1f2429]'
+                          : 'bg-[#f7f6f0] text-[#4b5560] border-[#1f2429]/25 hover:text-[#1f2429]'
+                      }`}
+                    >
+                      {t.flexTerrainOptions[opt]}
+                    </button>
+                  );
+                })}
+            </div>
+
+            {category === 'endless' && (
+              <button
+                type="button"
+                onClick={() => setEndlessSeedOffset((n) => n + 1)}
+                className="btn-ink-paper min-h-[30px] px-2.5 rounded-md text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3 text-[#b45309]" />
+                <span>{t.endlessRerollSeedBtn}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Sector Grid */}
@@ -441,16 +583,55 @@ export function CampaignModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 font-mono-num text-xs font-bold shrink-0">
-              <span className="text-[#1f2429]">
-                {categoryCleared}/{categorySectors.length}{' '}
-                {language === 'vi' ? 'đã qua' : 'cleared'}
-              </span>
-              <span aria-hidden="true" className="text-[#68737e]">·</span>
-              <span className="flex items-center gap-1 text-[#b45309]">
-                <Star className="w-3.5 h-3.5 fill-[#f59e0b] text-[#d97706]" />
-                {categoryStars}/{categorySectors.length * 3}
-              </span>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 font-mono-num text-xs font-bold shrink-0">
+              {category === 'endless' ? (
+                <>
+                  <span className="text-[#9a3412]">
+                    {t.endlessBestFloorLabel}: #{endlessBestFloor}
+                  </span>
+                  <span aria-hidden="true" className="text-[#68737e]">·</span>
+                  {nextUnclearedInCategory && (
+                    <button
+                      type="button"
+                      onClick={() => launchResolvedSector(nextUnclearedInCategory)}
+                      className="btn-ink-primary min-h-[36px] px-3 rounded-lg font-sans text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>
+                        {t.endlessPlayFloorBtn} #{nextUnclearedInCategory.index}
+                      </span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="text-[#1f2429]">
+                    {categoryCleared}/{categorySectors.length}{' '}
+                    {language === 'vi' ? 'đã qua' : 'cleared'}
+                  </span>
+                  <span aria-hidden="true" className="text-[#68737e]">·</span>
+                  <span className="flex items-center gap-1 text-[#b45309]">
+                    <Star className="w-3.5 h-3.5 fill-[#f59e0b] text-[#d97706]" />
+                    {categoryStars}/{categorySectors.length * 3}
+                  </span>
+                  {nextUnclearedInCategory ? (
+                    <button
+                      type="button"
+                      onClick={() => launchResolvedSector(nextUnclearedInCategory)}
+                      className="btn-ink-primary min-h-[36px] px-3 rounded-lg font-sans text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>
+                        {t.continueSectorBtn} #{nextUnclearedInCategory.index}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="font-sans text-[11px] font-bold text-[#047857]">
+                      {t.allSectorsCleared}
+                    </span>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
@@ -481,7 +662,7 @@ export function CampaignModal({
                   <button
                     key={sector.id}
                     type="button"
-                    onClick={() => onSelectSector(sector)}
+                    onClick={() => launchResolvedSector(sector)}
                     style={{
                       background: `linear-gradient(160deg, #fcfbf7 0%, ${biome.bgInner} 100%)`,
                     }}
@@ -497,7 +678,9 @@ export function CampaignModal({
                             className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded text-white shrink-0 border border-[#1f2429]"
                             style={{ backgroundColor: biome.accent }}
                           >
-                            #{String(sector.index).padStart(padLen, '0')}
+                            {sector.category === 'endless'
+                              ? `F${sector.index}`
+                              : `#${String(sector.index).padStart(padLen, '0')}`}
                           </span>
                           <span className="text-[11px] font-semibold text-[#4b5560] truncate">
                             {biomeLabel}

@@ -92,10 +92,9 @@ export function ReplayModal({
   const title = isVi ? replay.titleVi : replay.titleEn;
   const playerVis = resolveFactionVisual('player', replay.playerColorId);
 
-  // Merge stored terrain with sector blueprint terrain (for campaign maps)
   const resolvedTerrain = useMemo<MapTerrain | undefined>(() => {
     const sectorTerrain =
-      replay.mode === 'campaign'
+      !replay.terrain && replay.mode === 'campaign'
         ? ALL_SECTORS.find((s) => s.id === replay.sectorId)?.terrain
         : undefined;
     const base = replay.terrain ?? sectorTerrain;
@@ -656,19 +655,25 @@ export function ReplayModal({
         ctx.fillText(String(state.units), n.x, n.y + 0.5);
       }
 
-      // 5. Active Highlight Target Reticle
-      const activeHl = replay.highlights.find(
-        (h) => timeSec >= h.t - 0.35 && timeSec <= h.t + 1.9
-      );
-      if (activeHl) {
-        const pulse = 0.5 + 0.5 * Math.sin((timeSec - activeHl.t) * 8);
-        const accent = getHighlightAccent(activeHl.kind);
+      // 5. Active Highlight Target Reticle (matched strictly to closest activeHighlight)
+      let reticleHl: ReplayHighlight | null = null;
+      let bestReticleDiff = 999;
+      for (const h of replay.highlights) {
+        const diff = timeSec - h.t;
+        if (diff >= -0.4 && diff <= 2.2 && Math.abs(diff) < bestReticleDiff) {
+          bestReticleDiff = Math.abs(diff);
+          reticleHl = h;
+        }
+      }
+      if (reticleHl) {
+        const pulse = 0.5 + 0.5 * Math.sin((timeSec - reticleHl.t) * 8);
+        const accent = getHighlightAccent(reticleHl.kind);
         ctx.save();
         ctx.strokeStyle = accent;
         ctx.lineWidth = 3;
         ctx.setLineDash([8, 5]);
         ctx.beginPath();
-        ctx.arc(activeHl.x, activeHl.y, 44 + pulse * 10, 0, Math.PI * 2);
+        ctx.arc(reticleHl.x, reticleHl.y, 44 + pulse * 10, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -678,45 +683,97 @@ export function ReplayModal({
     [replay, biome, sampleFrameAt, nodeMetaById, captureFlips]
   );
 
-  // Playback animation loop
+  // Playback animation loop — only ticks RAF while playing so paused replay drains zero CPU/battery
   useEffect(() => {
+    drawFrame(playheadRef.current);
+    if (!playing) return;
+
     let rafId = 0;
     let lastNow = performance.now();
 
     const step = (now: number) => {
+      if (!playingRef.current) return;
       const rawDt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
 
-      if (playingRef.current) {
-        const next = playheadRef.current + rawDt * speedRef.current;
-        if (next >= duration) {
-          playheadRef.current = duration;
-          setPlayhead(duration);
-          setPlaying(false);
-          drawFrame(duration);
-        } else {
-          playheadRef.current = next;
-          setPlayhead(next);
-          drawFrame(next);
-        }
-      } else {
-        drawFrame(playheadRef.current);
+      const next = playheadRef.current + rawDt * speedRef.current;
+      if (next >= duration) {
+        playheadRef.current = duration;
+        setPlayhead(duration);
+        setPlaying(false);
+        drawFrame(duration);
+        return;
       }
 
+      playheadRef.current = next;
+      setPlayhead(next);
+      drawFrame(next);
       rafId = requestAnimationFrame(step);
     };
 
-    drawFrame(playheadRef.current);
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [duration, drawFrame]);
+  }, [playing, duration, drawFrame]);
 
   // Redraw immediately when scrubbing while paused
   useEffect(() => {
-    drawFrame(playhead);
-  }, [playhead, drawFrame]);
+    if (!playing) {
+      drawFrame(playhead);
+    }
+  }, [playhead, playing, drawFrame]);
 
   const currentFrameStats = useMemo(() => sampleFrameAt(playhead), [sampleFrameAt, playhead]);
+
+  // Build compact Battle Force Advantage polyline paths from recorded keyframes
+  const forceTimelineChart = useMemo(() => {
+    const kfs = replay.keyframes;
+    if (kfs.length < 2) return null;
+
+    const maxSamples = 44;
+    const step = Math.max(1, Math.floor((kfs.length - 1) / maxSamples));
+    const sampled: typeof kfs = [];
+    for (let i = 0; i < kfs.length; i += step) {
+      sampled.push(kfs[i]);
+    }
+    if (sampled[sampled.length - 1] !== kfs[kfs.length - 1]) {
+      sampled.push(kfs[kfs.length - 1]);
+    }
+
+    let maxUnits = 10;
+    const totalsByPoint = sampled.map((kf) => {
+      const map: Record<FactionId, number> = {
+        neutral: 0,
+        player: 0,
+        crimson: 0,
+        amber: 0,
+        emerald: 0,
+      };
+      for (const tuple of kf.n) {
+        const owner = decodeOwner(tuple[0]);
+        map[owner] += tuple[1];
+      }
+      for (const f of replay.activeFactions) {
+        if (map[f] > maxUnits) maxUnits = map[f];
+      }
+      return { t: kf.t, counts: map };
+    });
+
+    const w = 320;
+    const h = 44;
+    const series = replay.activeFactions.map((f) => {
+      const vis = resolveFactionVisual(f, replay.playerColorId);
+      const pts = totalsByPoint
+        .map((pt) => {
+          const x = Math.max(0, Math.min(w, (pt.t / duration) * w));
+          const y = h - 4 - (pt.counts[f] / maxUnits) * (h - 8);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+      return { faction: f, color: vis.color, pts };
+    });
+
+    return { w, h, series };
+  }, [replay.keyframes, replay.activeFactions, replay.playerColorId, duration]);
 
   const activeHighlightIndex = useMemo(() => {
     let bestIdx = -1;
@@ -933,7 +990,60 @@ export function ReplayModal({
         </div>
 
         {/* Transport Controls & Interactive Timeline */}
-        <div className="px-4 sm:px-6 py-3 bg-[#ecebe3] border-t border-[#1f2429]/20 space-y-2.5">
+        <div className="px-4 sm:px-6 py-3 bg-[#ecebe3] border-t border-[#1f2429]/20 space-y-2">
+          {/* Clickable Battle Force Advantage Curve */}
+          {forceTimelineChart && (
+            <div className="bg-[#f7f6f0] border border-[#1f2429]/30 rounded-lg px-2 py-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-[#525c66] mb-0.5">
+                <span>{t.forceCurveTitle}</span>
+                <span className="font-mono-num">{formatTime(playhead)}</span>
+              </div>
+              <svg
+                viewBox={`0 0 ${forceTimelineChart.w} ${forceTimelineChart.h}`}
+                preserveAspectRatio="none"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const frac = Math.max(
+                    0,
+                    Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))
+                  );
+                  setPlaying(false);
+                  jumpToTime(frac * duration, false);
+                }}
+                className="w-full h-9 block cursor-pointer"
+              >
+                <line
+                  x1="0"
+                  y1={forceTimelineChart.h - 4}
+                  x2={forceTimelineChart.w}
+                  y2={forceTimelineChart.h - 4}
+                  stroke="rgba(31,36,41,0.14)"
+                  strokeWidth="1"
+                />
+                {forceTimelineChart.series.map((s) => (
+                  <polyline
+                    key={s.faction}
+                    fill="none"
+                    stroke={s.color}
+                    strokeWidth={s.faction === 'player' ? '2.4' : '1.7'}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={s.pts}
+                  />
+                ))}
+                <line
+                  x1={(playhead / duration) * forceTimelineChart.w}
+                  y1="0"
+                  x2={(playhead / duration) * forceTimelineChart.w}
+                  y2={forceTimelineChart.h}
+                  stroke="#1f2429"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 2"
+                />
+              </svg>
+            </div>
+          )}
+
           {/* Scrubber + Highlight Tick Markers */}
           <div className="relative pt-2 pb-1">
             <div className="relative h-5 flex items-center">

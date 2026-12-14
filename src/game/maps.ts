@@ -7,6 +7,8 @@ import {
   SkirmishConfig,
 } from './types';
 import {
+  buildArchipelagoTerrain,
+  buildSeededRiverTerrain,
   generateConquestSectors,
   generateExtraCampaignSectors,
   generateExtraRiverSectors,
@@ -2444,34 +2446,44 @@ export function generateSkirmishMap(config: SkirmishConfig): {
         ? ['player', 'crimson', 'amber']
         : ['player', 'crimson', 'amber', 'emerald'];
 
-  const preset = config.terrainPreset ?? (config.hasRiver ? 'river' : 'tactical');
+  const rawPreset = config.terrainPreset ?? (config.hasRiver ? 'river' : 'tactical');
+  const preset =
+    rawPreset === 'auto_flex'
+      ? (['tactical', 'river', 'archipelago', 'all'] as const)[Math.floor(Math.random() * 4)]
+      : rawPreset;
+
   const useRiver = preset === 'river' || preset === 'all';
-  const useZones = preset === 'tactical' || preset === 'all';
+  const useArchipelago = preset === 'archipelago';
+  const useZones = preset === 'tactical' || preset === 'all' || useArchipelago;
 
   let terrain: MapTerrain | undefined;
-  if (useRiver) {
-    const bend = (Math.random() - 0.5) * 90;
-    terrain = {
-      theme: 'river',
-      rivers: [
-        {
-          width: 64,
-          points: [
-            { x: 600 + bend * 0.5, y: -30 },
-            { x: 600 - bend, y: 210 },
-            { x: 600 + bend * 0.8, y: 450 },
-            { x: 600 - bend * 0.4, y: 710 },
-          ],
-        },
-      ],
-      bridges: [
-        { x1: 530 - bend * 0.6, y1: 210, x2: 670 - bend * 0.6, y2: 210, width: 34 },
-        { x1: 530 + bend * 0.5, y1: 465, x2: 670 + bend * 0.5, y2: 465, width: 34 },
-      ],
-    };
+  const rng = Math.random;
+  if (useArchipelago) {
+    terrain = buildArchipelagoTerrain(rng, Math.floor(Math.random() * 10));
+  } else if (useRiver) {
+    terrain = buildSeededRiverTerrain(rng, Math.floor(Math.random() * 10));
   } else if (useZones) {
     terrain = { theme: 'tactical' };
   }
+
+  const isInsideLand = (x: number, y: number): boolean => {
+    if (!terrain?.landmasses || terrain.landmasses.length === 0) return true;
+    for (const land of terrain.landmasses) {
+      let inside = false;
+      const pts = land.points;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x;
+        const yi = pts[i].y;
+        const xj = pts[j].x;
+        const yj = pts[j].y;
+        const intersect =
+          yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi;
+        if (intersect) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  };
 
   const isTooCloseToRiver = (x: number, y: number): boolean => {
     if (!terrain?.rivers) return false;
@@ -2489,23 +2501,45 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     return false;
   };
 
+  const snapSafeAnchor = (idealX: number, idealY: number, existing: NodeBlueprint[]): { x: number; y: number } => {
+    const valid = (tx: number, ty: number) =>
+      tx >= 92 &&
+      tx <= WORLD_WIDTH - 92 &&
+      ty >= 82 &&
+      ty <= WORLD_HEIGHT - 82 &&
+      isInsideLand(tx, ty) &&
+      !isTooCloseToRiver(tx, ty) &&
+      !existing.some((n) => Math.hypot(n.x - tx, n.y - ty) < 118);
+
+    if (valid(idealX, idealY)) return { x: Math.round(idealX), y: Math.round(idealY) };
+    for (const r of [42, 82, 125, 170, 220]) {
+      for (let step = 0; step < 14; step++) {
+        const ang = (step / 14) * Math.PI * 2;
+        const tx = idealX + Math.cos(ang) * r;
+        const ty = idealY + Math.sin(ang) * r;
+        if (valid(tx, ty)) return { x: Math.round(tx), y: Math.round(ty) };
+      }
+    }
+    return { x: Math.round(idealX), y: Math.round(idealY) };
+  };
+
   const nodes: NodeBlueprint[] = [];
   const jitter = () => (Math.random() - 0.5) * 40;
   const anchors: Record<number, { x: number; y: number }[]> = {
     2: [
-      { x: 120 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
-      { x: 1080 + jitter() * 0.4, y: 340 + jitter() * 1.4 },
+      { x: 145 + jitter() * 0.4, y: 340 + jitter() * 1.3 },
+      { x: 1055 + jitter() * 0.4, y: 340 + jitter() * 1.3 },
     ],
     3: [
-      { x: 135 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
-      { x: 1065 + jitter() * 0.4, y: 545 + jitter() * 0.5 },
-      { x: useRiver ? 375 : 600, y: 112 },
+      { x: 155 + jitter() * 0.4, y: 525 + jitter() * 0.4 },
+      { x: 1045 + jitter() * 0.4, y: 525 + jitter() * 0.4 },
+      { x: useRiver || useArchipelago ? 345 : 600, y: 122 },
     ],
     4: [
-      { x: 125 + jitter() * 0.4, y: 120 + jitter() * 0.4 },
-      { x: 1075 + jitter() * 0.4, y: 120 + jitter() * 0.4 },
-      { x: 125 + jitter() * 0.4, y: 560 + jitter() * 0.4 },
-      { x: 1075 + jitter() * 0.4, y: 560 + jitter() * 0.4 },
+      { x: 145 + jitter() * 0.4, y: 132 + jitter() * 0.4 },
+      { x: 1055 + jitter() * 0.4, y: 132 + jitter() * 0.4 },
+      { x: 145 + jitter() * 0.4, y: 545 + jitter() * 0.4 },
+      { x: 1055 + jitter() * 0.4, y: 545 + jitter() * 0.4 },
     ],
   };
 
@@ -2517,17 +2551,18 @@ export function generateSkirmishMap(config: SkirmishConfig): {
         : ['outpost', 'sanctuary', 'arsenal', 'bastion'];
 
   activeFactions.forEach((faction, idx) => {
-    const pt = anchors[config.factionsCount][idx];
+    const rawPt = anchors[config.factionsCount][idx];
+    const safePt = snapSafeAnchor(rawPt.x, rawPt.y, nodes);
     nodes.push({
-      x: Math.round(pt.x),
-      y: Math.round(pt.y),
+      x: safePt.x,
+      y: safePt.y,
       owner: faction,
       units: config.mapStyle === 'blitz' ? 32 : 28,
       kind: startPool[idx % startPool.length],
     });
   });
 
-  if (!useRiver) {
+  if (isInsideLand(600, 340) && !isTooCloseToRiver(600, 340)) {
     const centerKind: NodeKind =
       config.mapStyle === 'fortress'
         ? 'bastion'
@@ -2536,13 +2571,17 @@ export function generateSkirmishMap(config: SkirmishConfig): {
           : Math.random() > 0.5
             ? 'citadel'
             : 'sanctuary';
-    nodes.push({
-      x: 600 + Math.round((Math.random() - 0.5) * 36),
-      y: 340 + Math.round((Math.random() - 0.5) * 32),
-      owner: 'neutral',
-      units: centerKind === 'citadel' || centerKind === 'bastion' ? 26 : 18,
-      kind: centerKind,
-    });
+    const cx = 600 + Math.round((Math.random() - 0.5) * 32);
+    const cy = 340 + Math.round((Math.random() - 0.5) * 28);
+    if (isInsideLand(cx, cy) && !isTooCloseToRiver(cx, cy)) {
+      nodes.push({
+        x: cx,
+        y: cy,
+        owner: 'neutral',
+        units: centerKind === 'citadel' || centerKind === 'bastion' ? 26 : 18,
+        kind: centerKind,
+      });
+    }
   }
 
   const pickNeutralKind = (): NodeKind => {
@@ -2578,15 +2617,22 @@ export function generateSkirmishMap(config: SkirmishConfig): {
     return 'citadel';
   };
 
-  const minSpacing = config.mapSize === 'large' ? 156 : 176;
+  const minSpacing = useArchipelago
+    ? config.mapSize === 'large'
+      ? 136
+      : 152
+    : config.mapSize === 'large'
+      ? 156
+      : 176;
   let attempts = 0;
 
-  while (nodes.length < totalNodes && attempts < 1800) {
+  while (nodes.length < totalNodes && attempts < 2200) {
     attempts++;
     const x = 105 + Math.random() * (WORLD_WIDTH - 210);
     const y = 92 + Math.random() * (WORLD_HEIGHT - 184);
 
     if (isTooCloseToRiver(x, y)) continue;
+    if (!isInsideLand(x, y)) continue;
 
     let ok = true;
     for (const existing of nodes) {
@@ -2629,7 +2675,7 @@ export function generateSkirmishMap(config: SkirmishConfig): {
   const basePar =
     (config.mapSize === 'small' ? 45 : config.mapSize === 'medium' ? 68 : 92) +
     (config.factionsCount - 2) * 14 +
-    (useRiver ? 8 : 0) +
+    (useRiver || useArchipelago ? 8 : 0) +
     (useZones ? 6 : 0);
 
   return { nodes, parTimeSec: basePar, terrain };

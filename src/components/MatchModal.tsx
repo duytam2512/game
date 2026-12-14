@@ -11,6 +11,7 @@ import {
   getPlayerTeamVisual,
 } from '../game/types';
 import { ALL_SECTORS } from '../game/maps';
+import { AudioSettingsControl } from './AudioSettingsPopover';
 import { ClubCrestBadge } from './CommanderEmblem';
 import { VictoryCelebrationCanvas } from './VictoryCelebrationCanvas';
 
@@ -22,8 +23,15 @@ interface MatchModalProps {
   playerCallsign?: string;
   clubLogoIndex?: number;
   playerColorId?: string;
+  batterySaver?: boolean;
+  muted?: boolean;
+  musicMuted?: boolean;
+  radioMuted?: boolean;
   updateAvailable?: boolean;
   onApplyUpdate?: () => void;
+  onToggleMute?: () => void;
+  onToggleMusic?: () => void;
+  onToggleRadio?: () => void;
   onResume: () => void;
   onRestart: () => void;
   onNextSector: () => void;
@@ -42,8 +50,15 @@ export function MatchModal({
   playerCallsign = 'Commander',
   clubLogoIndex = 0,
   playerColorId = 'blue',
+  batterySaver = false,
+  muted = false,
+  musicMuted = false,
+  radioMuted = false,
   updateAvailable = false,
   onApplyUpdate,
+  onToggleMute,
+  onToggleMusic,
+  onToggleRadio,
   onResume,
   onRestart,
   onNextSector,
@@ -82,6 +97,19 @@ export function MatchModal({
           </p>
 
           <div className="mt-5 flex flex-col gap-2.5">
+            {onToggleMute && onToggleMusic && onToggleRadio && (
+              <AudioSettingsControl
+                language={language}
+                muted={muted}
+                musicMuted={musicMuted}
+                radioMuted={radioMuted}
+                onToggleMute={onToggleMute}
+                onToggleMusic={onToggleMusic}
+                onToggleRadio={onToggleRadio}
+                variant="inline"
+              />
+            )}
+
             <button
               type="button"
               onClick={onResume}
@@ -170,6 +198,7 @@ export function MatchModal({
     const isWin = outcome.won;
     const title = language === 'vi' ? outcome.meta.titleVi : outcome.meta.titleEn;
     const currentCategory = outcome.meta.category ?? 'campaign';
+    const isEndlessVictory = isWin && outcome.meta.mode === 'endless';
     const hasNextCampaign =
       isWin &&
       outcome.meta.mode === 'campaign' &&
@@ -179,13 +208,14 @@ export function MatchModal({
           s.category === currentCategory &&
           s.index === outcome.meta.sectorIndex! + 1
       );
+    const hasNextSector = hasNextCampaign || isEndlessVictory;
 
     const newDiv = getDivisionForRating(outcome.newRating);
     const promoted = isWin && outcome.newDivision !== outcome.previousDivision;
     const rankGain = outcome.previousRank - outcome.newRank;
     const advice = showAdvice ? getTacticalAdvice(outcome.meta, language, outcome) : null;
 
-    const isCampaignVictory = isWin && outcome.meta.mode === 'campaign';
+    const isCampaignVictory = isWin && (outcome.meta.mode === 'campaign' || outcome.meta.mode === 'endless');
 
     return (
       <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
@@ -193,6 +223,7 @@ export function MatchModal({
           <VictoryCelebrationCanvas
             teamVis={teamVis}
             activeKey={`${outcome.meta.sectorId}:${outcome.score}:${outcome.elapsedSec}`}
+            batterySaver={batterySaver}
           />
         )}
         <div
@@ -347,13 +378,17 @@ export function MatchModal({
 
             {/* Actions */}
             <div className="mt-6 flex flex-col gap-2.5">
-              {hasNextCampaign ? (
+              {hasNextSector ? (
                 <button
                   type="button"
                   onClick={onNextSector}
                   className="btn-ink-primary min-h-[46px] px-4 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  {t.nextSector}
+                  <span>
+                    {isEndlessVictory
+                      ? `${t.endlessNextFloorBtn} (#${(outcome.meta.sectorIndex ?? 1) + 1})`
+                      : t.nextSector}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -435,7 +470,7 @@ export function MatchModal({
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                {hasNextCampaign && (
+                {hasNextSector && (
                   <button
                     type="button"
                     onClick={onRestart}
@@ -450,7 +485,7 @@ export function MatchModal({
                   type="button"
                   onClick={onReturnMenu}
                   className={`btn-ink-paper min-h-[44px] px-3 rounded-lg text-xs font-semibold text-[#4f5963] hover:text-[#1f2429] flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
-                    hasNextCampaign ? '' : 'col-span-2'
+                    hasNextSector ? '' : 'col-span-2'
                   }`}
                 >
                   <Home className="w-3.5 h-3.5" />

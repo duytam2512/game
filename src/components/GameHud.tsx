@@ -1,11 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pause,
-  Volume2,
-  VolumeX,
-  Music,
   ArrowUpCircle,
   Layers,
+  X,
   ZoomIn,
   ZoomOut,
   Flame,
@@ -28,7 +26,9 @@ import {
   Maximize2,
   Eye,
   EyeOff,
+  BatteryCharging,
 } from 'lucide-react';
+import { AudioSettingsControl } from './AudioSettingsPopover';
 import { ClubCrestBadge } from './CommanderEmblem';
 import { I18N, formatTime } from '../game/i18n';
 import { getSectorSeed } from '../game/mapGenerator';
@@ -57,14 +57,19 @@ interface GameHudProps {
   speed: GameSpeed;
   muted: boolean;
   musicMuted: boolean;
+  radioMuted: boolean;
+  batterySaver: boolean;
   zenHud: boolean;
   onToggleZenHud: () => void;
   onChangeRatio: (r: DispatchRatio) => void;
   onToggleSpeed: () => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
+  onToggleRadio: () => void;
+  onToggleBatterySaver: () => void;
   onPause: () => void;
   onSelectAll: () => void;
+  onDeselectAll: () => void;
   onUpgradeSelected: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -151,14 +156,19 @@ export function GameHud({
   speed,
   muted,
   musicMuted,
+  radioMuted,
+  batterySaver,
   zenHud,
   onToggleZenHud,
   onChangeRatio,
   onToggleSpeed,
   onToggleMute,
   onToggleMusic,
+  onToggleRadio,
+  onToggleBatterySaver,
   onPause,
   onSelectAll,
+  onDeselectAll,
   onUpgradeSelected,
   onZoomIn,
   onZoomOut,
@@ -177,6 +187,28 @@ export function GameHud({
 }: GameHudProps) {
   const [compactHud, setCompactHud] = useState(false);
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
+  const mapMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!mapMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (mapMenuRef.current && !mapMenuRef.current.contains(e.target as Node)) {
+        setMapMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMapMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mapMenuOpen]);
+
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
   const sectorSeed = getSectorSeed(meta.sectorId);
@@ -387,7 +419,7 @@ export function GameHud({
             </div>
 
             {/* Flexible Map View Controls Popover */}
-            <div className="relative flex items-center gap-1 shrink-0">
+            <div ref={mapMenuRef} className="relative flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setMapMenuOpen((v) => !v)}
@@ -493,6 +525,22 @@ export function GameHud({
                       <EyeOff className="w-3 h-3 shrink-0" />
                       <span className="truncate">{t.zenHudBtn}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={onToggleBatterySaver}
+                      aria-pressed={batterySaver}
+                      title={t.batterySaverHint}
+                      className={`col-span-2 px-2 py-1.5 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
+                        batterySaver
+                          ? 'bg-[#ecfdf5] text-[#047857] border-[#059669]/55'
+                          : 'bg-[#f7f6f0] text-[#4f5963] border-[#1f2429]/20'
+                      }`}
+                    >
+                      <BatteryCharging className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {batterySaver ? t.batterySaverOn : t.batterySaverOff}
+                      </span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -548,28 +596,17 @@ export function GameHud({
               {speed}x
             </button>
 
-            {/* Music Toggle */}
-            <button
-              type="button"
-              onClick={onToggleMusic}
-              aria-label={musicMuted || muted ? t.musicOff : t.musicOn}
-              title={musicMuted || muted ? t.musicOff : t.musicOn}
-              className={`btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer touch-manipulation ${
-                musicMuted || muted ? 'text-[#7c8791] opacity-75' : 'text-[#2563eb]'
-              }`}
-            >
-              <Music className="w-4 h-4" />
-            </button>
-
-            {/* Mute Toggle */}
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={muted ? t.soundOff : t.soundOn}
-              className="btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl sm:rounded-lg transition-all shrink-0 cursor-pointer touch-manipulation"
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
+            {/* Separated Audio Settings Popover (SFX / Music / Radio Speech) */}
+            <AudioSettingsControl
+              language={language}
+              muted={muted}
+              musicMuted={musicMuted}
+              radioMuted={radioMuted}
+              onToggleMute={onToggleMute}
+              onToggleMusic={onToggleMusic}
+              onToggleRadio={onToggleRadio}
+              onBeforeOpen={() => setMapMenuOpen(false)}
+            />
 
             {/* Pause */}
             <button
@@ -717,7 +754,7 @@ export function GameHud({
                   {WEAPON_SHORT_KEYS[idx]}
                 </span>
                 {isArmed && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#f59e0b] border border-[#1f2429] animate-ping" />
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#f59e0b] border border-[#1f2429]" />
                 )}
                 <Icon
                   className="w-3.5 h-3.5 shrink-0"
@@ -871,6 +908,19 @@ export function GameHud({
                 >
                   <Unlink className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden min-[430px]:inline">{t.rallyClearBtn}</span>
+                </button>
+              )}
+
+              {hud.selectedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onDeselectAll}
+                  title={`${t.deselectBtn} (Esc)`}
+                  aria-label={`${t.deselectBtn} (Esc)`}
+                  className="btn-ink-paper min-h-[42px] sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg text-[11px] sm:text-xs font-bold text-[#4f5963] hover:text-[#1f2429] flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+                >
+                  <X className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{t.deselectBtn}</span>
                 </button>
               )}
             </div>

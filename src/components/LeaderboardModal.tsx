@@ -535,8 +535,12 @@ export function LeaderboardModal({
                             {language === 'vi' ? item.titleVi : item.titleEn}
                           </td>
                           <td className="py-2.5 px-3 text-xs text-[#525c66] hidden sm:table-cell">
-                            {item.mode === 'campaign' ? t.modeCampaign : t.modeSkirmish} ·{' '}
-                            {t.difficulties[item.difficulty]}
+                            {item.mode === 'campaign'
+                              ? t.modeCampaign
+                              : item.mode === 'endless'
+                                ? t.modeEndless
+                                : t.modeSkirmish}{' '}
+                            · {t.difficulties[item.difficulty]}
                           </td>
                           <td className="py-2.5 px-2 sm:px-3 text-right font-mono-num text-xs text-[#3b444d] whitespace-nowrap">
                             {formatTime(item.elapsedSec)}

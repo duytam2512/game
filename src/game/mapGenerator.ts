@@ -2,6 +2,7 @@ import {
   CampaignSector,
   Difficulty,
   FactionId,
+  FlexibleTerrainOption,
   MapTerrain,
   NodeBlueprint,
   NodeKind,
@@ -377,8 +378,102 @@ function buildSeededNodes(
   return nodes;
 }
 
-function buildSeededRiverTerrain(rng: () => number, variant: number): MapTerrain {
-  const mode = variant % 4;
+export function buildArchipelagoTerrain(
+  rng: () => number,
+  variant: number
+): MapTerrain {
+  const layout = Math.abs(variant) % 2;
+  if (layout === 0) {
+    // Twin grand continents separated by a winding central sea strait with 3 timber bridges
+    const gapShift = Math.round((rng() - 0.5) * 60);
+    return {
+      theme: 'ocean',
+      landmasses: [
+        {
+          fill: '#f2eee0',
+          points: [
+            { x: 55, y: 72 },
+            { x: 515 + gapShift, y: 65 },
+            { x: 552 + gapShift, y: 215 },
+            { x: 495 + gapShift, y: 365 },
+            { x: 548 + gapShift, y: 545 },
+            { x: 485 + gapShift, y: 625 },
+            { x: 75, y: 610 },
+            { x: 45, y: 345 },
+          ],
+        },
+        {
+          fill: '#eee9d8',
+          points: [
+            { x: 675 + gapShift, y: 68 },
+            { x: 1135, y: 78 },
+            { x: 1158, y: 345 },
+            { x: 1125, y: 612 },
+            { x: 660 + gapShift, y: 622 },
+            { x: 625 + gapShift, y: 455 },
+            { x: 685 + gapShift, y: 295 },
+            { x: 632 + gapShift, y: 155 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 492 + gapShift, y1: 165, x2: 675 + gapShift, y2: 165, width: 34 },
+        { x1: 472 + gapShift, y1: 340, x2: 702 + gapShift, y2: 340, width: 36 },
+        { x1: 498 + gapShift, y1: 525, x2: 672 + gapShift, y2: 525, width: 34 },
+      ],
+    };
+  }
+
+  // Tri-island strategic archipelago (West, East, and Central Crown Island)
+  const tilt = Math.round((rng() - 0.5) * 34);
+  return {
+    theme: 'ocean',
+    landmasses: [
+      {
+        fill: '#f3efe2',
+        points: [
+          { x: 52, y: 80 },
+          { x: 410, y: 75 },
+          { x: 445, y: 260 },
+          { x: 395, y: 595 },
+          { x: 72, y: 605 },
+          { x: 45, y: 340 },
+        ],
+      },
+      {
+        fill: '#efeadd',
+        points: [
+          { x: 445, y: 120 + tilt },
+          { x: 755, y: 120 - tilt },
+          { x: 790, y: 340 },
+          { x: 745, y: 560 + tilt },
+          { x: 455, y: 560 - tilt },
+          { x: 415, y: 340 },
+        ],
+      },
+      {
+        fill: '#f3efe2',
+        points: [
+          { x: 795, y: 75 },
+          { x: 1142, y: 84 },
+          { x: 1158, y: 350 },
+          { x: 1130, y: 605 },
+          { x: 805, y: 595 },
+          { x: 762, y: 340 },
+        ],
+      },
+    ],
+    bridges: [
+      { x1: 375, y1: 235, x2: 475, y2: 235, width: 34 },
+      { x1: 375, y1: 455, x2: 475, y2: 455, width: 34 },
+      { x1: 725, y1: 235, x2: 825, y2: 235, width: 34 },
+      { x1: 725, y1: 455, x2: 825, y2: 455, width: 34 },
+    ],
+  };
+}
+
+export function buildSeededRiverTerrain(rng: () => number, variant: number): MapTerrain {
+  const mode = Math.abs(variant) % 5;
   if (mode === 0) {
     // S-curve central river with 3 bridges
     const b1 = (rng() - 0.5) * 140;
@@ -438,7 +533,7 @@ function buildSeededRiverTerrain(rng: () => number, variant: number): MapTerrain
   }
   if (mode === 2) {
     // Diagonal grand river
-    const flip = variant % 8 >= 4;
+    const flip = Math.abs(variant) % 10 >= 5;
     const xStart = flip ? 940 : 260;
     const xEnd = flip ? 260 : 940;
     return {
@@ -457,6 +552,30 @@ function buildSeededRiverTerrain(rng: () => number, variant: number): MapTerrain
       bridges: [
         { x1: (xStart * 2 + xEnd) / 3 - 55, y1: 205, x2: (xStart * 2 + xEnd) / 3 + 55, y2: 245, width: 34 },
         { x1: (xStart + xEnd * 2) / 3 - 55, y1: 435, x2: (xStart + xEnd * 2) / 3 + 55, y2: 475, width: 34 },
+      ],
+    };
+  }
+  if (mode === 3) {
+    // Horizontal meandering river splitting North and South fronts with 3 bridges
+    const dy1 = (rng() - 0.5) * 70;
+    const dy2 = (rng() - 0.5) * 70;
+    return {
+      theme: 'river',
+      rivers: [
+        {
+          width: 56,
+          points: [
+            { x: -30, y: 340 + dy1 * 0.4 },
+            { x: 380, y: 340 + dy1 },
+            { x: 820, y: 340 - dy2 },
+            { x: 1230, y: 340 - dy2 * 0.4 },
+          ],
+        },
+      ],
+      bridges: [
+        { x1: 255, y1: 270 + dy1 * 0.7, x2: 255, y2: 410 + dy1 * 0.7, width: 34 },
+        { x1: 600, y1: 270 + (dy1 - dy2) * 0.25, x2: 600, y2: 410 + (dy1 - dy2) * 0.25, width: 34 },
+        { x1: 945, y1: 270 - dy2 * 0.7, x2: 945, y2: 410 - dy2 * 0.7, width: 34 },
       ],
     };
   }
@@ -813,3 +932,252 @@ export function generateConquestSectors(count = 850): CampaignSector[] {
   }
   return list;
 }
+
+function nudgeNodesForTerrain(nodes: NodeBlueprint[], terrain: MapTerrain): NodeBlueprint[] {
+  const adjusted = nodes.map((n) => ({ ...n }));
+  for (let i = 0; i < adjusted.length; i++) {
+    const n = adjusted[i];
+    if (!isNearRivers(n.x, n.y, terrain) && isInsideAnyLandmass(n.x, n.y, terrain)) {
+      continue;
+    }
+
+    let bestX = n.x;
+    let bestY = n.y;
+    let found = false;
+    const radii = [48, 76, 108, 145, 185, 230];
+    for (const r of radii) {
+      for (let step = 0; step < 16; step++) {
+        const ang = (step / 16) * Math.PI * 2;
+        const tx = Math.max(90, Math.min(WORLD_WIDTH - 90, Math.round(n.x + Math.cos(ang) * r)));
+        const ty = Math.max(82, Math.min(WORLD_HEIGHT - 82, Math.round(n.y + Math.sin(ang) * r)));
+        if (isNearRivers(tx, ty, terrain)) continue;
+        if (!isInsideAnyLandmass(tx, ty, terrain)) continue;
+        const hitsOther = adjusted.some(
+          (other, j) => j !== i && Math.hypot(other.x - tx, other.y - ty) < 92
+        );
+        if (!hitsOther) {
+          bestX = tx;
+          bestY = ty;
+          found = true;
+          break;
+        }
+      }
+      if (found) break;
+    }
+    n.x = bestX;
+    n.y = bestY;
+  }
+  return adjusted;
+}
+
+export function applyFlexibleTerrainToSector(
+  sector: CampaignSector,
+  flexMode: FlexibleTerrainOption,
+  seedOverride?: number
+): { nodes: NodeBlueprint[]; terrain?: MapTerrain } {
+  if (flexMode === 'original') {
+    return {
+      nodes: sector.nodes.map((n) => ({ ...n })),
+      terrain: sector.terrain,
+    };
+  }
+
+  const baseSeed = (seedOverride ?? getSectorSeed(sector.id)) ^ (flexMode.length * 7919);
+  const rng = mulberry32(baseSeed >>> 0);
+  const variant = Math.floor(rng() * 100);
+
+  let resolvedStyle: Exclude<FlexibleTerrainOption, 'original' | 'auto_flex'>;
+  if (flexMode === 'auto_flex') {
+    const pool: Exclude<FlexibleTerrainOption, 'original' | 'auto_flex'>[] = [
+      'river_cross',
+      'archipelago',
+      'highland_ridge',
+    ];
+    resolvedStyle = pool[variant % pool.length];
+  } else {
+    resolvedStyle = flexMode;
+  }
+
+  // Country maps already have distinctive silhouettes; inject flexible rivers/bridges & fresh dense tactical zones inside them
+  if (sector.terrain?.landmasses && sector.terrain.countryCode) {
+    const baseTerrain: MapTerrain = {
+      theme: sector.terrain.theme,
+      countryCode: sector.terrain.countryCode,
+      landmasses: sector.terrain.landmasses.map((l) => ({
+        fill: l.fill,
+        points: l.points.map((p) => ({ ...p })),
+      })),
+    };
+    if (resolvedStyle === 'river_cross' || resolvedStyle === 'archipelago') {
+      const riverVariant = buildSeededRiverTerrain(rng, variant % 3);
+      baseTerrain.rivers = riverVariant.rivers?.map((r) => ({ ...r, width: Math.min(42, r.width) }));
+      baseTerrain.bridges = riverVariant.bridges;
+    }
+    const nudged = nudgeNodesForTerrain(sector.nodes, baseTerrain);
+    baseTerrain.zones = generateTacticalTerrainZones(baseSeed, nudged, baseTerrain, 'dense');
+    return { nodes: nudged, terrain: baseTerrain };
+  }
+
+  if (resolvedStyle === 'highland_ridge') {
+    const nodes = sector.nodes.map((n) => ({ ...n }));
+    const terrain: MapTerrain = {
+      theme: 'tactical',
+      zones: generateTacticalTerrainZones(baseSeed, nodes, undefined, 'dense'),
+    };
+    return { nodes, terrain };
+  }
+
+  if (resolvedStyle === 'archipelago') {
+    const terrain = buildArchipelagoTerrain(rng, variant);
+    const nudged = nudgeNodesForTerrain(sector.nodes, terrain);
+    terrain.zones = generateTacticalTerrainZones(baseSeed, nudged, terrain, 'normal');
+    return { nodes: nudged, terrain };
+  }
+
+  // river_cross
+  const terrain = buildSeededRiverTerrain(rng, variant);
+  const nudged = nudgeNodesForTerrain(sector.nodes, terrain);
+  terrain.zones = generateTacticalTerrainZones(baseSeed, nudged, terrain, 'dense');
+  return { nodes: nudged, terrain };
+}
+
+// ==================== ENDLESS MODE GENERATOR ====================
+const ENDLESS_THEMES_EN = [
+  'Horizon Rift',
+  'Archipelago Siege',
+  'Twin Locks',
+  'Obsidian Pass',
+  'Tempest Delta',
+  'Crown Highland',
+  'Iron Bastion',
+  'Sapphire Strait',
+];
+const ENDLESS_THEMES_VI = [
+  'Vành Đai Vô Tận',
+  'Eo Biển Quần Đảo',
+  'Song Kênh Chiến Lược',
+  'Đèo Hắc Diện',
+  'Châu Thổ Bão Tố',
+  'Cao Nguyên Vương Miện',
+  'Pháo Tuyến Thép',
+  'Hải Trình Ngọc Bích',
+];
+
+export function generateEndlessSector(
+  floor: number,
+  customSeed?: number,
+  flexOverride: FlexibleTerrainOption = 'auto_flex'
+): CampaignSector {
+  const safeFloor = Math.max(1, Math.floor(floor));
+  const seed =
+    customSeed !== undefined
+      ? customSeed >>> 0
+      : (((safeFloor * 2654435761) ^ 0x517cc1b7) >>> 0);
+  const rng = mulberry32(seed);
+
+  const factionsCount: 2 | 3 | 4 =
+    safeFloor <= 2
+      ? 2
+      : safeFloor <= 5
+        ? 3
+        : safeFloor % 3 === 0 || safeFloor >= 9
+          ? 4
+          : 3;
+
+  const difficulty: Difficulty =
+    safeFloor <= 2 ? 'normal' : safeFloor <= 7 ? 'hard' : 'grandmaster';
+
+  const nodeCount = Math.min(
+    19,
+    8 + Math.floor(safeFloor * 0.65) + (factionsCount === 4 ? 2 : 0)
+  );
+
+  // Pick terrain style cleanly unless user explicitly overrides it
+  let stylePick: 'river' | 'archipelago' | 'tactical';
+  if (flexOverride === 'river_cross') {
+    stylePick = 'river';
+  } else if (flexOverride === 'archipelago') {
+    stylePick = 'archipelago';
+  } else if (flexOverride === 'highland_ridge') {
+    stylePick = 'tactical';
+  } else {
+    const roll = (safeFloor + Math.floor(rng() * 3)) % 3;
+    stylePick = roll === 0 ? 'river' : roll === 1 ? 'archipelago' : 'tactical';
+  }
+
+  const terrain: MapTerrain =
+    stylePick === 'river'
+      ? buildSeededRiverTerrain(rng, safeFloor + Math.floor(rng() * 5))
+      : stylePick === 'archipelago'
+        ? buildArchipelagoTerrain(rng, safeFloor + Math.floor(rng() * 2))
+        : { theme: 'tactical' };
+
+  const pool =
+    safeFloor % 4 === 0
+      ? HEAVY_KINDS
+      : safeFloor % 4 === 2
+        ? TECH_KINDS
+        : ALL_KINDS;
+
+  const nodes = buildSeededNodes(
+    rng,
+    factionsCount,
+    nodeCount,
+    safeFloor % 2 === 1 && stylePick !== 'archipelago',
+    terrain,
+    pool
+  );
+
+  // Scale endless challenge slightly by floor
+  const enemyBonusUnits = Math.min(20, Math.floor((safeFloor - 1) * 1.4));
+  const neutralBonusUnits = Math.min(10, Math.floor((safeFloor - 1) * 0.7));
+  nodes.forEach((n, idx) => {
+    if (n.owner === 'neutral') {
+      n.units += neutralBonusUnits;
+    } else if (n.owner !== 'player') {
+      n.units += enemyBonusUnits;
+      if (safeFloor >= 7 && idx % 2 === 1) {
+        n.level = 2;
+      }
+    }
+  });
+
+  terrain.zones = generateTacticalTerrainZones(
+    seed ^ 0x45d9f3b,
+    nodes,
+    terrain,
+    stylePick === 'tactical' || safeFloor % 2 === 0 ? 'dense' : 'normal'
+  );
+
+  const themeIdx = (safeFloor - 1 + (customSeed ? customSeed % 7 : 0)) % ENDLESS_THEMES_EN.length;
+  const enTitle = `Endless F${safeFloor} · ${ENDLESS_THEMES_EN[themeIdx]}`;
+  const viTitle = `Vô Tận Tầng ${safeFloor} · ${ENDLESS_THEMES_VI[themeIdx]}`;
+  const terrainTagVi =
+    stylePick === 'archipelago'
+      ? 'quần đảo & cầu biển'
+      : stylePick === 'river'
+        ? 'sông & cầu'
+        : 'cao nguyên & rừng rậm';
+  const terrainTagEn =
+    stylePick === 'archipelago'
+      ? 'archipelago straits'
+      : stylePick === 'river'
+        ? 'river & bridges'
+        : 'highlands & forest';
+
+  return {
+    id: `endless-f${safeFloor}`,
+    index: safeFloor,
+    category: 'endless',
+    nameEn: enTitle,
+    nameVi: viTitle,
+    subtitleEn: `Floor ${safeFloor} · ${factionsCount}P · ${terrainTagEn} · ${nodes.length} nodes.`,
+    subtitleVi: `Tầng ${safeFloor} · ${factionsCount} phe · ${terrainTagVi} · ${nodes.length} căn cứ.`,
+    difficulty,
+    parTimeSec: 60 + factionsCount * 10 + Math.min(28, safeFloor * 2),
+    factionsCount,
+    terrain,
+    nodes,
+  };
+}
+
