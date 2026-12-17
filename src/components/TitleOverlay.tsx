@@ -1,15 +1,20 @@
-import { Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen } from 'lucide-react';
+import { Trophy, Crosshair, Swords, Coins, Wrench, RefreshCw, Palette, BookOpen, Compass, CalendarCheck2 } from 'lucide-react';
 import { I18N } from '../game/i18n';
 import { ALL_SECTORS } from '../game/maps';
 import {
   Language,
   OfflineSaveData,
   UPGRADE_DEFS,
+  getCommanderDoctrine,
   getDivisionForRating,
   getPlayerTeamVisual,
 } from '../game/types';
 import { DevicePresetId, OrientationPreference } from '../game/deviceProfile';
-import { getPlayerRank, getUpgradeRestrictionStatus } from '../game/storage';
+import {
+  getClaimableDailyCount,
+  getPlayerRank,
+  getUpgradeRestrictionStatus,
+} from '../game/storage';
 import { SyncCheckState } from '../hooks/useAppUpdateSync';
 import { AudioSettingsControl } from './AudioSettingsPopover';
 import { ClubCrestBadge, NodeKindIcon } from './CommanderEmblem';
@@ -42,6 +47,8 @@ interface TitleOverlayProps {
   onOpenUpgrades: () => void;
   onOpenLeaderboard: () => void;
   onOpenClubCustomize: () => void;
+  onOpenDoctrine: () => void;
+  onOpenDailyMissions: () => void;
   onOpenGuide: () => void;
 }
 
@@ -69,17 +76,23 @@ export function TitleOverlay({
   onOpenUpgrades,
   onOpenLeaderboard,
   onOpenClubCustomize,
+  onOpenDoctrine,
+  onOpenDailyMissions,
   onOpenGuide,
 }: TitleOverlayProps) {
   const t = I18N[language];
   const div = getDivisionForRating(save.profile.rating);
   const teamVis = getPlayerTeamVisual(save.profile.playerColorId);
   const clubLogoIndex = save.profile.clubLogoIndex ?? 0;
+  const activeDoctrine = getCommanderDoctrine(save.profile.doctrine);
   const rank = getPlayerRank(save);
   const totalMatches = save.profile.wins + save.profile.losses;
   const winRate = totalMatches > 0 ? Math.round((save.profile.wins / totalMatches) * 100) : 0;
   const clearedSectors = Object.keys(save.mapRecords).length;
   const gold = save.profile.gold ?? 0;
+  const claimableDaily = getClaimableDailyCount(save);
+  const completedDaily = (save.dailyState?.missions ?? []).filter((m) => m.claimed).length;
+  const totalDaily = save.dailyState?.missions.length ?? 3;
 
   const affordableUpgrades = UPGRADE_DEFS.filter(
     (def) => getUpgradeRestrictionStatus(save, def.key).allowed
@@ -336,6 +349,40 @@ export function TitleOverlay({
               >
                 <Trophy className="w-4 h-4 text-[#d97706] shrink-0" />
                 {t.leaderboards}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenDoctrine}
+                className="btn-ink-paper min-h-[44px] sm:min-h-[46px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-between gap-1.5 transition-all duration-150 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Compass className="w-4 h-4 shrink-0" style={{ color: activeDoctrine.accent }} />
+                  <span className="truncate">{t.doctrineBtn}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#4f5963] truncate max-w-[68px] hidden min-[390px]:inline">
+                  {language === 'vi' ? activeDoctrine.shortVi : activeDoctrine.shortEn}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenDailyMissions}
+                className="btn-ink-paper min-h-[44px] sm:min-h-[46px] px-3 sm:px-3.5 rounded-xl sm:rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-between gap-1.5 transition-all duration-150 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <CalendarCheck2 className="w-4 h-4 text-[#0284c7] shrink-0" />
+                  <span className="truncate">{t.dailyMissionsBtn}</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[11px] font-bold shrink-0 ${
+                    claimableDaily > 0 ? 'text-[#d97706]' : 'text-[#525c66]'
+                  }`}
+                >
+                  {claimableDaily > 0 ? `+${claimableDaily}` : `${completedDaily}/${totalDaily}`}
+                </span>
               </button>
             </div>
 

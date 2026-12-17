@@ -12,6 +12,7 @@ import {
   BATTLEFIELD_BIOMES,
   BattlefieldBiomeDef,
   CLUB_LOGO_DEFS,
+  CommanderDoctrineId,
   DEFAULT_UPGRADES,
   DIFFICULTY_PARAMS,
   Difficulty,
@@ -366,6 +367,7 @@ export class PointWarEngine {
   // Air Force Wing (Airlift transports, Fighter interceptors, Heavy Bombers, Parachute drops, AA)
   private airMode = false;
   private fighterCooldown = 0;
+  private playerDoctrine: CommanderDoctrineId = 'blitz';
   private aircraft: Aircraft[] = [];
   private parachutes: ParachuteDrop[] = [];
   private aaTracers: AaTracer[] = [];
@@ -1930,12 +1932,21 @@ export class PointWarEngine {
     this.emitHudNow();
   }
 
+  private getPlayerAirliftCost(): number {
+    return this.playerDoctrine === 'logistics' ? 7 : 10;
+  }
+
+  private getPlayerFighterCost(): number {
+    return this.playerDoctrine === 'logistics' ? 16 : 22;
+  }
+
   toggleAirMode() {
     if (this.isDemo || this.paused || this.matchEnded) return;
     this.activeWeapon = null;
     this.isAimingWeapon = false;
     this.rallyArmed = false;
-    if (!this.airMode && this.weaponEnergy < 10) {
+    const airliftCost = this.getPlayerAirliftCost();
+    if (!this.airMode && this.weaponEnergy < airliftCost) {
       this.emitHudNow();
       return;
     }
@@ -1946,14 +1957,15 @@ export class PointWarEngine {
 
   launchFighterPatrol() {
     if (this.isDemo || this.paused || this.matchEnded) return;
-    if (this.fighterCooldown > 0.05 || this.weaponEnergy < 22) {
+    const fighterCost = this.getPlayerFighterCost();
+    if (this.fighterCooldown > 0.05 || this.weaponEnergy < fighterCost) {
       this.emitHudNow();
       return;
     }
     const deployed = this.spawnFighterWingForFaction('player', 2);
     if (!deployed) return;
 
-    this.weaponEnergy = Math.max(0, this.weaponEnergy - 22);
+    this.weaponEnergy = Math.max(0, this.weaponEnergy - fighterCost);
     this.fighterCooldown = 9;
     this.firstMoveMade = true;
     audio.playJetFlyby();
@@ -2281,8 +2293,9 @@ export class PointWarEngine {
 
     const weaponLvl = this.playerUpgrades.weapons ?? 0;
     const techMult = 1 + weaponLvl * 0.08;
+    const cooldownScale = this.playerDoctrine === 'artillery' ? 0.85 : 1;
     this.weaponEnergy = Math.max(0, this.weaponEnergy - def.energyCost);
-    this.weaponCooldowns[weapon] = def.cooldownSec;
+    this.weaponCooldowns[weapon] = def.cooldownSec * cooldownScale;
     this.activeWeapon = null;
     this.firstMoveMade = true;
 
@@ -2740,6 +2753,7 @@ export class PointWarEngine {
       }
     }
     this.playerUpgrades = clampedUpgrades;
+    this.playerDoctrine = meta.doctrine ?? 'blitz';
     this.elapsedSec = 0;
     this.playerUnitsSent = 0;
     this.playerNodesCaptured = 0;
@@ -2770,7 +2784,11 @@ export class PointWarEngine {
     this.hitstop = 0;
     this.shakeIntensity = 0;
     const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 85 : 45;
-    this.weaponEnergy = Math.min(this.maxWeaponEnergy, baseEnergy + (this.playerUpgrades.weapons ?? 0) * 3);
+    const doctrineEnergyBonus = this.playerDoctrine === 'artillery' ? 15 : 0;
+    this.weaponEnergy = Math.min(
+      this.maxWeaponEnergy,
+      baseEnergy + doctrineEnergyBonus + (this.playerUpgrades.weapons ?? 0) * 3
+    );
     this.activeWeapon = null;
     this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
     this.laserBeams = [];
@@ -3174,15 +3192,16 @@ export class PointWarEngine {
     let sourcesCount = 0;
     let laneIdx = 0;
 
+    const airliftCost = this.getPlayerAirliftCost();
     for (const id of this.selectedIds) {
       if (id === target.id) continue;
       const src = this.nodeById.get(id);
       if (!src || src.owner !== 'player') continue;
 
-      if (this.airMode && !this.isDemo && this.weaponEnergy >= 10) {
+      if (this.airMode && !this.isDemo && this.weaponEnergy >= airliftCost) {
         const sent = this.queueAirliftSortie(src, target, ratio);
         if (sent > 0) {
-          this.weaponEnergy = Math.max(0, this.weaponEnergy - 10);
+          this.weaponEnergy = Math.max(0, this.weaponEnergy - airliftCost);
           totalSent += sent;
           totalAirlift += sent;
           sourcesCount++;
@@ -3197,7 +3216,7 @@ export class PointWarEngine {
       }
     }
 
-    if (this.airMode && this.weaponEnergy < 10) {
+    if (this.airMode && this.weaponEnergy < airliftCost) {
       this.airMode = false;
     }
 
@@ -3375,10 +3394,13 @@ export class PointWarEngine {
       formation === 'arrow' ? 1.1 : formation === 'squad' ? 1.08 : 1.0;
 
     const overdriveMult = this.isFactionOverdrive(src.owner) ? 1.22 : 1;
+    const blitzSpeedMult =
+      !this.isDemo && src.owner === 'player' && this.playerDoctrine === 'blitz' ? 1.14 : 1;
     const speedMult =
       (!this.isDemo && src.owner === 'player'
         ? 1 + this.playerUpgrades.speed * 0.07
         : 1) *
+      blitzSpeedMult *
       morale.speed *
       formationSpeedBonus *
       overdriveMult;
@@ -3465,9 +3487,11 @@ export class PointWarEngine {
 
   private getNodeCap(node: GameNode): number {
     const base = NODE_STATS[node.kind].baseCap * LEVEL_MULTIPLIER[node.level].cap;
+    const fortressCap =
+      !this.isDemo && node.owner === 'player' && this.playerDoctrine === 'fortress' ? 1.15 : 1;
     const capMult =
       !this.isDemo && node.owner === 'player'
-        ? 1 + this.playerUpgrades.capacity * 0.1
+        ? (1 + this.playerUpgrades.capacity * 0.1) * fortressCap
         : 1;
     return Math.round(base * capMult);
   }
@@ -3519,8 +3543,14 @@ export class PointWarEngine {
     const paceMult = 0.86;
     if (node.owner === 'player') {
       const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
+      const blitzNodeMult =
+        !this.isDemo &&
+        this.playerDoctrine === 'blitz' &&
+        (node.kind === 'spire' || node.kind === 'arsenal' || node.kind === 'outpost')
+          ? 1.12
+          : 1;
       const moraleProd = this.getMoraleMultipliers().prod;
-      return base * paceMult * prodMult * moraleProd * radarMult * frenzyMult;
+      return base * paceMult * prodMult * blitzNodeMult * moraleProd * radarMult * frenzyMult;
     }
     return base * paceMult * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
   }
@@ -3915,7 +3945,7 @@ export class PointWarEngine {
           } else {
             node.rallyTimer = (node.rallyTimer ?? 1.4) - dt;
             if (node.rallyTimer <= 0) {
-              node.rallyTimer = 1.45;
+              node.rallyTimer = this.playerDoctrine === 'logistics' ? 1.15 : 1.45;
               const minReserve = Math.max(12, Math.min(cap * 0.45, 28));
               if (node.units >= minReserve && !node.telegraph) {
                 const sent = this.queueDispatch(node, tgt, 0.5);
@@ -4330,10 +4360,11 @@ export class PointWarEngine {
       target.units = Math.min(cap + 25, target.units + effectivePower);
       target.pulseScale = Math.min(1.14, target.pulseScale + 0.032);
     } else {
-      // Combat damage scaled by Citadel armor, Iron Shield dome, and Reinforced Walls upgrade
+      // Combat damage scaled by Citadel armor, Iron Shield dome, Fortress Doctrine, and Reinforced Walls upgrade
       const armorUpgrade =
         !this.isDemo && target.owner === 'player'
-          ? 1 + this.playerUpgrades.armor * 0.07
+          ? (1 + this.playerUpgrades.armor * 0.07) *
+            (this.playerDoctrine === 'fortress' ? 1.15 : 1)
           : 1;
       const frenzyShield = this.isPointInFrenzyZone(target.x, target.y, target.owner) ? 1.45 : 1;
       const highlandDef = this.getTerrainZoneAt(target.x, target.y) === 'highland' ? 1.18 : 1;
@@ -4370,7 +4401,10 @@ export class PointWarEngine {
         if (!this.isDemo) {
           if (unit.owner === 'player') {
             this.playerNodesCaptured += 1;
-            this.moralePoints = Math.min(100, this.moralePoints + (isHeavy ? 30 : 24));
+            const moraleGain = Math.round(
+              (isHeavy ? 30 : 24) * (this.playerDoctrine === 'blitz' ? 1.25 : 1)
+            );
+            this.moralePoints = Math.min(100, this.moralePoints + moraleGain);
             this.captureComboCount =
               this.captureComboTimer > 0 ? Math.min(9, this.captureComboCount + 1) : 1;
             this.captureComboTimer = 9.0;
@@ -5006,6 +5040,9 @@ export class PointWarEngine {
       supplyCrateCount: this.crates.length,
       nodeNumberInput: this.numberInputBuffer,
       showNodeNumbers: this.showNodeNumbers,
+      doctrine: this.playerDoctrine,
+      airliftCost: this.getPlayerAirliftCost(),
+      fighterCost: this.getPlayerFighterCost(),
       inspectedNode: inspectCandidate
         ? {
             id: inspectCandidate.id,
@@ -5199,9 +5236,14 @@ export class PointWarEngine {
 
     if (owner === 'player') {
       audio.playCratePickup();
+      const logisticsMult = !this.isDemo && this.playerDoctrine === 'logistics' ? 1.35 : 1;
+      const energyGain = Math.round(28 * logisticsMult);
+      const reinforceGain = Math.round(12 * logisticsMult);
+      const moraleGain = Math.round(24 * logisticsMult);
+      const overdriveGain = !this.isDemo && this.playerDoctrine === 'logistics' ? 11.5 : 8.5;
       if (crate.kind === 'energy') {
-        this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + 28);
-        this.spawnCallout(crate.x, crate.y - 16, '+28⚡ ENERGY', '#38bdf8');
+        this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + energyGain);
+        this.spawnCallout(crate.x, crate.y - 16, `+${energyGain}⚡ ENERGY`, '#38bdf8');
       } else if (crate.kind === 'reinforce') {
         const nearest = this.nodes
           .filter((n) => n.owner === 'player')
@@ -5210,40 +5252,50 @@ export class PointWarEngine {
               Math.hypot(a.x - crate.x, a.y - crate.y) - Math.hypot(b.x - crate.x, b.y - crate.y)
           )[0];
         if (nearest) {
-          nearest.units = Math.min(this.getNodeCap(nearest) + 20, nearest.units + 12);
+          nearest.units = Math.min(this.getNodeCap(nearest) + 20, nearest.units + reinforceGain);
           nearest.pulseScale = 1.24;
           this.spawnShockwave(nearest.x, nearest.y, nearest.radius + 30, vis.bright, 2.4);
-          this.spawnCallout(nearest.x, nearest.y - nearest.radius - 10, '+12 UNITS', '#93c5fd');
+          this.spawnCallout(
+            nearest.x,
+            nearest.y - nearest.radius - 10,
+            `+${reinforceGain} UNITS`,
+            '#93c5fd'
+          );
         }
-        this.spawnCallout(crate.x, crate.y - 16, '+12 TROOPS', '#93c5fd');
+        this.spawnCallout(crate.x, crate.y - 16, `+${reinforceGain} TROOPS`, '#93c5fd');
       } else if (crate.kind === 'morale') {
-        this.moralePoints = Math.min(100, this.moralePoints + 24);
+        this.moralePoints = Math.min(100, this.moralePoints + moraleGain);
         for (const u of this.units) {
           if (u.alive && u.owner === 'player') u.buffed = true;
         }
-        this.spawnCallout(crate.x, crate.y - 16, '+24 MORALE!', '#fde047');
+        this.spawnCallout(crate.x, crate.y - 16, `+${moraleGain} MORALE!`, '#fde047');
       } else {
-        this.playerOverdriveSec = Math.max(this.playerOverdriveSec, 8.5);
-        this.spawnCallout(crate.x, crate.y - 16, 'OVERDRIVE 8s!', '#fb923c');
+        this.playerOverdriveSec = Math.max(this.playerOverdriveSec, overdriveGain);
+        this.spawnCallout(
+          crate.x,
+          crate.y - 16,
+          `OVERDRIVE ${Math.round(overdriveGain)}s!`,
+          '#fb923c'
+        );
       }
       if (!this.isDemo) {
         const pt = this.toCanonicalCoords(crate.x, crate.y);
         const crateTagEn =
           crate.kind === 'energy'
-            ? '+28⚡ Energy Crate'
+            ? `+${energyGain}⚡ Energy Crate`
             : crate.kind === 'reinforce'
-              ? '+12 Troops Crate'
+              ? `+${reinforceGain} Troops Crate`
               : crate.kind === 'morale'
                 ? 'Morale Surge Crate'
                 : 'Overdrive Crate';
         const crateTagVi =
           crate.kind === 'energy'
-            ? 'Nhặt Hòm +28⚡ Năng Lượng'
+            ? `Nhặt Hòm +${energyGain}⚡ Năng Lượng`
             : crate.kind === 'reinforce'
-              ? 'Nhặt Hòm +12 Quân Tiếp Viện'
+              ? `Nhặt Hòm +${reinforceGain} Quân Tiếp Viện`
               : crate.kind === 'morale'
                 ? 'Nhặt Hòm Tăng Sĩ Khí'
-                : 'Nhặt Hòm Siêu Tốc 8s';
+                : `Nhặt Hòm Siêu Tốc ${Math.round(overdriveGain)}s`;
         this.pushReplayHighlight({
           t: Number(this.elapsedSec.toFixed(1)),
           kind: 'crate',
@@ -5280,9 +5332,11 @@ export class PointWarEngine {
   private updateWeapons(dt: number, realDt: number) {
     if (!this.isDemo) {
       const playerCount = this.nodes.filter((n) => n.owner === 'player').length;
+      const artilleryRegenMult = this.playerDoctrine === 'artillery' ? 1.2 : 1;
       const regen =
         (3.8 + Math.min(4, playerCount * 0.38)) *
-        (1 + (this.playerUpgrades.weapons ?? 0) * 0.06);
+        (1 + (this.playerUpgrades.weapons ?? 0) * 0.06) *
+        artilleryRegenMult;
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
       if (this.fighterCooldown > 0) {
         this.fighterCooldown = Math.max(0, this.fighterCooldown - dt);
@@ -5760,8 +5814,12 @@ export class PointWarEngine {
       }
 
       if (targetUnit) {
-        const techLvl = !this.isDemo && node.owner === 'player' ? this.playerUpgrades.laserTech ?? 0 : 0;
-        const cd = Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.06));
+        const isPlayerLaser = !this.isDemo && node.owner === 'player';
+        const techLvl = isPlayerLaser ? this.playerUpgrades.laserTech ?? 0 : 0;
+        const fortressFireMult = isPlayerLaser && this.playerDoctrine === 'fortress' ? 0.85 : 1;
+        const cd =
+          Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.06)) *
+          fortressFireMult;
         node.fireCooldown = cd;
         node.muzzleFlash = 0.85;
         targetUnit.alive = false;
@@ -5854,8 +5912,12 @@ export class PointWarEngine {
         const isMortar = node.kind === 'mortar';
         const isPlayerBoost = !this.isDemo && node.owner === 'player';
         const artLvl = isPlayerBoost ? this.playerUpgrades.artillery : 0;
+        const fortressTurretCd =
+          isPlayerBoost && this.playerDoctrine === 'fortress' ? 0.85 : 1;
+        const fortressTurretDmg =
+          isPlayerBoost && this.playerDoctrine === 'fortress' ? 1.15 : 1;
         const baseCd = (isMortar ? 3.15 : 2.65) - (node.level - 1) * 0.34;
-        node.fireCooldown = baseCd / (1 + artLvl * 0.05);
+        node.fireCooldown = (baseCd / (1 + artLvl * 0.05)) * fortressTurretCd;
         node.recoil = 1;
         node.muzzleFlash = 1;
 
@@ -5871,7 +5933,10 @@ export class PointWarEngine {
         const dist = Math.hypot(tx - startX, ty - startY);
         const duration = Math.max(0.62, Math.min(1.42, dist / (isMortar ? 295 : 335)));
         const arcHeight = Math.max(isMortar ? 92 : 62, Math.min(185, dist * (isMortar ? 0.48 : 0.36)));
-        const damage = ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) * (1 + artLvl * 0.08);
+        const damage =
+          ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) *
+          (1 + artLvl * 0.08) *
+          fortressTurretDmg;
         const splashRadius = (isMortar ? 66 : 46) + (node.level - 1) * 9;
 
         this.shells.push({

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CampaignModal } from './components/CampaignModal';
 import { ClubCustomizeModal } from './components/ClubCustomizeModal';
+import { DailyMissionsModal } from './components/DailyMissionsModal';
+import { DoctrineModal } from './components/DoctrineModal';
 import { GameHud } from './components/GameHud';
 import { GuideModal } from './components/GuideModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
@@ -21,8 +23,10 @@ import { useAppUpdateSync } from './hooks/useAppUpdateSync';
 import { applyFlexibleTerrainToSector, generateEndlessSector } from './game/mapGenerator';
 import { ALL_SECTORS, CAMPAIGN_SECTORS, generateSkirmishMap } from './game/maps';
 import {
+  claimDailyMissionReward,
   clearAllReplays,
   createDefaultSave,
+  ensureDailyMissions,
   loadMatchReplay,
   loadOfflineSave,
   purchaseArmyUpgrade,
@@ -30,10 +34,12 @@ import {
   resetWeaponUpgrades,
   saveMatchReplay,
   saveOfflineData,
+  setPlayerDoctrine,
 } from './game/storage';
 import {
   ActiveMatchMeta,
   CampaignSector,
+  CommanderDoctrineId,
   DispatchRatio,
   FlexibleTerrainOption,
   GameScreenState,
@@ -51,7 +57,16 @@ import {
   WeaponId,
 } from './game/types';
 
-type ActiveOverlay = 'none' | 'campaign' | 'skirmish' | 'upgrades' | 'leaderboard' | 'club' | 'guide';
+type ActiveOverlay =
+  | 'none'
+  | 'campaign'
+  | 'skirmish'
+  | 'upgrades'
+  | 'leaderboard'
+  | 'club'
+  | 'doctrine'
+  | 'daily'
+  | 'guide';
 
 const DEFAULT_HUD: HudSnapshot = {
   elapsedSec: 0,
@@ -87,6 +102,9 @@ const DEFAULT_HUD: HudSnapshot = {
   supplyCrateCount: 0,
   nodeNumberInput: '',
   showNodeNumbers: true,
+  doctrine: 'blitz',
+  airliftCost: 10,
+  fighterCost: 22,
   inspectedNode: null,
 };
 
@@ -277,6 +295,7 @@ export default function App() {
         terrain: resolved.terrain,
         customSeed,
         flexibleTerrain: flexTerrain,
+        doctrine: saveRef.current.profile.doctrine ?? 'blitz',
       };
 
       setActiveMeta(meta);
@@ -349,6 +368,7 @@ export default function App() {
         factionsCount: cfg.factionsCount,
         skirmishConfig: cfg,
         terrain,
+        doctrine: saveRef.current.profile.doctrine ?? 'blitz',
       };
 
       setActiveMeta(meta);
@@ -620,6 +640,20 @@ export default function App() {
     setActiveReplay(found);
   }, []);
 
+  const handleSelectDoctrine = useCallback((doctrineId: CommanderDoctrineId) => {
+    audio.playUpgrade();
+    setSave((prev) => setPlayerDoctrine(prev, doctrineId));
+  }, []);
+
+  const handleClaimDailyMission = useCallback((missionId: string) => {
+    setSave((prev) => {
+      const updated = claimDailyMissionReward(prev, missionId);
+      if (!updated) return prev;
+      audio.playUpgrade();
+      return updated;
+    });
+  }, []);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -773,6 +807,21 @@ export default function App() {
             audio.playClick();
             setOverlay('club');
           }}
+          onOpenDoctrine={() => {
+            audio.playClick();
+            setOverlay('doctrine');
+          }}
+          onOpenDailyMissions={() => {
+            audio.playClick();
+            setSave((prev) => {
+              const nextDaily = ensureDailyMissions(prev);
+              if (prev.dailyState?.dateKey === nextDaily.dateKey) return prev;
+              const nextSave: OfflineSaveData = { ...prev, dailyState: nextDaily };
+              saveOfflineData(nextSave);
+              return nextSave;
+            });
+            setOverlay('daily');
+          }}
           onOpenGuide={() => {
             audio.playClick();
             setOverlay('guide');
@@ -904,6 +953,8 @@ export default function App() {
         <SkirmishModal
           language={language}
           initialConfig={skirmishConfig}
+          activeDoctrine={save.profile.doctrine ?? 'blitz'}
+          onSelectDoctrine={handleSelectDoctrine}
           onStartSkirmish={launchSkirmish}
           onClose={() => {
             audio.playClick();
@@ -953,6 +1004,33 @@ export default function App() {
           initialLogoIndex={clubLogoIndex}
           initialColorId={playerColorId}
           onSave={handleUpdateClubIdentity}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Commander Doctrine Selector Modal */}
+      {overlay === 'doctrine' && (
+        <DoctrineModal
+          language={language}
+          activeDoctrine={save.profile.doctrine ?? 'blitz'}
+          onSelectDoctrine={handleSelectDoctrine}
+          onClose={() => {
+            audio.playClick();
+            setOverlay('none');
+          }}
+        />
+      )}
+
+      {/* Daily Tactical Missions Modal */}
+      {overlay === 'daily' && (
+        <DailyMissionsModal
+          language={language}
+          dailyState={ensureDailyMissions(save)}
+          gold={save.profile.gold ?? 0}
+          onClaimMission={handleClaimDailyMission}
           onClose={() => {
             audio.playClick();
             setOverlay('none');

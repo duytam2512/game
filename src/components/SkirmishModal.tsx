@@ -15,11 +15,22 @@ import {
   CircleDot,
 } from 'lucide-react';
 import { I18N } from '../game/i18n';
-import { Difficulty, Language, MapSize, MapStyle, SkirmishConfig, SkirmishTerrainPreset } from '../game/types';
+import {
+  COMMANDER_DOCTRINES,
+  CommanderDoctrineId,
+  Difficulty,
+  Language,
+  MapSize,
+  MapStyle,
+  SkirmishConfig,
+  SkirmishTerrainPreset,
+} from '../game/types';
 
 interface SkirmishModalProps {
   language: Language;
   initialConfig: SkirmishConfig;
+  activeDoctrine: CommanderDoctrineId;
+  onSelectDoctrine: (id: CommanderDoctrineId) => void;
   onStartSkirmish: (config: SkirmishConfig) => void;
   onClose: () => void;
 }
@@ -27,6 +38,8 @@ interface SkirmishModalProps {
 export function SkirmishModal({
   language,
   initialConfig,
+  activeDoctrine,
+  onSelectDoctrine,
   onStartSkirmish,
   onClose,
 }: SkirmishModalProps) {
@@ -295,6 +308,36 @@ export function SkirmishModal({
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* Commander Doctrine Quick Selector */}
+          <div>
+            <label className="block text-xs font-bold text-[#1f2429] mb-2">
+              {t.doctrineLabelShort}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {COMMANDER_DOCTRINES.map((doc) => {
+                const selected = activeDoctrine === doc.id;
+                const label = language === 'vi' ? doc.shortVi : doc.shortEn;
+                const desc = language === 'vi' ? doc.summaryVi : doc.summaryEn;
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => onSelectDoctrine(doc.id)}
+                    title={desc}
+                    className={`min-h-[42px] px-2 rounded-lg text-[11px] font-bold border-[1.5px] transition-all truncate cursor-pointer ${
+                      selected
+                        ? 'bg-[#1f2429] border-[#1f2429] text-[#f5f4ee]'
+                        : 'bg-[#f7f6f0] border-[#1f2429]/45 text-[#4b5560] hover:text-[#1f2429] hover:border-[#1f2429]'
+                    }`}
+                    style={selected ? { boxShadow: `2px 2px 0 ${doc.accent}` } : undefined}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

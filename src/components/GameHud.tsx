@@ -45,6 +45,7 @@ import {
   NodeSizePreset,
   WEAPON_DEFS,
   WeaponId,
+  getCommanderDoctrine,
   resolveFactionClubLogoIndex,
   resolveFactionVisual,
 } from '../game/types';
@@ -216,8 +217,11 @@ export function GameHud({
   const t = I18N[language];
   const title = language === 'vi' ? meta.titleVi : meta.titleEn;
   const sectorSeed = getSectorSeed(meta.sectorId);
-  const airliftReady = hud.weaponEnergy >= 10 || hud.airMode;
-  const fighterReady = hud.fighterCooldown <= 0.05 && hud.weaponEnergy >= 22;
+  const airliftCost = hud.airliftCost ?? 10;
+  const fighterCost = hud.fighterCost ?? 22;
+  const activeDoctrineDef = getCommanderDoctrine(hud.doctrine ?? meta.doctrine);
+  const airliftReady = hud.weaponEnergy >= airliftCost || hud.airMode;
+  const fighterReady = hud.fighterCooldown <= 0.05 && hud.weaponEnergy >= fighterCost;
   const hasWaterTerrain =
     meta.terrain?.theme === 'ocean' ||
     meta.terrain?.theme === 'sea' ||
@@ -285,7 +289,16 @@ export function GameHud({
           {/* Top-Left: Sector, Force Counts & Compact Weather */}
           <div className="surface-hud rounded-xl sm:rounded-lg px-2 sm:px-3 py-1 sm:py-1.5 pointer-events-auto flex-1 min-w-0 max-w-[54vw] sm:max-w-[350px] sm:flex-initial sm:min-w-[244px]">
             <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs">
-              <span className="font-bold text-[#1f2429] truncate">{title}</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold text-[#1f2429] truncate">{title}</span>
+                <span
+                  className="hidden sm:inline font-bold text-[10px] shrink-0"
+                  style={{ color: activeDoctrineDef.accent }}
+                  title={language === 'vi' ? activeDoctrineDef.summaryVi : activeDoctrineDef.summaryEn}
+                >
+                  · {language === 'vi' ? activeDoctrineDef.shortVi : activeDoctrineDef.shortEn}
+                </span>
+              </div>
               <div className="flex items-center gap-1 shrink-0">
                 <span className="font-mono-num font-bold text-[#1d4ed8]">
                   {formatTime(hud.elapsedSec)}
@@ -830,7 +843,7 @@ export function GameHud({
             onClick={onToggleAirMode}
             disabled={!airliftReady}
             aria-pressed={hud.airMode}
-            title={`${t.airliftBtn} (K) · 10⚡`}
+            title={`${t.airliftBtn} (K) · ${airliftCost}⚡`}
             className={`pointer-events-auto min-h-[38px] px-2.5 rounded-xl border-[1.5px] text-[11px] font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 touch-manipulation ${
               hud.airMode
                 ? 'bg-[#0284c7] border-[#1f2429] text-white shadow-[2px_2px_0_#1f2429] cursor-pointer'
@@ -841,14 +854,14 @@ export function GameHud({
           >
             <Plane className="w-3.5 h-3.5 shrink-0" />
             <span>{t.airliftShort}</span>
-            <span className="font-mono-num text-[10px] opacity-80">10</span>
+            <span className="font-mono-num text-[10px] opacity-80">{airliftCost}</span>
           </button>
 
           <button
             type="button"
             onClick={onLaunchFighter}
             disabled={!fighterReady}
-            title={`${t.fighterBtn} (G) · 22⚡`}
+            title={`${t.fighterBtn} (G) · ${fighterCost}⚡`}
             className={`pointer-events-auto min-h-[38px] px-2.5 rounded-xl border-[1.5px] text-[11px] font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 touch-manipulation ${
               fighterReady
                 ? 'bg-[#f7f6f0] border-[#1f2429] text-[#1f2429] shadow-[2px_2px_0_#1f2429] cursor-pointer'
@@ -858,7 +871,7 @@ export function GameHud({
             <Send className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
             <span>{t.fighterShort}</span>
             <span className="font-mono-num text-[10px] opacity-80">
-              {hud.fighterCooldown > 0.05 ? `${Math.ceil(hud.fighterCooldown)}s` : '22'}
+              {hud.fighterCooldown > 0.05 ? `${Math.ceil(hud.fighterCooldown)}s` : fighterCost}
             </span>
           </button>
 
@@ -987,13 +1000,13 @@ export function GameHud({
               >
                 <Plane className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.airliftShort}</span>
-                <span className="font-mono-num text-[10px] opacity-80">10 (K)</span>
+                <span className="font-mono-num text-[10px] opacity-80">{airliftCost} (K)</span>
               </button>
               <button
                 type="button"
                 onClick={onLaunchFighter}
                 disabled={!fighterReady}
-                title={`${t.fighterBtn} (G) · 22⚡`}
+                title={`${t.fighterBtn} (G) · ${fighterCost}⚡`}
                 className={`px-2.5 min-h-[36px] text-xs font-bold rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
                   fighterReady
                     ? 'text-[#1f2429] hover:bg-[#e7e6dd] cursor-pointer'
@@ -1003,7 +1016,9 @@ export function GameHud({
                 <Send className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
                 <span>{t.fighterShort}</span>
                 <span className="font-mono-num text-[10px] opacity-80">
-                  {hud.fighterCooldown > 0.05 ? `${Math.ceil(hud.fighterCooldown)}s` : '22 (G)'}
+                  {hud.fighterCooldown > 0.05
+                    ? `${Math.ceil(hud.fighterCooldown)}s`
+                    : `${fighterCost} (G)`}
                 </span>
               </button>
             </div>

@@ -238,6 +238,21 @@ export interface Translations {
   nodeNumberHint: string;
   nodeNumbersOn: string;
   nodeNumbersOff: string;
+  doctrineBtn: string;
+  doctrineTitle: string;
+  doctrineSubtitle: string;
+  doctrineActiveTag: string;
+  doctrineSelectAction: string;
+  doctrineFooterHint: string;
+  doctrineLabelShort: string;
+  dailyMissionsBtn: string;
+  dailyMissionsTitle: string;
+  dailyMissionsSubtitle: string;
+  dailyProgressLabel: string;
+  dailyClaimBtn: string;
+  dailyClaimedBtn: string;
+  dailyInProgressTag: string;
+  dailyFooterHint: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -563,6 +578,21 @@ export const I18N: Record<Language, Translations> = {
     nodeNumberHint: 'Enter xác nhận · Backspace xóa · Esc hủy',
     nodeNumbersOn: 'Số nhà (PC): Hiện',
     nodeNumbersOff: 'Số nhà (PC): Ẩn',
+    doctrineBtn: 'Học Thuyết',
+    doctrineTitle: 'Học Thuyết Chỉ Huy',
+    doctrineSubtitle: 'Chọn phong cách tác chiến chủ đạo áp dụng trực tiếp vào mọi trận đánh.',
+    doctrineActiveTag: 'Đang kích hoạt',
+    doctrineSelectAction: 'Chọn học thuyết',
+    doctrineFooterHint: 'Đổi miễn phí trước trận · Áp dụng cho Chiến Dịch, Đấu Nhanh & Vô Tận.',
+    doctrineLabelShort: 'Học thuyết tác chiến',
+    dailyMissionsBtn: 'Nhiệm Vụ Ngày',
+    dailyMissionsTitle: 'Nhiệm Vụ Chiến Thuật Ngày',
+    dailyMissionsSubtitle: '3 mục tiêu ngẫu nhiên mỗi ngày — hoàn thành để nhận thêm Vàng nâng cấp quân.',
+    dailyProgressLabel: 'Tiến độ',
+    dailyClaimBtn: 'Nhận',
+    dailyClaimedBtn: 'Đã nhận',
+    dailyInProgressTag: 'Đang thực hiện',
+    dailyFooterHint: 'Tự làm mới sang ngày mới theo đồng hồ trên thiết bị (100% ngoại tuyến).',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -886,6 +916,21 @@ export const I18N: Record<Language, Translations> = {
     nodeNumberHint: 'Enter confirm · Backspace edit · Esc clear',
     nodeNumbersOn: 'Base Numbers: On',
     nodeNumbersOff: 'Base Numbers: Off',
+    doctrineBtn: 'Doctrine',
+    doctrineTitle: 'Commander Doctrines',
+    doctrineSubtitle: 'Choose a tactical command specialty applied directly inside every battle.',
+    doctrineActiveTag: 'Active Doctrine',
+    doctrineSelectAction: 'Select Doctrine',
+    doctrineFooterHint: 'Switch freely anytime · Applies across Campaign, Skirmish & Endless.',
+    doctrineLabelShort: 'Battle Doctrine',
+    dailyMissionsBtn: 'Daily Missions',
+    dailyMissionsTitle: 'Daily Tactical Missions',
+    dailyMissionsSubtitle: '3 rotating offline objectives each day — complete matches to earn bonus Gold.',
+    dailyProgressLabel: 'Progress',
+    dailyClaimBtn: 'Claim',
+    dailyClaimedBtn: 'Claimed',
+    dailyInProgressTag: 'In Progress',
+    dailyFooterHint: 'Refreshes daily using your local device date (100% offline).',
   },
 };
 

@@ -1,7 +1,10 @@
 import {
   ActiveMatchMeta,
+  CommanderDoctrineId,
   DEFAULT_UPGRADES,
   DIFFICULTY_PARAMS,
+  DailyMission,
+  DailyMissionsState,
   LeaderboardRow,
   MAX_WEAPON_UPGRADE_POINTS,
   MatchHistoryItem,
@@ -74,6 +77,7 @@ export function createDefaultSave(): OfflineSaveData {
     deviceProfile: 'auto',
     orientationPreference: 'auto',
     batterySaver: false,
+    doctrine: 'blitz',
     endlessBestFloor: 0,
     endlessUnlockedFloor: 1,
   };
@@ -84,7 +88,173 @@ export function createDefaultSave(): OfflineSaveData {
     rivals: INITIAL_RIVALS.map((r) => ({ ...r })),
     mapRecords: {},
     history: [],
+    dailyState: generateDailyMissionsForDate(getLocalDateKey()),
   };
+}
+
+export function getLocalDateKey(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function hashDateKey(dateKey: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < dateKey.length; i++) {
+    h ^= dateKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const DAILY_MISSION_TEMPLATES: Omit<DailyMission, 'progress' | 'claimed'>[] = [
+  {
+    id: 'dm-wins-2',
+    metric: 'wins',
+    target: 2,
+    rewardGold: 35,
+    titleEn: 'Frontline Victory',
+    titleVi: 'Thắng Trận Hôm Nay',
+    descEn: 'Win 2 matches in any mode (Campaign, Skirmish, or Endless).',
+    descVi: 'Thắng 2 trận ở bất kỳ chế độ nào (Chiến dịch, Đấu nhanh hoặc Vô tận).',
+  },
+  {
+    id: 'dm-captures-16',
+    metric: 'captures',
+    target: 16,
+    rewardGold: 30,
+    titleEn: 'Territorial Surge',
+    titleVi: 'Bành Trướng Lãnh Thổ',
+    descEn: 'Capture 16 neutral or enemy bases across your battles.',
+    descVi: 'Chiếm tổng cộng 16 căn cứ trung lập hoặc của địch trong ngày.',
+  },
+  {
+    id: 'dm-special-terrain',
+    metric: 'special_terrain_wins',
+    target: 1,
+    rewardGold: 40,
+    titleEn: 'Explorer Commander',
+    titleVi: 'Chinh Phục Địa Hình Mới',
+    descEn: 'Win 1 match on Urban, Sea, Ocean, Space, Planet, or River maps.',
+    descVi: 'Thắng 1 trận trên bản đồ Đô thị, Biển, Đại dương, Vũ trụ, Hành tinh hoặc Sông.',
+  },
+  {
+    id: 'dm-3stars',
+    metric: 'three_stars',
+    target: 1,
+    rewardGold: 40,
+    titleEn: 'Three-Star Execution',
+    titleVi: 'Chiến Thắng 3 Sao',
+    descEn: 'Earn a 3-Star rating by clearing under Par Time.',
+    descVi: 'Đạt 3 Sao bằng cách thắng nhanh hơn mốc thời gian chuẩn.',
+  },
+  {
+    id: 'dm-multi-win',
+    metric: 'multi_wins',
+    target: 1,
+    rewardGold: 45,
+    titleEn: 'Multi-Front Tactician',
+    titleVi: 'Hỗn Chiến Đa Phe',
+    descEn: 'Win 1 three-way (3P) or four-way (4P) battle.',
+    descVi: 'Giành chiến thắng trong 1 trận hỗn chiến 3 phe hoặc 4 phe.',
+  },
+  {
+    id: 'dm-fast-win',
+    metric: 'fast_wins',
+    target: 1,
+    rewardGold: 35,
+    titleEn: 'Lightning Strike',
+    titleVi: 'Đánh Nhanh Thắng Gọn',
+    descEn: 'Win any battle in 75 seconds or less.',
+    descVi: 'Kết thúc và giành chiến thắng trong 75 giây trở xuống.',
+  },
+  {
+    id: 'dm-endless-win',
+    metric: 'endless_wins',
+    target: 1,
+    rewardGold: 45,
+    titleEn: 'Infinite Pioneer',
+    titleVi: 'Tiên Phong Vô Tận',
+    descEn: 'Conquer 1 Endless Frontier sector.',
+    descVi: 'Chinh phục thành công 1 bản đồ trong mục Vô Tận ∞.',
+  },
+];
+
+export function generateDailyMissionsForDate(dateKey: string): DailyMissionsState {
+  const seed = hashDateKey(dateKey);
+  const slotA = DAILY_MISSION_TEMPLATES[seed % 2]; // wins or captures
+  const slotB = DAILY_MISSION_TEMPLATES[2 + ((seed >> 3) % 3)]; // special_terrain, 3stars, or multi_win
+  const slotC = DAILY_MISSION_TEMPLATES[5 + ((seed >> 6) % 2)]; // fast_wins or endless_win
+  return {
+    dateKey,
+    missions: [slotA, slotB, slotC].map((m) => ({
+      ...m,
+      progress: 0,
+      claimed: false,
+    })),
+  };
+}
+
+export function ensureDailyMissions(save: OfflineSaveData): DailyMissionsState {
+  const today = getLocalDateKey();
+  if (
+    save.dailyState &&
+    save.dailyState.dateKey === today &&
+    Array.isArray(save.dailyState.missions) &&
+    save.dailyState.missions.length === 3
+  ) {
+    return save.dailyState;
+  }
+  return generateDailyMissionsForDate(today);
+}
+
+export function getClaimableDailyCount(save: OfflineSaveData): number {
+  const state = ensureDailyMissions(save);
+  return state.missions.filter((m) => !m.claimed && m.progress >= m.target).length;
+}
+
+export function setPlayerDoctrine(
+  currentSave: OfflineSaveData,
+  doctrine: CommanderDoctrineId
+): OfflineSaveData {
+  const updated: OfflineSaveData = {
+    ...currentSave,
+    profile: {
+      ...currentSave.profile,
+      doctrine,
+    },
+  };
+  saveOfflineData(updated);
+  return updated;
+}
+
+export function claimDailyMissionReward(
+  currentSave: OfflineSaveData,
+  missionId: string
+): OfflineSaveData | null {
+  const state = ensureDailyMissions(currentSave);
+  const idx = state.missions.findIndex((m) => m.id === missionId);
+  if (idx < 0) return null;
+  const target = state.missions[idx];
+  if (target.claimed || target.progress < target.target) return null;
+
+  const nextMissions = state.missions.map((m, i) =>
+    i === idx ? { ...m, claimed: true } : m
+  );
+  const updated: OfflineSaveData = {
+    ...currentSave,
+    profile: {
+      ...currentSave.profile,
+      gold: (currentSave.profile.gold ?? 0) + target.rewardGold,
+    },
+    dailyState: {
+      dateKey: state.dateKey,
+      missions: nextMissions,
+    },
+  };
+  saveOfflineData(updated);
+  return updated;
 }
 
 export function getClearedSectorCount(save: OfflineSaveData): number {
@@ -280,6 +450,7 @@ export function loadOfflineSave(): OfflineSaveData {
       deviceProfile: parsed.profile?.deviceProfile ?? 'auto',
       orientationPreference: parsed.profile?.orientationPreference ?? 'auto',
       batterySaver: parsed.profile?.batterySaver ?? false,
+      doctrine: parsed.profile?.doctrine ?? 'blitz',
       endlessBestFloor:
         typeof parsed.profile?.endlessBestFloor === 'number'
           ? Math.max(0, Math.floor(parsed.profile.endlessBestFloor))
@@ -290,6 +461,14 @@ export function loadOfflineSave(): OfflineSaveData {
           : 1,
       upgrades: sanitizedUpgrades,
     };
+    const today = getLocalDateKey();
+    const dailyState =
+      parsed.dailyState &&
+      parsed.dailyState.dateKey === today &&
+      Array.isArray(parsed.dailyState.missions) &&
+      parsed.dailyState.missions.length === 3
+        ? parsed.dailyState
+        : generateDailyMissionsForDate(today);
     return {
       version: 2,
       profile: mergedProfile,
@@ -299,6 +478,7 @@ export function loadOfflineSave(): OfflineSaveData {
           : defaults.rivals,
       mapRecords: parsed.mapRecords ?? {},
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 60) : [],
+      dailyState,
     };
   } catch {
     return createDefaultSave();
@@ -631,12 +811,43 @@ export function recordMatchResult(
     highlightCount: params.highlightCount,
   };
 
+  const prevDaily = ensureDailyMissions(currentSave);
+  const theme = params.meta.terrain?.theme;
+  const isSpecialTerrainWin =
+    params.won &&
+    (theme === 'urban' ||
+      theme === 'sea' ||
+      theme === 'ocean' ||
+      theme === 'space' ||
+      theme === 'planet' ||
+      theme === 'river');
+
+  const nextMissions = prevDaily.missions.map((m) => {
+    let delta = 0;
+    if (m.metric === 'wins' && params.won) delta = 1;
+    else if (m.metric === 'captures') delta = Math.max(0, params.nodesCaptured);
+    else if (m.metric === 'three_stars' && params.won && stars === 3) delta = 1;
+    else if (m.metric === 'multi_wins' && params.won && params.meta.factionsCount >= 3) delta = 1;
+    else if (m.metric === 'fast_wins' && params.won && params.elapsedSec <= 75) delta = 1;
+    else if (m.metric === 'special_terrain_wins' && isSpecialTerrainWin) delta = 1;
+    else if (m.metric === 'endless_wins' && params.won && params.meta.mode === 'endless') delta = 1;
+    if (delta <= 0) return m;
+    return {
+      ...m,
+      progress: Math.min(m.target, m.progress + delta),
+    };
+  });
+
   const updatedSave: OfflineSaveData = {
     version: 2,
     profile: nextProfile,
     rivals: nextRivals,
     mapRecords: nextMapRecords,
     history: [historyEntry, ...currentSave.history].slice(0, 50),
+    dailyState: {
+      dateKey: prevDaily.dateKey,
+      missions: nextMissions,
+    },
   };
 
   saveOfflineData(updatedSave);

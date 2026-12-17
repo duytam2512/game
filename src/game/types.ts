@@ -65,6 +65,135 @@ export type DivisionId =
   | 'diamond'
   | 'grandmaster';
 
+export type CommanderDoctrineId = 'blitz' | 'fortress' | 'artillery' | 'logistics';
+
+export interface CommanderDoctrineDef {
+  id: CommanderDoctrineId;
+  accent: string;
+  nameEn: string;
+  nameVi: string;
+  shortEn: string;
+  shortVi: string;
+  summaryEn: string;
+  summaryVi: string;
+  perksEn: string[];
+  perksVi: string[];
+}
+
+export const COMMANDER_DOCTRINES: CommanderDoctrineDef[] = [
+  {
+    id: 'blitz',
+    accent: '#2563eb',
+    nameEn: 'Blitzkrieg Doctrine',
+    nameVi: 'Chớp Nhoáng',
+    shortEn: 'Blitzkrieg',
+    shortVi: 'Chớp nhoáng',
+    summaryEn: 'High-tempo flanking & rapid capture morale momentum.',
+    summaryVi: 'Tốc chiến đánh úp chớp nhoáng và dồn sĩ khí cực nhanh.',
+    perksEn: [
+      '+14% troop march speed on all lanes',
+      '+12% faster output at Spires, Arsenals & Outposts',
+      '+25% Morale earned from capturing bases',
+    ],
+    perksVi: [
+      '+14% tốc độ hành quân cho toàn bộ quân',
+      '+12% tốc sinh quân tại Tháp Nhanh, Trại Đột Kích & Tiền Đồn',
+      '+25% Sĩ khí nhận thêm mỗi khi chiếm nhà',
+    ],
+  },
+  {
+    id: 'fortress',
+    accent: '#475569',
+    nameEn: 'Iron Bastion Doctrine',
+    nameVi: 'Pháo Đài Thép',
+    shortEn: 'Bastion',
+    shortVi: 'Pháo đài',
+    summaryEn: 'Fortified defensive garrisons & heavier automated turrets.',
+    summaryVi: 'Phòng tuyến kiên cố, sức chứa lớn và tháp pháo uy lực.',
+    perksEn: [
+      '+15% defense armor across all owned bases',
+      '+15% maximum troop capacity per base',
+      '+15% faster & stronger Artillery, Mortar & Laser turrets',
+    ],
+    perksVi: [
+      '+15% giáp phòng thủ cho toàn bộ căn cứ sở hữu',
+      '+15% sức chứa tối đa của mỗi ngôi nhà',
+      '+15% tốc bắn & sát thương Pháo, Pháo Cối & Tháp Laser',
+    ],
+  },
+  {
+    id: 'artillery',
+    accent: '#dc2626',
+    nameEn: 'Tactical Firepower',
+    nameVi: 'Hỏa Lực Chiến Thuật',
+    shortEn: 'Firepower',
+    shortVi: 'Hỏa lực',
+    summaryEn: 'Superior weapon energy supply & rapid orbital/strike cooldowns.',
+    summaryVi: 'Năng lượng vũ khí dồi dào và hồi chiêu chiến thuật siêu tốc.',
+    perksEn: [
+      'Start every match with +15⚡ bonus Weapon Energy',
+      '+20% faster passive Weapon Energy regeneration',
+      '-15% cooldown on all 6 tactical weapons (Q–Y)',
+    ],
+    perksVi: [
+      'Khởi đầu mọi trận đấu với +15⚡ Năng Lượng Vũ Khí',
+      '+20% tốc độ tự hồi Năng Lượng Vũ Khí',
+      'Giảm 15% thời gian hồi chiêu cả 6 vũ khí (Q–Y)',
+    ],
+  },
+  {
+    id: 'logistics',
+    accent: '#059669',
+    nameEn: 'Air & Supply Command',
+    nameVi: 'Không Quân & Hậu Cần',
+    shortEn: 'Air & Supply',
+    shortVi: 'Hậu cần',
+    summaryEn: 'Discounted air operations, faster rally lines & richer supply drops.',
+    summaryVi: 'Giảm phí Không quân, tiếp tế nhanh và tối đa hóa hòm tiếp tế.',
+    perksEn: [
+      'Airlift (7⚡) & Fighter Wing (16⚡) energy cost reduced by ~27%',
+      '+25% faster automatic supply rally transfers (L)',
+      '+35% bonus rewards from captured Supply Crates',
+    ],
+    perksVi: [
+      'Giảm ~27% năng lượng Không vận (7⚡) & Tiêm kích (16⚡)',
+      '+25% tốc độ tiếp tế tự động trên tuyến hậu cần (L)',
+      '+35% hiệu quả khi nhặt Hòm Tiếp Tế chiến trường',
+    ],
+  },
+];
+
+export function getCommanderDoctrine(id?: CommanderDoctrineId): CommanderDoctrineDef {
+  return COMMANDER_DOCTRINES.find((d) => d.id === id) ?? COMMANDER_DOCTRINES[0];
+}
+
+export type DailyMissionMetric =
+  | 'wins'
+  | 'captures'
+  | 'three_stars'
+  | 'multi_wins'
+  | 'fast_wins'
+  | 'special_terrain_wins'
+  | 'endless_wins';
+
+export interface DailyMission {
+  id: string;
+  metric: DailyMissionMetric;
+  target: number;
+  progress: number;
+  rewardGold: number;
+  claimed: boolean;
+  titleEn: string;
+  titleVi: string;
+  descEn: string;
+  descVi: string;
+}
+
+export interface DailyMissionsState {
+  dateKey: string;
+  missions: DailyMission[];
+}
+
 export interface FactionVisual {
   id: FactionId;
   color: string;
@@ -933,6 +1062,7 @@ export interface ActiveMatchMeta {
   terrain?: MapTerrain;
   customSeed?: number;
   flexibleTerrain?: FlexibleTerrainOption;
+  doctrine?: CommanderDoctrineId;
 }
 
 export interface GameNode {
@@ -1102,6 +1232,9 @@ export interface HudSnapshot {
   supplyCrateCount: number;
   nodeNumberInput?: string;
   showNodeNumbers?: boolean;
+  doctrine?: CommanderDoctrineId;
+  airliftCost?: number;
+  fighterCost?: number;
   inspectedNode: {
     id: number;
     kind: NodeKind;
@@ -1292,6 +1425,7 @@ export interface PlayerProfile {
   deviceProfile?: 'auto' | 'iphone_pro' | 'iphone_standard' | 'android_flagship' | 'tablet_desktop';
   orientationPreference?: 'auto' | 'landscape' | 'portrait';
   batterySaver?: boolean;
+  doctrine?: CommanderDoctrineId;
   endlessBestFloor?: number;
   endlessUnlockedFloor?: number;
 }
@@ -1302,6 +1436,7 @@ export interface OfflineSaveData {
   rivals: RivalCommander[];
   mapRecords: Record<string, MapRecord>;
   history: MatchHistoryItem[];
+  dailyState?: DailyMissionsState;
 }
 
 export interface LeaderboardRow {
