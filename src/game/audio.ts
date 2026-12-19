@@ -1414,6 +1414,119 @@ class TacticalAudio {
     });
   }
 
+  playThreeStarCampaignFanfare() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-12, now);
+    comp.knee.setValueAtTime(14, now);
+    comp.ratio.setValueAtTime(4, now);
+    comp.attack.setValueAtTime(0.004, now);
+    comp.release.setValueAtTime(0.18, now);
+
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.92, now);
+    bus.connect(comp);
+    comp.connect(ctx.destination);
+
+    // 1. Staggered 3-Star Pop Chimes + crisp confetti pop transients synced to CSS star bounces (110ms, 240ms, 370ms)
+    const starChimes = [
+      { freq: 987.77, fifth: 1479.98, at: 0.11, vol: 0.085 }, // Star 1: B5 + F#6
+      { freq: 1174.66, fifth: 1760.0, at: 0.24, vol: 0.095 }, // Star 2: D6 + A6
+      { freq: 1567.98, fifth: 2349.32, at: 0.37, vol: 0.115 }, // Star 3: G6 + D7 crown chime
+    ];
+    for (const chime of starChimes) {
+      const t = now + chime.at;
+
+      const body = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(chime.freq, t);
+      bodyGain.gain.setValueAtTime(0.001, t);
+      bodyGain.gain.linearRampToValueAtTime(chime.vol, t + 0.01);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, t + 0.56);
+      body.connect(bodyGain);
+      bodyGain.connect(bus);
+      body.start(t);
+      body.stop(t + 0.58);
+
+      const shimmer = ctx.createOscillator();
+      const shimmerGain = ctx.createGain();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(chime.fifth, t);
+      shimmerGain.gain.setValueAtTime(0.001, t);
+      shimmerGain.gain.linearRampToValueAtTime(chime.vol * 0.48, t + 0.012);
+      shimmerGain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      shimmer.connect(shimmerGain);
+      shimmerGain.connect(bus);
+      shimmer.start(t);
+      shimmer.stop(t + 0.47);
+
+      // Festive confetti pop crackle
+      const pop = ctx.createBufferSource();
+      pop.buffer = this.createNoiseBuffer(ctx, 0.07);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2900, t);
+      hp.Q.value = 1.6;
+      const pg = ctx.createGain();
+      pg.gain.setValueAtTime(0.055, t);
+      pg.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+      pop.connect(hp);
+      hp.connect(pg);
+      pg.connect(bus);
+      pop.start(t);
+      pop.stop(t + 0.07);
+    }
+
+    // 2. Celebratory Snare Roll & Timpani Flourish into Royal 3-Star Brass Coda (1.26s -> 1.44s)
+    this.triggerSnare(ctx, bus, now + 1.26, 0.095, false);
+    this.triggerSnare(ctx, bus, now + 1.32, 0.115, true);
+    this.triggerSnare(ctx, bus, now + 1.38, 0.14, false);
+    this.triggerSnare(ctx, bus, now + 1.44, 0.18, true);
+    this.triggerTimpani(ctx, bus, now + 1.44, 98.0, 0.3, 0.72);
+    this.triggerCrashCymbal(ctx, bus, now + 1.44, 0.17);
+
+    // 3. Triumphant G-Major Royal Brass Coda: D5 -> G5 -> A5 -> B5 -> D6!
+    const royalFanfare: { freq: number; at: number; dur: number; vol: number; oct?: boolean }[] = [
+      { freq: 587.33, at: 1.44, dur: 0.14, vol: 0.12 }, // D5
+      { freq: 783.99, at: 1.59, dur: 0.14, vol: 0.13 }, // G5
+      { freq: 880.0, at: 1.75, dur: 0.14, vol: 0.13 }, // A5
+      { freq: 987.77, at: 1.91, dur: 0.22, vol: 0.14, oct: true }, // B5
+      { freq: 1174.66, at: 2.15, dur: 1.12, vol: 0.15, oct: true }, // D6 soaring climax
+    ];
+    for (const n of royalFanfare) {
+      this.triggerBrassNote(ctx, bus, now + n.at, n.freq, n.dur, n.vol, Boolean(n.oct));
+    }
+
+    // 4. Sustaining Golden G-Major Royal Chord underneath D6 climax
+    const royalChord = [196.0, 392.0, 493.88, 783.99]; // G3, G4, B4, G5
+    for (const freq of royalChord) {
+      this.triggerBrassNote(ctx, bus, now + 2.15, freq, 1.15, 0.072, freq === 196.0);
+    }
+    this.triggerTimpani(ctx, bus, now + 2.15, 98.0, 0.34, 0.9);
+    this.triggerCrashCymbal(ctx, bus, now + 2.15, 0.19);
+
+    // 5. Shimmering Golden Carillon Arpeggio Crown
+    const carillon = [783.99, 987.77, 1174.66, 1567.98, 1975.53, 2349.32];
+    carillon.forEach((freq, idx) => {
+      const t = now + 2.16 + idx * 0.068;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.06, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.92);
+      osc.connect(gain);
+      gain.connect(bus);
+      osc.start(t);
+      osc.stop(t + 0.95);
+    });
+  }
+
   playDefeat() {
     const ctx = this.ensureContext();
     if (!ctx) return;

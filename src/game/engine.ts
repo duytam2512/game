@@ -66,7 +66,7 @@ export type EngineRecordedReplay = Omit<MatchReplay, 'id' | 'timestamp' | 'stars
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
 const BASE_UNIT_SPEED = 23;
-const MAP_LAYOUT_SPREAD = 1.24;
+const MAP_LAYOUT_SPREAD = 1.34;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
 const MAX_CALLOUTS = 28;
@@ -825,12 +825,32 @@ export class PointWarEngine {
     this.emitHudNow();
   }
 
+  private syncCanvasViewportSize() {
+    const rect = this.canvas.parentElement?.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect?.width ?? window.innerWidth));
+    const h = Math.max(320, Math.floor(rect?.height ?? window.innerHeight));
+    this.viewWidth = w;
+    this.viewHeight = h;
+  }
+
+  private getMatchLayoutSpread(demoMode: boolean): { x: number; y: number } {
+    if (demoMode) return { x: 1.16, y: 1.12 };
+    const aspect = this.viewWidth / Math.max(1, this.viewHeight);
+    if (this.viewWidth >= 768 && aspect > 1.32) {
+      const wideExtra = Math.min(0.24, Math.max(0, (aspect - 1.52) * 0.36));
+      return { x: 1.46 + wideExtra, y: 1.22 };
+    }
+    return { x: 1.32, y: 1.32 };
+  }
+
   private cloneTerrain(terrain?: MapTerrain): MapTerrain | undefined {
     if (!terrain) return undefined;
     const cx = WORLD_WIDTH * 0.5;
     const cy = WORLD_HEIGHT * 0.5;
-    const spreadX = (x: number) => cx + (x - cx) * MAP_LAYOUT_SPREAD;
-    const spreadY = (y: number) => cy + (y - cy) * MAP_LAYOUT_SPREAD;
+    const spread = this.getMatchLayoutSpread(false);
+    const uniformScale = (spread.x + spread.y) * 0.5;
+    const spreadX = (x: number) => cx + (x - cx) * spread.x;
+    const spreadY = (y: number) => cy + (y - cy) * spread.y;
 
     return {
       ...terrain,
@@ -840,7 +860,7 @@ export class PointWarEngine {
       })),
       rivers: terrain.rivers?.map((r) => ({
         ...r,
-        width: r.width * MAP_LAYOUT_SPREAD,
+        width: r.width * uniformScale,
         points: r.points.map((p) => ({ x: spreadX(p.x), y: spreadY(p.y) })),
       })),
       bridges: terrain.bridges?.map((b) => ({
@@ -849,14 +869,14 @@ export class PointWarEngine {
         y1: spreadY(b.y1),
         x2: spreadX(b.x2),
         y2: spreadY(b.y2),
-        width: b.width ? b.width * MAP_LAYOUT_SPREAD : undefined,
+        width: b.width ? b.width * uniformScale : undefined,
       })),
       zones: terrain.zones?.map((z) => ({
         ...z,
         x: spreadX(z.x),
         y: spreadY(z.y),
-        rx: z.rx * MAP_LAYOUT_SPREAD,
-        ry: z.ry * MAP_LAYOUT_SPREAD,
+        rx: z.rx * uniformScale,
+        ry: z.ry * uniformScale,
       })),
     };
   }
@@ -899,7 +919,7 @@ export class PointWarEngine {
       if (this.orientationPreference === 'landscape') {
         wantPortrait = false;
       } else if (this.orientationPreference === 'portrait') {
-        wantPortrait = this.viewWidth < 1024 || availH > availW;
+        wantPortrait = availH >= availW * 0.96;
       } else {
         wantPortrait = availH > availW * 1.12;
       }
@@ -1128,7 +1148,7 @@ export class PointWarEngine {
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    const nodePad = compact ? 34 : 58;
+    const nodePad = compact ? 34 : 38;
 
     for (const n of this.nodes) {
       minX = Math.min(minX, n.x - n.radius - nodePad);
@@ -1298,7 +1318,7 @@ export class PointWarEngine {
           ? safe.top + 70
           : isCompact
             ? safe.top + 76
-            : 66;
+            : 56;
     const padBottom = this.isDemo
       ? isPhonePortrait
         ? Math.max(250, h * 0.46)
@@ -1311,7 +1331,7 @@ export class PointWarEngine {
           ? safe.bottom + 62
           : isCompact
             ? safe.bottom + 64
-            : 62;
+            : 52;
     const padLeft = this.isDemo
       ? isPhonePortrait
         ? Math.max(4, safe.left, safe.right)
@@ -1320,7 +1340,7 @@ export class PointWarEngine {
         ? Math.max(54, safe.left + 50)
         : isCompact
           ? Math.max(60, safe.left + 54)
-          : Math.max(78, safe.left + 66);
+          : Math.max(70, safe.left + 64);
     const padRight = this.isDemo
       ? isPhonePortrait
         ? Math.max(4, safe.left, safe.right)
@@ -1329,7 +1349,7 @@ export class PointWarEngine {
         ? Math.max(8, safe.right)
         : isCompact
           ? Math.max(14, safe.right)
-          : Math.max(28, safe.right);
+          : Math.max(20, safe.right);
 
     const availW = Math.max(200, w - padLeft - padRight);
     const availH = Math.max(180, h - padTop - padBottom);
@@ -1340,31 +1360,42 @@ export class PointWarEngine {
     const boundsW = Math.max(240, bounds.maxX - bounds.minX);
     const boundsH = Math.max(200, bounds.maxY - bounds.minY);
 
-    this.baseScale = Math.min(1.48, availW / boundsW, availH / boundsH);
+    this.baseScale = Math.min(isCompact ? 1.48 : 1.68, availW / boundsW, availH / boundsH);
     this.baseOffsetX =
       padLeft + (availW - boundsW * this.baseScale) * 0.5 - bounds.minX * this.baseScale;
     this.baseOffsetY =
       padTop + (availH - boundsH * this.baseScale) * 0.5 - bounds.minY * this.baseScale;
     this.applyViewTransform();
 
-    // Smart spacing-safe visual boost tuned for compact mobile viewports only
-    if (!this.isDemo && isCompact && this.nodes.length > 0) {
-      let maxBoostBySpacing = 2.05;
+    // Smart spacing-safe visual boost for both compact mobile & wide laptop/desktop screens
+    if (!this.isDemo && this.nodes.length > 0) {
+      const gapFactor = isCompact ? 1.42 : 1.28;
+      const maxCap = isCompact ? 2.0 : 1.72;
+      let maxBoostBySpacing = maxCap + 0.05;
       for (let i = 0; i < this.nodes.length; i++) {
         for (let j = i + 1; j < this.nodes.length; j++) {
           const a = this.nodes[i];
           const b = this.nodes[j];
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          const minGap = (a.radius + b.radius) * 1.42;
+          const minGap = (a.radius + b.radius) * gapFactor;
           if (minGap > 0) {
             maxBoostBySpacing = Math.min(maxBoostBySpacing, dist / minGap);
           }
         }
       }
       maxBoostBySpacing = Math.max(1, maxBoostBySpacing);
-      const targetScale = 0.94 * preset.houseScaleBias;
-      const desiredBoost = Math.max(1, targetScale / Math.max(0.24, this.baseScale));
-      this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, 2.0));
+      if (isCompact) {
+        const targetScale = 0.94 * preset.houseScaleBias;
+        const desiredBoost = Math.max(1, targetScale / Math.max(0.24, this.baseScale));
+        this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, maxCap));
+      } else {
+        const targetScale = 1.28 * preset.houseScaleBias;
+        const desiredBoost = Math.max(
+          1.24 * preset.houseScaleBias,
+          targetScale / Math.max(0.24, this.baseScale)
+        );
+        this.mobileVisualBoost = Math.max(1, Math.min(desiredBoost, maxBoostBySpacing, maxCap));
+      }
     } else if (this.isDemo && isCompact && this.baseScale < 0.72) {
       this.mobileVisualBoost = Math.min(
         1.55,
@@ -1934,11 +1965,11 @@ export class PointWarEngine {
   }
 
   private getPlayerAirliftCost(): number {
-    return this.playerDoctrine === 'logistics' ? 7 : 10;
+    return this.playerDoctrine === 'logistics' ? 5 : 7;
   }
 
   private getPlayerFighterCost(): number {
-    return this.playerDoctrine === 'logistics' ? 16 : 22;
+    return this.playerDoctrine === 'logistics' ? 11 : 15;
   }
 
   toggleAirMode() {
@@ -2719,6 +2750,7 @@ export class PointWarEngine {
     this.difficulty = meta.difficulty;
     this.matchSeed = getSectorSeed(meta.sectorId);
     this.manualPortraitOverride = null;
+    this.syncCanvasViewportSize();
     this.clearNumberInput();
     this.arrowKeysHeld.clear();
 
@@ -2785,7 +2817,7 @@ export class PointWarEngine {
     this.enemyOverdriveSec = {};
     this.hitstop = 0;
     this.shakeIntensity = 0;
-    const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 50 : 22;
+    const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 85 : 45;
     const doctrineEnergyBonus = this.playerDoctrine === 'artillery' ? 10 : 0;
     this.weaponEnergy = Math.min(
       this.maxWeaponEnergy,
@@ -2989,12 +3021,12 @@ export class PointWarEngine {
     const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 2 : 0;
     const cx = WORLD_WIDTH * 0.5;
     const cy = WORLD_HEIGHT * 0.5;
-    const spread = demoMode ? 1.12 : MAP_LAYOUT_SPREAD;
+    const spread = this.getMatchLayoutSpread(demoMode);
 
     this.nodes = blueprints.map((bp, idx) => {
       const stats = NODE_STATS[bp.kind];
-      const sx = cx + (bp.x - cx) * spread;
-      const sy = cy + (bp.y - cy) * spread;
+      const sx = cx + (bp.x - cx) * spread.x;
+      const sy = cy + (bp.y - cy) * spread.y;
       return {
         id: idx + 1,
         x: sx,
@@ -3016,11 +3048,11 @@ export class PointWarEngine {
     });
 
     // Safe pair-repulsion pass to pull apart tight clusters while preserving landmass & river clearance
-    const minPairDist = demoMode ? 164 : 184;
-    const boundMinX = cx - (WORLD_WIDTH * 0.5 - 52) * spread;
-    const boundMaxX = cx + (WORLD_WIDTH * 0.5 - 52) * spread;
-    const boundMinY = cy - (WORLD_HEIGHT * 0.5 - 48) * spread;
-    const boundMaxY = cy + (WORLD_HEIGHT * 0.5 - 48) * spread;
+    const minPairDist = demoMode ? 172 : 216;
+    const boundMinX = cx - (WORLD_WIDTH * 0.5 - 52) * spread.x;
+    const boundMaxX = cx + (WORLD_WIDTH * 0.5 - 52) * spread.x;
+    const boundMinY = cy - (WORLD_HEIGHT * 0.5 - 48) * spread.y;
+    const boundMaxY = cy + (WORLD_HEIGHT * 0.5 - 48) * spread.y;
 
     const canPlaceSafely = (nx: number, ny: number): boolean => {
       if (nx < boundMinX || nx > boundMaxX || ny < boundMinY || ny > boundMaxY) {
@@ -3098,7 +3130,7 @@ export class PointWarEngine {
 
     // Build visual topology lanes between nearby nodes
     this.lanes = [];
-    const laneMaxDist = 315 * spread;
+    const laneMaxDist = 315 * Math.max(spread.x, spread.y);
     for (let i = 0; i < this.nodes.length; i++) {
       for (let j = i + 1; j < this.nodes.length; j++) {
         const a = this.nodes[i];
@@ -3844,7 +3876,7 @@ export class PointWarEngine {
 
     const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
     const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
-    const pad = 240;
+    const pad = 420;
     const cell = this.maskCellSize;
     this.maskOriginX = -pad;
     this.maskOriginY = -pad;
@@ -4553,7 +4585,7 @@ export class PointWarEngine {
               this.captureComboTimer > 0 ? Math.min(9, this.captureComboCount + 1) : 1;
             this.captureComboTimer = 9.0;
             const bonusEnergy =
-              3 + Math.min(8, (this.captureComboCount - 1) * 2) + (isUnderdogComeback ? 10 : 0);
+              4 + Math.min(10, (this.captureComboCount - 1) * 2) + (isUnderdogComeback ? 10 : 0);
             this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + bonusEnergy);
 
             if (isUnderdogComeback) {
@@ -5416,7 +5448,7 @@ export class PointWarEngine {
     if (owner === 'player') {
       audio.playCratePickup();
       const logisticsMult = !this.isDemo && this.playerDoctrine === 'logistics' ? 1.25 : 1;
-      const energyGain = Math.round(18 * logisticsMult);
+      const energyGain = Math.round(24 * logisticsMult);
       const reinforceGain = Math.round(8 * logisticsMult);
       const moraleGain = Math.round(14 * logisticsMult);
       const overdriveGain = !this.isDemo && this.playerDoctrine === 'logistics' ? 8.5 : 6.5;
@@ -5513,8 +5545,8 @@ export class PointWarEngine {
       const playerCount = this.nodes.filter((n) => n.owner === 'player').length;
       const artilleryRegenMult = this.playerDoctrine === 'artillery' ? 1.15 : 1;
       const regen =
-        (1.9 + Math.min(2.2, playerCount * 0.22)) *
-        (1 + (this.playerUpgrades.weapons ?? 0) * 0.04) *
+        (3.4 + Math.min(3.6, playerCount * 0.36)) *
+        (1 + (this.playerUpgrades.weapons ?? 0) * 0.05) *
         artilleryRegenMult;
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
       if (this.fighterCooldown > 0) {
@@ -6814,7 +6846,7 @@ export class PointWarEngine {
     if (!terrain) return;
 
     if (this.terrainCacheCanvas) {
-      const pad = 240;
+      const pad = 420;
       ctx.drawImage(
         this.terrainCacheCanvas,
         -pad,
@@ -7617,10 +7649,11 @@ export class PointWarEngine {
         ctx.restore();
       }
 
-      const badgeScale =
-        !this.isDemo && this.isCompactViewport()
+      const badgeScale = !this.isDemo
+        ? this.isCompactViewport()
           ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.76 / Math.max(0.24, this.scale)))
-          : 1;
+          : Math.max(1, Math.min(1.45, this.mobileVisualBoost * 0.92))
+        : 1;
       const labelX = endX;
       const labelY = hoveredTarget ? hoveredTarget.y - tr - 18 * badgeScale : endY - 22 * badgeScale;
       ctx.save();
@@ -7723,10 +7756,11 @@ export class PointWarEngine {
   }
 
   private drawUnits(ctx: CanvasRenderingContext2D) {
-    const unitScale =
-      !this.isDemo && this.isCompactViewport()
+    const unitScale = !this.isDemo
+      ? this.isCompactViewport()
         ? Math.max(this.mobileVisualBoost, Math.min(1.85, 0.72 / Math.max(0.24, this.scale)))
-        : this.mobileVisualBoost;
+        : Math.min(1.36, this.mobileVisualBoost)
+      : this.mobileVisualBoost;
 
     // 0. Subtle tactical corner-brackets grouping cohesive 'squad' (tổ đội) fire-teams
     const squadGroups = new Map<
@@ -7976,10 +8010,11 @@ export class PointWarEngine {
 
   private drawNodes(ctx: CanvasRenderingContext2D) {
     const boost = this.mobileVisualBoost * this.getNodeSizeScale();
-    const minReadableTextBoost =
-      !this.isDemo && this.isCompactViewport()
+    const minReadableTextBoost = !this.isDemo
+      ? this.isCompactViewport()
         ? Math.min(3.1, 1.08 / Math.max(0.24, this.scale))
-        : 1;
+        : Math.min(2.3, 1.18 / Math.max(0.28, this.scale))
+      : 1;
     const textBoost = Math.max(boost, minReadableTextBoost);
     const starBoost = Math.min(1.6, textBoost);
 
@@ -9634,10 +9669,11 @@ export class PointWarEngine {
   }
 
   private drawCallouts(ctx: CanvasRenderingContext2D) {
-    const cScale =
-      !this.isDemo && this.isCompactViewport()
+    const cScale = !this.isDemo
+      ? this.isCompactViewport()
         ? Math.max(this.mobileVisualBoost, Math.min(1.88, 0.76 / Math.max(0.24, this.scale)))
-        : 1;
+        : Math.max(1, Math.min(1.45, this.mobileVisualBoost * 0.92))
+      : 1;
     ctx.font = `700 ${Math.round(13 * cScale)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -190,6 +190,141 @@
   display: none;
 }
 
+/* 3-Star Campaign Victory Celebratory Animations (compositor-only transform & opacity) */
+@keyframes victory-panel-bounce {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.92);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.022);
+  }
+  74% {
+    transform: translate3d(0, 3px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes victory-star-bounce {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.35) rotate(-18deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(0, -7px, 0) scale(1.32) rotate(8deg);
+  }
+  74% {
+    transform: translate3d(0, 2px, 0) scale(0.9) rotate(-4deg);
+  }
+  88% {
+    transform: translate3d(0, -2px, 0) scale(1.08) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes victory-crest-bounce {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.84);
+  }
+  48% {
+    transform: translate3d(0, -5px, 0) scale(1.07) rotate(-2deg);
+  }
+  72% {
+    transform: translate3d(0, 2px, 0) scale(0.97) rotate(1.5deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes css-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(calc(var(--cx-end, 0px) * 0.36), var(--cy-peak, -44px), 0) scale(1.08)
+      rotate(calc(var(--c-rot, 240deg) * 0.3));
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cx-end, 0px), var(--cy-end, 110px), 0) scale(0.75)
+      rotate(var(--c-rot, 360deg));
+  }
+}
+
+@keyframes css-confetti-shower {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -24px, 0) rotate(0deg) scale(0.8);
+  }
+  10% {
+    opacity: 0.96;
+  }
+  48% {
+    transform: translate3d(var(--c-sway, 24px), 46vh, 0) rotate(calc(var(--c-rot, 320deg) * 0.45))
+      scale(1);
+  }
+  82% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--c-sway, 24px) * -0.55), 102vh, 0)
+      rotate(var(--c-rot, 360deg)) scale(0.85);
+  }
+}
+
+.animate-victory-panel-bounce {
+  animation: victory-panel-bounce 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-victory-star-bounce {
+  animation: victory-star-bounce 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.victory-star-delay-1 {
+  animation-delay: 110ms;
+}
+
+.victory-star-delay-2 {
+  animation-delay: 240ms;
+}
+
+.victory-star-delay-3 {
+  animation-delay: 370ms;
+}
+
+.animate-victory-crest-bounce {
+  animation: victory-crest-bounce 700ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.css-confetti-burst-piece {
+  position: absolute;
+  will-change: transform, opacity;
+  animation: css-confetti-burst var(--c-dur, 1.35s) cubic-bezier(0.16, 1, 0.3, 1)
+    var(--c-delay, 0s) both;
+}
+
+.css-confetti-shower-piece {
+  position: absolute;
+  top: 0;
+  will-change: transform, opacity;
+  animation: css-confetti-shower var(--c-dur, 3.1s) linear var(--c-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

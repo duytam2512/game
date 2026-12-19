@@ -653,8 +653,8 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Bật Không vận (K, 10⚡) để điều máy bay chở quân bay thẳng vượt sông, đầm lầy và bãi mìn. Phóng Tiêm kích (G, 22⚡) để bắn hạ máy bay vận tải/ném bom địch và quét bộ binh. Tháp Laser, Đài Radar và Pháo đài cấp 2+ sẽ tự bắn phòng không!'
-                    : 'Toggle Airlift (K, 10⚡) to fly transport planes straight across rivers, marshes, and mines. Scramble Fighters (G, 22⚡) to shoot down enemy planes and strafe troops. Laser Prisms, Radars, and Lv2+ defensive bases auto-fire Anti-Air!'}
+                    ? 'Bật Không vận (K, 7⚡) để điều máy bay chở quân bay thẳng vượt sông, đầm lầy và bãi mìn. Phóng Tiêm kích (G, 15⚡) để bắn hạ máy bay vận tải/ném bom địch và quét bộ binh. Tháp Laser, Đài Radar và Pháo đài cấp 2+ sẽ tự bắn phòng không!'
+                    : 'Toggle Airlift (K, 7⚡) to fly transport planes straight across rivers, marshes, and mines. Scramble Fighters (G, 15⚡) to shoot down enemy planes and strafe troops. Laser Prisms, Radars, and Lv2+ defensive bases auto-fire Anti-Air!'}
                 </p>
               </div>
 
@@ -722,8 +722,8 @@ export function GuideModal({ language, onClose }: GuideModalProps) {
                 </div>
                 <p className="text-xs leading-relaxed text-[#353d45]">
                   {isVi
-                    ? 'Định kỳ có hòm tiếp tế thả dù xuống các tuyến tranh chấp (hiện thùng vàng lơ lửng trên bản đồ). Phe nào điều quân đi ngang nhặt trước sẽ nhận +28⚡ Năng lượng, +12 Quân tiếp viện, +24 Sĩ khí hoặc Siêu Tốc 8.5s (+22% tốc & công)!'
-                    : 'Supply crates periodically parachute into contested lanes (marked with gold crate drops on the map). Marching troops that reach a crate claim +28⚡ Energy, +12 Troops, +24 Morale, or 8.5s Overdrive (+22% speed & power)!'}
+                    ? 'Định kỳ có hòm tiếp tế thả dù xuống các tuyến tranh chấp (hiện thùng vàng lơ lửng trên bản đồ). Phe nào điều quân đi ngang nhặt trước sẽ nhận +24⚡ Năng lượng, +8 Quân tiếp viện, +14 Sĩ khí hoặc Siêu Tốc 6.5s (+22% tốc & công)!'
+                    : 'Supply crates periodically parachute into contested lanes (marked with gold crate drops on the map). Marching troops that reach a crate claim +24⚡ Energy, +8 Troops, +14 Morale, or 6.5s Overdrive (+22% speed & power)!'}
                 </p>
               </div>
 

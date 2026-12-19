@@ -471,7 +471,7 @@ export const I18N: Record<Language, Translations> = {
     airliftShort: 'Vận tải',
     fighterBtn: 'Tiêm kích',
     fighterShort: 'Chiến đấu',
-    airModeHint: 'Kéo từ nhà bạn sang mục tiêu để máy bay chở quân bay thẳng vượt sông/đầm lầy (10⚡)',
+    airModeHint: 'Kéo từ nhà bạn sang mục tiêu để máy bay chở quân bay thẳng vượt sông/đầm lầy (7⚡)',
     terrainLabels: {
       highland: 'Cao nguyên',
       forest: 'Rừng rậm',
@@ -811,7 +811,7 @@ export const I18N: Record<Language, Translations> = {
     airliftShort: 'Airlift',
     fighterBtn: 'Fighters',
     fighterShort: 'Fighters',
-    airModeHint: 'Drag from your base to any target to fly troops straight over water & marshes (10⚡)',
+    airModeHint: 'Drag from your base to any target to fly troops straight over water & marshes (7⚡)',
     terrainLabels: {
       highland: 'Highland',
       forest: 'Forest',

@@ -151,12 +151,12 @@ export const COMMANDER_DOCTRINES: CommanderDoctrineDef[] = [
     summaryEn: 'Discounted air operations, steady rally lines & richer supply drops.',
     summaryVi: 'Giảm phí Không quân, tiếp tế ổn định và tối ưu hòm tiếp tế.',
     perksEn: [
-      'Airlift (7⚡) & Fighter Wing (16⚡) energy cost reduced by ~27%',
+      'Airlift (5⚡) & Fighter Wing (11⚡) energy cost reduced by ~27%',
       '+20% faster automatic supply rally transfers (L)',
       '+25% bonus rewards from captured Supply Crates',
     ],
     perksVi: [
-      'Giảm ~27% năng lượng Không vận (7⚡) & Tiêm kích (16⚡)',
+      'Giảm ~27% năng lượng Không vận (5⚡) & Tiêm kích (11⚡)',
       '+20% tốc độ tiếp tế tự động trên tuyến hậu cần (L)',
       '+25% hiệu quả khi nhặt Hòm Tiếp Tế chiến trường',
     ],
@@ -923,7 +923,7 @@ export interface WeaponDefinition {
 export const WEAPON_DEFS: WeaponDefinition[] = [
   {
     id: 'airstrike',
-    energyCost: 35,
+    energyCost: 24,
     cooldownSec: 10,
     radius: 92,
     nameEn: 'Artillery Airstrike',
@@ -936,7 +936,7 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
   },
   {
     id: 'emp',
-    energyCost: 30,
+    energyCost: 20,
     cooldownSec: 11,
     radius: 115,
     nameEn: 'EMP Freeze Pulse',
@@ -949,7 +949,7 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
   },
   {
     id: 'orbital',
-    energyCost: 50,
+    energyCost: 34,
     cooldownSec: 15,
     radius: 62,
     nameEn: 'Orbital Laser',
@@ -962,7 +962,7 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
   },
   {
     id: 'paratroop',
-    energyCost: 40,
+    energyCost: 26,
     cooldownSec: 12,
     radius: 60,
     nameEn: 'Paratroop Drop',
@@ -975,7 +975,7 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
   },
   {
     id: 'minefield',
-    energyCost: 25,
+    energyCost: 16,
     cooldownSec: 10,
     radius: 88,
     nameEn: 'Proximity Minefield',
@@ -988,7 +988,7 @@ export const WEAPON_DEFS: WeaponDefinition[] = [
   },
   {
     id: 'frenzy',
-    energyCost: 35,
+    energyCost: 22,
     cooldownSec: 13,
     radius: 110,
     nameEn: 'War Cry & Iron Shield',

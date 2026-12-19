@@ -195,6 +195,13 @@ export default function App() {
             score: matchOutcome.score,
           });
         }
+        if (
+          matchOutcome.won &&
+          matchOutcome.meta.mode === 'campaign' &&
+          matchOutcome.stars === 3
+        ) {
+          audio.playThreeStarCampaignFanfare();
+        }
         setSave(updatedSave);
         setOutcome(matchOutcome);
         setScreen(res.won ? 'VICTORY' : 'DEFEAT');

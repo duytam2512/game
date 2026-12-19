@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Play, RotateCcw, Home, Trophy, ArrowRight, Star, Coins, Wrench, Lightbulb, RefreshCw, BookOpen, Film } from 'lucide-react';
 import { I18N, formatTime } from '../game/i18n';
 import { getTacticalAdvice } from '../game/tacticalAdvice';
@@ -40,6 +40,81 @@ interface MatchModalProps {
   onWatchReplay?: (matchId: string) => void;
   onOpenGuide?: () => void;
   onReturnMenu: () => void;
+}
+
+interface BurstParticleSpec {
+  id: number;
+  cxEnd: number;
+  cyPeak: number;
+  cyEnd: number;
+  rot: number;
+  delay: number;
+  dur: number;
+  shape: 'rect' | 'dot' | 'ribbon' | 'diamond';
+  paletteIdx: number;
+}
+
+interface ShowerParticleSpec {
+  id: number;
+  leftPct: number;
+  sway: number;
+  rot: number;
+  delay: number;
+  dur: number;
+  shape: 'rect' | 'dot' | 'ribbon' | 'diamond';
+  paletteIdx: number;
+}
+
+const STAR_BURST_PARTICLES: BurstParticleSpec[] = [
+  { id: 0, cxEnd: -128, cyPeak: -36, cyEnd: 62, rot: -260, delay: 0.08, dur: 1.25, shape: 'ribbon', paletteIdx: 0 },
+  { id: 1, cxEnd: -96, cyPeak: -52, cyEnd: 78, rot: 310, delay: 0.14, dur: 1.35, shape: 'rect', paletteIdx: 1 },
+  { id: 2, cxEnd: -72, cyPeak: -44, cyEnd: 92, rot: -195, delay: 0.2, dur: 1.18, shape: 'diamond', paletteIdx: 2 },
+  { id: 3, cxEnd: -44, cyPeak: -56, cyEnd: 68, rot: 240, delay: 0.1, dur: 1.28, shape: 'dot', paletteIdx: 3 },
+  { id: 4, cxEnd: -18, cyPeak: -48, cyEnd: 88, rot: -320, delay: 0.25, dur: 1.4, shape: 'ribbon', paletteIdx: 0 },
+  { id: 5, cxEnd: 14, cyPeak: -54, cyEnd: 74, rot: 280, delay: 0.18, dur: 1.22, shape: 'rect', paletteIdx: 4 },
+  { id: 6, cxEnd: 38, cyPeak: -42, cyEnd: 95, rot: -210, delay: 0.3, dur: 1.36, shape: 'diamond', paletteIdx: 1 },
+  { id: 7, cxEnd: 56, cyPeak: -30, cyEnd: 64, rot: 195, delay: 0.12, dur: 1.2, shape: 'dot', paletteIdx: 2 },
+  { id: 8, cxEnd: -145, cyPeak: -22, cyEnd: 96, rot: -340, delay: 0.34, dur: 1.42, shape: 'rect', paletteIdx: 1 },
+  { id: 9, cxEnd: -84, cyPeak: -60, cyEnd: 108, rot: 265, delay: 0.28, dur: 1.38, shape: 'ribbon', paletteIdx: 2 },
+  { id: 10, cxEnd: -54, cyPeak: -38, cyEnd: 82, rot: -175, delay: 0.38, dur: 1.3, shape: 'dot', paletteIdx: 0 },
+  { id: 11, cxEnd: -6, cyPeak: -62, cyEnd: 104, rot: 330, delay: 0.32, dur: 1.44, shape: 'diamond', paletteIdx: 3 },
+  { id: 12, cxEnd: 26, cyPeak: -46, cyEnd: 86, rot: -285, delay: 0.22, dur: 1.26, shape: 'ribbon', paletteIdx: 0 },
+  { id: 13, cxEnd: 48, cyPeak: -26, cyEnd: 78, rot: 225, delay: 0.36, dur: 1.34, shape: 'rect', paletteIdx: 4 },
+  { id: 14, cxEnd: -112, cyPeak: -40, cyEnd: 84, rot: 215, delay: 0.42, dur: 1.32, shape: 'diamond', paletteIdx: 3 },
+  { id: 15, cxEnd: -30, cyPeak: -45, cyEnd: 98, rot: -250, delay: 0.44, dur: 1.38, shape: 'rect', paletteIdx: 1 },
+];
+
+const SHOWER_PARTICLES: ShowerParticleSpec[] = [
+  { id: 0, leftPct: 5, sway: 22, rot: 340, delay: 0.05, dur: 3.1, shape: 'ribbon', paletteIdx: 0 },
+  { id: 1, leftPct: 11, sway: -18, rot: -290, delay: 0.7, dur: 3.4, shape: 'rect', paletteIdx: 2 },
+  { id: 2, leftPct: 17, sway: 28, rot: 410, delay: 0.3, dur: 2.9, shape: 'diamond', paletteIdx: 1 },
+  { id: 3, leftPct: 23, sway: -24, rot: -320, delay: 1.1, dur: 3.2, shape: 'dot', paletteIdx: 3 },
+  { id: 4, leftPct: 29, sway: 16, rot: 260, delay: 0.45, dur: 3.5, shape: 'rect', paletteIdx: 0 },
+  { id: 5, leftPct: 35, sway: -26, rot: 380, delay: 1.4, dur: 2.85, shape: 'ribbon', paletteIdx: 4 },
+  { id: 6, leftPct: 41, sway: 20, rot: -350, delay: 0.2, dur: 3.3, shape: 'diamond', paletteIdx: 1 },
+  { id: 7, leftPct: 47, sway: -15, rot: 300, delay: 0.9, dur: 3.05, shape: 'rect', paletteIdx: 2 },
+  { id: 8, leftPct: 53, sway: 24, rot: -280, delay: 0.55, dur: 3.45, shape: 'dot', paletteIdx: 0 },
+  { id: 9, leftPct: 59, sway: -22, rot: 360, delay: 1.25, dur: 2.95, shape: 'ribbon', paletteIdx: 3 },
+  { id: 10, leftPct: 65, sway: 18, rot: -310, delay: 0.15, dur: 3.25, shape: 'rect', paletteIdx: 1 },
+  { id: 11, leftPct: 71, sway: -28, rot: 390, delay: 0.8, dur: 3.15, shape: 'diamond', paletteIdx: 2 },
+  { id: 12, leftPct: 77, sway: 22, rot: -340, delay: 1.5, dur: 2.9, shape: 'ribbon', paletteIdx: 0 },
+  { id: 13, leftPct: 83, sway: -19, rot: 290, delay: 0.4, dur: 3.35, shape: 'dot', paletteIdx: 4 },
+  { id: 14, leftPct: 89, sway: 25, rot: -370, delay: 1.0, dur: 3.0, shape: 'rect', paletteIdx: 1 },
+  { id: 15, leftPct: 94, sway: -20, rot: 330, delay: 0.65, dur: 3.2, shape: 'diamond', paletteIdx: 0 },
+];
+
+function getConfettiShapeClass(shape: BurstParticleSpec['shape']): string {
+  switch (shape) {
+    case 'ribbon':
+      return 'w-1.5 h-3.5 rounded-[1px]';
+    case 'diamond':
+      return 'w-2.5 h-2.5 rotate-45 rounded-[1px]';
+    case 'dot':
+      return 'w-2 h-2 rounded-full';
+    case 'rect':
+    default:
+      return 'w-2.5 h-1.5 rounded-[1px]';
+  }
 }
 
 export function MatchModal({
@@ -216,25 +291,82 @@ export function MatchModal({
     const advice = showAdvice ? getTacticalAdvice(outcome.meta, language, outcome) : null;
 
     const isCampaignVictory = isWin && (outcome.meta.mode === 'campaign' || outcome.meta.mode === 'endless');
+    const isThreeStarCampaignVictory = isWin && outcome.meta.mode === 'campaign' && outcome.stars === 3;
+    const confettiPalette = ['#f59e0b', '#fde047', teamVis.color, teamVis.bright, '#1f2429'];
+    const celebrationKey = `${outcome.meta.sectorId}:${outcome.score}:${outcome.elapsedSec}`;
 
     return (
       <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center bg-[#1f2429]/55 modal-backdrop-safe">
         {isCampaignVictory && (
           <VictoryCelebrationCanvas
             teamVis={teamVis}
-            activeKey={`${outcome.meta.sectorId}:${outcome.score}:${outcome.elapsedSec}`}
+            activeKey={celebrationKey}
             batterySaver={batterySaver}
           />
         )}
+        {isThreeStarCampaignVictory && (
+          <div
+            key={`css-shower-${celebrationKey}`}
+            aria-hidden="true"
+            className="fixed inset-0 overflow-hidden pointer-events-none z-[5]"
+          >
+            {SHOWER_PARTICLES.map((p) => {
+              const pieceStyle = {
+                left: `${p.leftPct}%`,
+                backgroundColor: confettiPalette[p.paletteIdx],
+                '--c-sway': `${p.sway}px`,
+                '--c-rot': `${p.rot}deg`,
+                '--c-delay': `${p.delay}s`,
+                '--c-dur': `${p.dur}s`,
+              } as CSSProperties;
+              return (
+                <span
+                  key={p.id}
+                  style={pieceStyle}
+                  className={`css-confetti-shower-piece border border-[#1f2429]/25 ${getConfettiShapeClass(p.shape)}`}
+                />
+              );
+            })}
+          </div>
+        )}
         <div
+          key={`dialog-${isThreeStarCampaignVictory ? celebrationKey : outcome.meta.sectorId}`}
           role="dialog"
           aria-modal="true"
           aria-label={isWin ? t.victoryTitle : t.defeatTitle}
-          className="relative z-10 surface-panel w-full max-w-md max-h-full sm:max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl"
+          className={`relative z-10 surface-panel w-full max-w-md max-h-full sm:max-h-[92dvh] overflow-y-auto war-scroll rounded-2xl sm:rounded-xl ${
+            isThreeStarCampaignVictory ? 'animate-victory-panel-bounce' : ''
+          }`}
         >
           {/* Header Banner */}
-          <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
-            <div className="flex items-start justify-between gap-4">
+          <div className="relative overflow-hidden px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-[#1f2429]/20 bg-[#ecebe3]">
+            {isThreeStarCampaignVictory && (
+              <div
+                key={`css-burst-${celebrationKey}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute right-14 top-7 z-20"
+              >
+                {STAR_BURST_PARTICLES.map((p) => {
+                  const pieceStyle = {
+                    backgroundColor: confettiPalette[p.paletteIdx],
+                    '--cx-end': `${p.cxEnd}px`,
+                    '--cy-peak': `${p.cyPeak}px`,
+                    '--cy-end': `${p.cyEnd}px`,
+                    '--c-rot': `${p.rot}deg`,
+                    '--c-delay': `${p.delay}s`,
+                    '--c-dur': `${p.dur}s`,
+                  } as CSSProperties;
+                  return (
+                    <span
+                      key={p.id}
+                      style={pieceStyle}
+                      className={`css-confetti-burst-piece border border-[#1f2429]/25 ${getConfettiShapeClass(p.shape)}`}
+                    />
+                  );
+                })}
+              </div>
+            )}
+            <div className="relative z-10 flex items-start justify-between gap-4">
               <div>
                 <h2
                   className="font-display text-4xl font-bold tracking-tight leading-none"
@@ -256,6 +388,10 @@ export function MatchModal({
                         outcome.stars >= s
                           ? 'text-[#d97706] fill-[#f59e0b]'
                           : 'text-[#c2c6be]'
+                      } ${
+                        isThreeStarCampaignVictory
+                          ? `animate-victory-star-bounce victory-star-delay-${s}`
+                          : ''
                       }`}
                     />
                   ))}
@@ -265,12 +401,16 @@ export function MatchModal({
 
             {isWin && (
               <div
-                className="mt-3.5 p-3 rounded-xl border-[1.5px] border-[#1f2429] flex items-center gap-3.5 shadow-[2px_2px_0_#1f2429]"
+                className="relative z-10 mt-3.5 p-3 rounded-xl border-[1.5px] border-[#1f2429] flex items-center gap-3.5 shadow-[2px_2px_0_#1f2429]"
                 style={{
                   background: `linear-gradient(125deg, #fbfaf5 0%, ${teamVis.bright}38 100%)`,
                 }}
               >
-                <div className="w-20 h-20 rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0 shadow-xs">
+                <div
+                  className={`w-20 h-20 rounded-xl bg-[#f7f6f0] border-[1.5px] border-[#1f2429] flex items-center justify-center shrink-0 shadow-xs ${
+                    isThreeStarCampaignVictory ? 'animate-victory-crest-bounce' : ''
+                  }`}
+                >
                   <ClubCrestBadge
                     index={clubLogoIndex}
                     size={72}

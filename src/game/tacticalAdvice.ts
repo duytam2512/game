@@ -123,8 +123,8 @@ export function getTacticalAdvice(
   } else if (hasMarsh || hasRivers) {
     tips.push(
       isVi
-        ? 'Bật Không vận (phím K) tốn 10 năng lượng để máy bay chở quân bay thẳng qua sông và đầm lầy (0.64x tốc độ), đồng thời dùng Tiêm kích (G) đánh chặn máy bay địch.'
-        : 'Toggle Airlift (key K, 10 energy) to fly squads straight over rivers and marshes (0.64x speed), and scramble Fighters (G) to intercept hostile planes.'
+        ? 'Bật Không vận (phím K) tốn 7 năng lượng để máy bay chở quân bay thẳng qua sông và đầm lầy (0.64x tốc độ), đồng thời dùng Tiêm kích (G) đánh chặn máy bay địch.'
+        : 'Toggle Airlift (key K, 7 energy) to fly squads straight over rivers and marshes (0.64x speed), and scramble Fighters (G) to intercept hostile planes.'
     );
   } else if (hasHighland) {
     tips.push(
