@@ -65,7 +65,7 @@ export type EngineRecordedReplay = Omit<MatchReplay, 'id' | 'timestamp' | 'stars
 
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
-const BASE_UNIT_SPEED = 54;
+const BASE_UNIT_SPEED = 23;
 const MAP_LAYOUT_SPREAD = 1.24;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
@@ -224,6 +224,7 @@ export class PointWarEngine {
 
   // Mode & state
   private isDemo = true;
+  private matchMode: 'campaign' | 'skirmish' | 'endless' = 'campaign';
   private paused = false;
   private matchEnded = false;
   private difficulty: Difficulty = 'normal';
@@ -2012,7 +2013,7 @@ export class PointWarEngine {
         targetY: frontTarget.y + py,
         targetNodeId: null,
         angle: baseAng,
-        speed: 205,
+        speed: 124,
         altitude: 42,
         hp: 46,
         maxHp: 46,
@@ -2292,8 +2293,8 @@ export class PointWarEngine {
     }
 
     const weaponLvl = this.playerUpgrades.weapons ?? 0;
-    const techMult = 1 + weaponLvl * 0.08;
-    const cooldownScale = this.playerDoctrine === 'artillery' ? 0.85 : 1;
+    const techMult = 1 + weaponLvl * 0.06;
+    const cooldownScale = this.playerDoctrine === 'artillery' ? 0.88 : 1;
     this.weaponEnergy = Math.max(0, this.weaponEnergy - def.energyCost);
     this.weaponCooldowns[weapon] = def.cooldownSec * cooldownScale;
     this.activeWeapon = null;
@@ -2335,7 +2336,7 @@ export class PointWarEngine {
         targetY: wy + Math.sin(bomberAng) * 420,
         targetNodeId: null,
         angle: bomberAng,
-        speed: 235,
+        speed: 165,
         altitude: 48,
         hp: 68,
         maxHp: 68,
@@ -2344,7 +2345,7 @@ export class PointWarEngine {
         cargoShape: 'circle',
         fireCooldown: 99,
         life: 0,
-        maxLife: 4.5,
+        maxLife: 5.5,
         orbitAngle: 0,
         payloadDropped: true,
       });
@@ -2355,17 +2356,17 @@ export class PointWarEngine {
         this.airstrikeQueue.push({
           x: wx + Math.cos(ang) * r,
           y: wy + Math.sin(ang) * r,
-          delay: i * 0.14,
+          delay: i * 0.22,
           owner,
-          damage: (owner === 'player' ? 6.5 : 5.4) * techMult,
-          splashRadius: 68,
+          damage: (owner === 'player' ? 4.4 : 3.8) * techMult,
+          splashRadius: 62,
         });
       }
-      this.spawnShockwave(wx, wy, 92, owner === 'player' ? '#ef4444' : ownerVis.color, 2.4);
+      this.spawnShockwave(wx, wy, 90, owner === 'player' ? '#ef4444' : ownerVis.color, 2.4);
     } else if (weapon === 'emp') {
       if (!this.isDemo) audio.playEmpBlast();
-      const empRadius = def.radius * (1 + weaponLvl * 0.03);
-      const dur = (owner === 'player' ? 5.0 : 4.2) * (1 + weaponLvl * 0.04);
+      const empRadius = def.radius * (1 + weaponLvl * 0.025);
+      const dur = (owner === 'player' ? 4.2 : 3.5) * (1 + weaponLvl * 0.03);
       this.empZones.push({
         x: wx,
         y: wy,
@@ -2376,10 +2377,10 @@ export class PointWarEngine {
       });
       this.spawnShockwave(wx, wy, empRadius, owner === 'player' ? '#06b6d4' : ownerVis.color, 3.5);
       this.spawnBurst(wx, wy, 18, '#67e8f9', 120);
-      this.spawnCallout(wx, wy - 16, `EMP ${dur.toFixed(0)}s`, owner === 'player' ? '#06b6d4' : ownerVis.bright);
+      this.spawnCallout(wx, wy - 16, `EMP ${dur.toFixed(1)}s`, owner === 'player' ? '#06b6d4' : ownerVis.bright);
     } else if (weapon === 'orbital') {
       if (!this.isDemo) audio.playOrbitalLaser();
-      this.shakeIntensity = Math.min(10, this.shakeIntensity + 7.5);
+      this.shakeIntensity = Math.min(10, this.shakeIntensity + 7.0);
       const beamColor = owner === 'player' ? '#a855f7' : ownerVis.color;
       this.laserBeams.push({
         x1: wx,
@@ -2391,11 +2392,11 @@ export class PointWarEngine {
         maxLife: 0.65,
         width: 14,
       });
-      this.scorches.push({ x: wx, y: wy, radius: 48, life: 0, maxLife: 8.5 });
-      this.spawnShockwave(wx, wy, 82, beamColor, 3.4);
+      this.scorches.push({ x: wx, y: wy, radius: 46, life: 0, maxLife: 8.5 });
+      this.spawnShockwave(wx, wy, 78, beamColor, 3.4);
       this.spawnBurst(wx, wy, 24, owner === 'player' ? '#e9d5ff' : ownerVis.bright, 145);
 
-      const hitSq = 72 * 72;
+      const hitSq = 68 * 68;
       for (const u of this.units) {
         if (!u.alive || u.owner === owner) continue;
         const dx = u.x - wx;
@@ -2404,19 +2405,19 @@ export class PointWarEngine {
           u.alive = false;
         }
       }
-      const orbitalDmg = (owner === 'player' ? 24 : 18) * techMult;
+      const orbitalDmg = (owner === 'player' ? 15 : 12) * techMult;
       for (const node of this.nodes) {
         if (node.owner === owner) continue;
         const d = Math.hypot(node.x - wx, node.y - wy);
-        if (d <= 74 + node.radius * 0.65) {
+        if (d <= 70 + node.radius * 0.65) {
           const armorUpgrade =
             !this.isDemo && node.owner === 'player'
-              ? 1 + this.playerUpgrades.armor * 0.07
+              ? 1 + this.playerUpgrades.armor * 0.05
               : 1;
-          const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.45 : 1;
+          const frenzyShield = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.28 : 1;
           const highlandDef = this.getTerrainZoneAt(node.x, node.y) === 'highland' ? 1.18 : 1;
           const defMult = NODE_STATS[node.kind].defenseMult * armorUpgrade * frenzyShield * highlandDef;
-          const dealt = Math.max(3, orbitalDmg / defMult);
+          const dealt = Math.max(2, orbitalDmg / defMult);
           const before = Math.floor(node.units);
           node.units = Math.max(1, node.units - dealt);
           node.hitFlash = 1;
@@ -2437,7 +2438,7 @@ export class PointWarEngine {
           .slice()
           .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
 
-      const dropCount = Math.round((owner === 'player' ? 16 : 12) * techMult);
+      const dropCount = Math.round((owner === 'player' ? 10 : 8) * techMult);
       this.spawnShockwave(wx, wy, 62, ownerVis.color, 2.8);
       this.spawnBurst(wx, wy, 14, ownerVis.bright, 95);
       this.spawnCallout(wx, wy - 18, `+${dropCount}`, ownerVis.bright);
@@ -2448,7 +2449,7 @@ export class PointWarEngine {
         const startY = Math.max(30, Math.min(dims.height - 30, wy - 75));
         const dist = Math.hypot(targetNode.x - startX, targetNode.y - startY);
         const flyAng = Math.atan2(targetNode.y - startY, targetNode.x - startX);
-        const speed = 205;
+        const speed = 148;
         this.aircraft.push({
           id: this.nextAircraftId++,
           kind: 'transport',
@@ -2461,22 +2462,22 @@ export class PointWarEngine {
           angle: flyAng,
           speed,
           altitude: 34,
-          hp: 42,
-          maxHp: 42,
+          hp: 40,
+          maxHp: 40,
           cargoUnits: dropCount,
-          cargoPower: 1.25,
+          cargoPower: 1.15,
           cargoShape: 'crescent',
           fireCooldown: 99,
           life: 0,
-          maxLife: Math.max(7.5, dist / speed + 4.0),
+          maxLife: Math.max(8.5, dist / speed + 4.5),
           orbitAngle: 0,
           payloadDropped: false,
         });
       }
     } else if (weapon === 'minefield') {
       if (!this.isDemo) audio.playMinePlant();
-      const splash = 58 * (1 + weaponLvl * 0.03);
-      const dmg = (owner === 'player' ? 5.8 : 4.6) * techMult;
+      const splash = 55 * (1 + weaponLvl * 0.025);
+      const dmg = (owner === 'player' ? 4.2 : 3.5) * techMult;
       const clusterRadius = 32;
       const baseAngle = Math.random() * Math.PI * 2;
       const mineAccent = owner === 'player' ? '#ea580c' : ownerVis.color;
@@ -2489,21 +2490,21 @@ export class PointWarEngine {
           x: mx,
           y: my,
           owner,
-          triggerRadius: 28,
+          triggerRadius: 27,
           splashRadius: splash,
           damage: dmg,
           remaining: 28,
           maxLife: 28,
-          armedDelay: 0.45,
+          armedDelay: 0.55,
         });
         this.spawnBurst(mx, my, 5, owner === 'player' ? '#fb923c' : ownerVis.bright, 55);
       }
-      this.spawnShockwave(wx, wy, 82, mineAccent, 2.4);
+      this.spawnShockwave(wx, wy, 80, mineAccent, 2.4);
       this.spawnCallout(wx, wy - 16, 'MINES x3', mineAccent);
     } else if (weapon === 'frenzy') {
       if (!this.isDemo) audio.playWarHorn();
-      const frenzyRadius = def.radius * (1 + weaponLvl * 0.03);
-      const duration = (owner === 'player' ? 6.5 : 5.5) * (1 + weaponLvl * 0.04);
+      const frenzyRadius = def.radius * (1 + weaponLvl * 0.025);
+      const duration = (owner === 'player' ? 5.5 : 4.6) * (1 + weaponLvl * 0.03);
       const frenzyAccent = owner === 'player' ? '#d97706' : ownerVis.color;
       this.frenzyZones.push({
         x: wx,
@@ -2514,11 +2515,11 @@ export class PointWarEngine {
         owner,
       });
       if (owner === 'player' && !this.isDemo) {
-        this.moralePoints = Math.min(100, this.moralePoints + 12);
+        this.moralePoints = Math.min(100, this.moralePoints + 8);
       }
       this.spawnShockwave(wx, wy, frenzyRadius, frenzyAccent, 3.4);
       this.spawnBurst(wx, wy, 20, '#fde047', 115);
-      this.spawnCallout(wx, wy - 18, '+45% FURY', frenzyAccent);
+      this.spawnCallout(wx, wy - 18, '+28% FURY', frenzyAccent);
 
       // Immediate morale boost for friendly bases & marching troops inside the zone
       const rSq = frenzyRadius * frenzyRadius;
@@ -2528,9 +2529,9 @@ export class PointWarEngine {
         const dy = node.y - wy;
         if (dx * dx + dy * dy <= (frenzyRadius + node.radius * 0.5) ** 2) {
           const cap = this.getNodeCap(node);
-          node.units = Math.min(cap + 20, node.units + 2);
-          node.pulseScale = 1.18;
-          node.hitFlash = 0.55;
+          node.units = Math.min(cap + 16, node.units + 1.5);
+          node.pulseScale = 1.16;
+          node.hitFlash = 0.5;
         }
       }
       for (const u of this.units) {
@@ -2753,6 +2754,7 @@ export class PointWarEngine {
       }
     }
     this.playerUpgrades = clampedUpgrades;
+    this.matchMode = meta.mode;
     this.playerDoctrine = meta.doctrine ?? 'blitz';
     this.elapsedSec = 0;
     this.playerUnitsSent = 0;
@@ -2783,11 +2785,11 @@ export class PointWarEngine {
     this.enemyOverdriveSec = {};
     this.hitstop = 0;
     this.shakeIntensity = 0;
-    const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 85 : 45;
-    const doctrineEnergyBonus = this.playerDoctrine === 'artillery' ? 15 : 0;
+    const baseEnergy = meta.skirmishConfig?.startingEnergy === 'high' ? 50 : 22;
+    const doctrineEnergyBonus = this.playerDoctrine === 'artillery' ? 10 : 0;
     this.weaponEnergy = Math.min(
       this.maxWeaponEnergy,
-      baseEnergy + doctrineEnergyBonus + (this.playerUpgrades.weapons ?? 0) * 3
+      baseEnergy + doctrineEnergyBonus + (this.playerUpgrades.weapons ?? 0) * 2
     );
     this.activeWeapon = null;
     this.weaponCooldowns = { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 };
@@ -2984,7 +2986,7 @@ export class PointWarEngine {
 
   private loadNodes(blueprints: NodeBlueprint[], demoMode: boolean) {
     this.isPortraitRotated = false;
-    const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 3 : 0;
+    const garrisonBonus = !demoMode ? this.playerUpgrades.garrison * 2 : 0;
     const cx = WORLD_WIDTH * 0.5;
     const cy = WORLD_HEIGHT * 0.5;
     const spread = demoMode ? 1.12 : MAP_LAYOUT_SPREAD;
@@ -3123,16 +3125,16 @@ export class PointWarEngine {
     this.aiBrains = [];
     let pIdx = 0;
     const initEnergyByDiff: Record<Difficulty, number> = {
-      easy: 10,
-      normal: 18,
-      hard: 26,
-      grandmaster: 34,
+      easy: 6,
+      normal: 12,
+      hard: 18,
+      grandmaster: 24,
     };
     const initDelayByDiff: Record<Difficulty, number> = {
-      easy: 14,
-      normal: 10,
-      hard: 7.5,
-      grandmaster: 5.5,
+      easy: 18,
+      normal: 13,
+      hard: 9.5,
+      grandmaster: 7.5,
     };
     this.nodeById.clear();
     for (const n of this.nodes) {
@@ -3145,7 +3147,7 @@ export class PointWarEngine {
       if (!demoMode && faction === 'player') continue;
       this.aiBrains.push({
         faction,
-        timer: 0.7 + Math.random() * 0.9,
+        timer: 1.0 + Math.random() * 1.1,
         personality: personalities[pIdx++ % personalities.length],
         weaponEnergy: initEnergyByDiff[this.difficulty],
         weaponCooldowns: {
@@ -3156,7 +3158,7 @@ export class PointWarEngine {
           minefield: 0,
           frenzy: 0,
         },
-        weaponTimer: initDelayByDiff[this.difficulty] + Math.random() * 4.0,
+        weaponTimer: initDelayByDiff[this.difficulty] + Math.random() * 5.0,
       });
     }
 
@@ -3174,10 +3176,10 @@ export class PointWarEngine {
 
   private getMoraleMultipliers(): { speed: number; power: number; prod: number } {
     const tier = this.getMoraleTier();
-    if (tier === 1) return { speed: 1.08, power: 1.08, prod: 1.0 };
-    if (tier === 2) return { speed: 1.15, power: 1.16, prod: 1.1 };
-    if (tier === 3) return { speed: 1.22, power: 1.24, prod: 1.18 };
-    if (tier === 4) return { speed: 1.3, power: 1.35, prod: 1.25 };
+    if (tier === 1) return { speed: 1.04, power: 1.05, prod: 1.0 };
+    if (tier === 2) return { speed: 1.08, power: 1.1, prod: 1.05 };
+    if (tier === 3) return { speed: 1.12, power: 1.15, prod: 1.09 };
+    if (tier === 4) return { speed: 1.16, power: 1.2, prod: 1.12 };
     return { speed: 1, power: 1, prod: 1 };
   }
 
@@ -3286,6 +3288,7 @@ export class PointWarEngine {
 
     src.units -= count;
     src.pulseScale = 0.88;
+    src.fortifySec = 0;
 
     const stats = NODE_STATS[src.kind];
     const morale = src.owner === 'player' ? this.getMoraleMultipliers() : { speed: 1, power: 1, prod: 1 };
@@ -3293,7 +3296,7 @@ export class PointWarEngine {
     const vis = this.getFactionVisual(src.owner);
 
     const dist = Math.hypot(target.x - src.x, target.y - src.y);
-    const transportSpeed = 148;
+    const transportSpeed = 78;
 
     this.aircraft.push({
       id: this.nextAircraftId++,
@@ -3314,7 +3317,7 @@ export class PointWarEngine {
       cargoShape: stats.unitShape,
       fireCooldown: 99,
       life: 0,
-      maxLife: Math.max(9.5, dist / transportSpeed + 4.5),
+      maxLife: Math.max(10.5, dist / transportSpeed + 5.0),
       orbitAngle: 0,
       payloadDropped: false,
     });
@@ -3329,7 +3332,7 @@ export class PointWarEngine {
         owner: src.owner,
         count,
         air: true,
-        dur: Number(Math.max(0.5, Math.min(9, dist / 148)).toFixed(2)),
+        dur: Number(Math.max(0.5, Math.min(12, dist / transportSpeed)).toFixed(2)),
       });
     }
     return count;
@@ -3384,6 +3387,7 @@ export class PointWarEngine {
 
     src.units -= count;
     src.pulseScale = 0.88;
+    src.fortifySec = 0;
 
     const stats = NODE_STATS[src.kind];
     const formation = this.resolveFormationForOwner(src.owner, count, src, target);
@@ -3393,12 +3397,12 @@ export class PointWarEngine {
     const formationPowerBonus =
       formation === 'arrow' ? 1.1 : formation === 'squad' ? 1.08 : 1.0;
 
-    const overdriveMult = this.isFactionOverdrive(src.owner) ? 1.22 : 1;
+    const overdriveMult = this.isFactionOverdrive(src.owner) ? 1.14 : 1;
     const blitzSpeedMult =
-      !this.isDemo && src.owner === 'player' && this.playerDoctrine === 'blitz' ? 1.14 : 1;
+      !this.isDemo && src.owner === 'player' && this.playerDoctrine === 'blitz' ? 1.1 : 1;
     const speedMult =
       (!this.isDemo && src.owner === 'player'
-        ? 1 + this.playerUpgrades.speed * 0.07
+        ? 1 + this.playerUpgrades.speed * 0.04
         : 1) *
       blitzSpeedMult *
       morale.speed *
@@ -3419,8 +3423,8 @@ export class PointWarEngine {
           : count > 24
             ? 11.5
             : 13.5;
-    const arsenalScale = src.kind === 'arsenal' ? 0.86 : 1;
-    const intervalBase = Math.max(0.055, Math.min(0.165, (baseGapPx / Math.max(40, speed)) * arsenalScale));
+    const arsenalScale = src.kind === 'arsenal' ? 0.88 : 1;
+    const intervalBase = Math.max(0.075, Math.min(0.22, (baseGapPx / Math.max(26, speed)) * arsenalScale));
 
     this.pendingDispatches.push({
       owner: src.owner,
@@ -3488,10 +3492,10 @@ export class PointWarEngine {
   private getNodeCap(node: GameNode): number {
     const base = NODE_STATS[node.kind].baseCap * LEVEL_MULTIPLIER[node.level].cap;
     const fortressCap =
-      !this.isDemo && node.owner === 'player' && this.playerDoctrine === 'fortress' ? 1.15 : 1;
+      !this.isDemo && node.owner === 'player' && this.playerDoctrine === 'fortress' ? 1.12 : 1;
     const capMult =
       !this.isDemo && node.owner === 'player'
-        ? (1 + this.playerUpgrades.capacity * 0.1) * fortressCap
+        ? (1 + this.playerUpgrades.capacity * 0.07) * fortressCap
         : 1;
     return Math.round(base * capMult);
   }
@@ -3504,8 +3508,8 @@ export class PointWarEngine {
       const dist = Math.hypot(other.x - node.x, other.y - node.y);
       const auraRange = 285 + (other.level - 1) * 45;
       if (dist <= auraRange) {
-        const techBonus = !this.isDemo && node.owner === 'player' ? (this.playerUpgrades.laserTech ?? 0) * 0.03 : 0;
-        boost = Math.max(boost, 1.25 + (other.level - 1) * 0.1 + techBonus);
+        const techBonus = !this.isDemo && node.owner === 'player' ? (this.playerUpgrades.laserTech ?? 0) * 0.02 : 0;
+        boost = Math.max(boost, 1.18 + (other.level - 1) * 0.08 + techBonus);
       }
     }
     return boost;
@@ -3533,26 +3537,123 @@ export class PointWarEngine {
     return false;
   }
 
+  private getFactionTacticalBalance(faction: FactionId): {
+    isLastStand: boolean;
+    isOverextended: boolean;
+    prodMult: number;
+    armorMult: number;
+    myNodes: number;
+    leaderNodes: number;
+    totalOwned: number;
+  } {
+    if (faction === 'neutral' || this.isDemo) {
+      return {
+        isLastStand: false,
+        isOverextended: false,
+        prodMult: 1,
+        armorMult: 1,
+        myNodes: 0,
+        leaderNodes: 0,
+        totalOwned: 0,
+      };
+    }
+    const counts = new Map<FactionId, number>();
+    let totalOwned = 0;
+    for (const n of this.nodes) {
+      if (n.owner === 'neutral') continue;
+      totalOwned++;
+      counts.set(n.owner, (counts.get(n.owner) ?? 0) + 1);
+    }
+    const myNodes = counts.get(faction) ?? 0;
+    let leaderNodes = 0;
+    for (const c of counts.values()) {
+      if (c > leaderNodes) leaderNodes = c;
+    }
+
+    if (totalOwned < 4 || myNodes === 0) {
+      return {
+        isLastStand: false,
+        isOverextended: false,
+        prodMult: 1,
+        armorMult: 1,
+        myNodes,
+        leaderNodes,
+        totalOwned,
+      };
+    }
+
+    // Last-Stand comeback surge when cornered by a dominant leader
+    const isLastStand =
+      leaderNodes >= 4 &&
+      myNodes <= Math.max(2, Math.floor(totalOwned * 0.25)) &&
+      leaderNodes >= myNodes * 2;
+    // Supply-line overextension when a single empire holds >=58% of captured bases
+    const share = myNodes / Math.max(1, totalOwned);
+    const isOverextended = totalOwned >= 5 && share >= 0.58 && myNodes > leaderNodes * 0.9;
+
+    const prodMult = isLastStand
+      ? myNodes === 1
+        ? 1.38
+        : 1.28
+      : isOverextended
+        ? share >= 0.74
+          ? 0.76
+          : 0.86
+        : 1;
+    const armorMult = isLastStand ? 1.26 : 1;
+
+    return {
+      isLastStand,
+      isOverextended,
+      prodMult,
+      armorMult,
+      myNodes,
+      leaderNodes,
+      totalOwned,
+    };
+  }
+
   private getNodeRate(node: GameNode): number {
     const base = NODE_STATS[node.kind].baseRate * LEVEL_MULTIPLIER[node.level].rate;
     const radarMult = this.getRadarProdMultiplier(node);
-    const frenzyMult = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.4 : 1;
+    const frenzyMult = this.isPointInFrenzyZone(node.x, node.y, node.owner) ? 1.22 : 1;
     if (node.owner === 'neutral') {
       return base;
     }
-    const paceMult = 0.86;
+    const paceMult = this.isDemo
+      ? 0.52
+      : this.matchMode === 'campaign'
+        ? 0.34
+        : 0.41;
+    const balance = this.getFactionTacticalBalance(node.owner);
     if (node.owner === 'player') {
-      const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.08 : 1;
+      const prodMult = !this.isDemo ? 1 + this.playerUpgrades.production * 0.05 : 1;
       const blitzNodeMult =
         !this.isDemo &&
         this.playerDoctrine === 'blitz' &&
         (node.kind === 'spire' || node.kind === 'arsenal' || node.kind === 'outpost')
-          ? 1.12
+          ? 1.09
           : 1;
       const moraleProd = this.getMoraleMultipliers().prod;
-      return base * paceMult * prodMult * blitzNodeMult * moraleProd * radarMult * frenzyMult;
+      return (
+        base *
+        paceMult *
+        prodMult *
+        blitzNodeMult *
+        moraleProd *
+        radarMult *
+        frenzyMult *
+        balance.prodMult
+      );
     }
-    return base * paceMult * DIFFICULTY_PARAMS[this.difficulty].aiProdMult * radarMult * frenzyMult;
+    return (
+      base *
+      paceMult *
+      DIFFICULTY_PARAMS[this.difficulty].aiProdMult *
+      radarMult *
+      frenzyMult *
+      balance.prodMult
+    );
   }
 
   private pointToSegDistSq(
@@ -3923,6 +4024,9 @@ export class PointWarEngine {
       }
 
       if (node.owner !== 'neutral' && !this.matchEnded) {
+        if (!node.telegraph) {
+          node.fortifySec = Math.min(10, (node.fortifySec ?? 0) + dt);
+        }
         const cap = this.getNodeCap(node);
         if (node.units < cap) {
           const rate = this.getNodeRate(node);
@@ -3943,9 +4047,9 @@ export class PointWarEngine {
           if (!tgt || tgt.id === node.id) {
             node.rallyTargetId = null;
           } else {
-            node.rallyTimer = (node.rallyTimer ?? 1.4) - dt;
+            node.rallyTimer = (node.rallyTimer ?? 1.8) - dt;
             if (node.rallyTimer <= 0) {
-              node.rallyTimer = this.playerDoctrine === 'logistics' ? 1.15 : 1.45;
+              node.rallyTimer = this.playerDoctrine === 'logistics' ? 1.45 : 1.85;
               const minReserve = Math.max(12, Math.min(cap * 0.45, 28));
               if (node.units >= minReserve && !node.telegraph) {
                 const sent = this.queueDispatch(node, tgt, 0.5);
@@ -4159,8 +4263,8 @@ export class PointWarEngine {
       const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
       const inFrenzy = this.isPointInFrenzyZone(u.x, u.y, u.owner);
       if (inFrenzy) u.buffed = true;
-      const frenzySpeedFactor = inFrenzy ? 1.38 : u.buffed ? 1.2 : 1;
-      const overdriveFactor = this.isFactionOverdrive(u.owner) ? 1.22 : 1;
+      const frenzySpeedFactor = inFrenzy ? 1.22 : u.buffed ? 1.12 : 1;
+      const overdriveFactor = this.isFactionOverdrive(u.owner) ? 1.14 : 1;
       const speedFactor = empFrozen
         ? 0.12
         : waterFactor * terrainSpeedFactor * weatherFactor * frenzySpeedFactor * overdriveFactor;
@@ -4213,8 +4317,8 @@ export class PointWarEngine {
               const dx = a.x - b.x;
               const dy = a.y - b.y;
               if (dx * dx + dy * dy <= clashDistSq) {
-                const aBuff = a.buffed ? 1.35 : 1;
-                const bBuff = b.buffed ? 1.35 : 1;
+                const aBuff = a.buffed ? 1.22 : 1;
+                const bBuff = b.buffed ? 1.22 : 1;
                 const aStrength = a.hp * aBuff;
                 const bStrength = b.hp * bBuff;
                 a.hp -= bStrength / aBuff;
@@ -4225,9 +4329,9 @@ export class PointWarEngine {
 
                 if (!this.isDemo) {
                   if (a.alive && !b.alive && a.owner === 'player') {
-                    this.moralePoints = Math.min(100, this.moralePoints + 1.6);
+                    this.moralePoints = Math.min(100, this.moralePoints + 0.7);
                   } else if (b.alive && !a.alive && b.owner === 'player') {
-                    this.moralePoints = Math.min(100, this.moralePoints + 1.6);
+                    this.moralePoints = Math.min(100, this.moralePoints + 0.7);
                   }
                 }
 
@@ -4353,22 +4457,53 @@ export class PointWarEngine {
   }
 
   private resolveUnitArrival(unit: SquadUnit, target: GameNode) {
-    const effectivePower = Math.max(0.25, unit.hp) * (unit.buffed ? 1.35 : 1);
+    const basePower = Math.max(0.25, unit.hp) * (unit.buffed ? 1.22 : 1);
     if (unit.owner === target.owner) {
       // Friendly reinforce
       const cap = this.getNodeCap(target);
-      target.units = Math.min(cap + 25, target.units + effectivePower);
+      target.units = Math.min(cap + 25, target.units + basePower);
       target.pulseScale = Math.min(1.14, target.pulseScale + 0.032);
     } else {
-      // Combat damage scaled by Citadel armor, Iron Shield dome, Fortress Doctrine, and Reinforced Walls upgrade
+      // Tactical Flanking (Pincer crossfire +22% when hit from a different origin within 3.5s) & Exposed Garrison (+12%)
+      const isPincer =
+        !this.isDemo &&
+        target.lastHitFaction === unit.owner &&
+        target.lastHitFromId !== undefined &&
+        target.lastHitFromId !== unit.fromId &&
+        this.elapsedSec - (target.lastHitAt ?? -99) <= 3.5;
+      const isExposed = target.owner !== 'neutral' && target.units < 8;
+      const pincerMult = isPincer ? 1.22 : 1;
+      const exposedMult = isExposed ? 1.12 : 1;
+      const effectivePower = basePower * pincerMult * exposedMult;
+
+      if (isPincer && Math.random() < 0.22) {
+        this.spawnShockwave(target.x, target.y, target.radius + 26, '#f59e0b', 2.0);
+        this.spawnCallout(target.x, target.y - target.radius - 10, 'HỢP KÍCH +22%', '#fde047');
+      }
+      target.lastHitFaction = unit.owner;
+      target.lastHitFromId = unit.fromId;
+      target.lastHitAt = this.elapsedSec;
+
+      // Combat damage scaled by Citadel armor, Entrenchment, Last-Stand Defense, Iron Shield, and Upgrades
       const armorUpgrade =
         !this.isDemo && target.owner === 'player'
-          ? (1 + this.playerUpgrades.armor * 0.07) *
-            (this.playerDoctrine === 'fortress' ? 1.15 : 1)
+          ? (1 + this.playerUpgrades.armor * 0.05) *
+            (this.playerDoctrine === 'fortress' ? 1.12 : 1)
           : 1;
-      const frenzyShield = this.isPointInFrenzyZone(target.x, target.y, target.owner) ? 1.45 : 1;
+      const entrenchArmor =
+        !this.isDemo && target.owner !== 'neutral' && (target.fortifySec ?? 0) >= 4
+          ? 1 + Math.min(0.24, (((target.fortifySec ?? 0) - 4) / 6) * 0.24)
+          : 1;
+      const defenderBalance = this.getFactionTacticalBalance(target.owner);
+      const frenzyShield = this.isPointInFrenzyZone(target.x, target.y, target.owner) ? 1.28 : 1;
       const highlandDef = this.getTerrainZoneAt(target.x, target.y) === 'highland' ? 1.18 : 1;
-      const defense = NODE_STATS[target.kind].defenseMult * armorUpgrade * frenzyShield * highlandDef;
+      const defense =
+        NODE_STATS[target.kind].defenseMult *
+        armorUpgrade *
+        entrenchArmor *
+        defenderBalance.armorMult *
+        frenzyShield *
+        highlandDef;
       const damage = effectivePower / defense;
       target.units -= damage;
       target.hitFlash = Math.min(1, target.hitFlash + 0.35);
@@ -4379,9 +4514,17 @@ export class PointWarEngine {
 
       if (target.units <= 0) {
         const previousOwner = target.owner;
+        const attackerBalance = this.getFactionTacticalBalance(unit.owner);
+        const isUnderdogComeback =
+          !this.isDemo &&
+          previousOwner !== 'neutral' &&
+          attackerBalance.leaderNodes >= 3 &&
+          attackerBalance.myNodes <= Math.floor(attackerBalance.leaderNodes * 0.65);
+
         target.owner = unit.owner;
-        target.units = Math.max(1, Math.abs(target.units));
+        target.units = Math.max(1, Math.abs(target.units)) + (isUnderdogComeback ? 5 : 0);
         target.prodProgress = 0;
+        target.fortifySec = 0;
         target.telegraph = undefined;
         target.rallyTargetId = null;
         target.pulseScale = 1.26;
@@ -4402,16 +4545,26 @@ export class PointWarEngine {
           if (unit.owner === 'player') {
             this.playerNodesCaptured += 1;
             const moraleGain = Math.round(
-              (isHeavy ? 30 : 24) * (this.playerDoctrine === 'blitz' ? 1.25 : 1)
+              ((isHeavy ? 18 : 13) + (isUnderdogComeback ? 14 : 0)) *
+                (this.playerDoctrine === 'blitz' ? 1.2 : 1)
             );
             this.moralePoints = Math.min(100, this.moralePoints + moraleGain);
             this.captureComboCount =
               this.captureComboTimer > 0 ? Math.min(9, this.captureComboCount + 1) : 1;
             this.captureComboTimer = 9.0;
-            const bonusEnergy = 7 + Math.min(15, (this.captureComboCount - 1) * 4);
+            const bonusEnergy =
+              3 + Math.min(8, (this.captureComboCount - 1) * 2) + (isUnderdogComeback ? 10 : 0);
             this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + bonusEnergy);
 
-            if (this.captureComboCount >= 2) {
+            if (isUnderdogComeback) {
+              this.spawnCallout(
+                target.x,
+                target.y - target.radius - 16,
+                `COMEBACK +5 / +${bonusEnergy}⚡`,
+                '#fde047'
+              );
+              this.spawnShockwave(target.x, target.y, target.radius + 70, '#fde047', 3.0);
+            } else if (this.captureComboCount >= 2) {
               this.spawnCallout(
                 target.x,
                 target.y - target.radius - 14,
@@ -4422,8 +4575,22 @@ export class PointWarEngine {
             } else {
               this.spawnCallout(target.x, target.y - target.radius - 10, '+1', vis.bright);
             }
-          } else if (previousOwner === 'player') {
-            this.moralePoints = Math.max(0, this.moralePoints - 16);
+          } else {
+            if (isUnderdogComeback) {
+              const brain = this.aiBrains.find((b) => b.faction === unit.owner);
+              if (brain) {
+                brain.weaponEnergy = Math.min(100, brain.weaponEnergy + 12);
+              }
+              this.spawnCallout(target.x, target.y - target.radius - 14, 'LẬT KÈO!', vis.bright);
+            }
+            if (previousOwner === 'player') {
+              this.moralePoints = Math.max(0, this.moralePoints - 14);
+              const playerBal = this.getFactionTacticalBalance('player');
+              if (playerBal.isLastStand || playerBal.myNodes <= 2) {
+                this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + 10);
+                this.spawnCallout(target.x, target.y - target.radius - 12, 'QUYẾT TỬ +10⚡', '#fde047');
+              }
+            }
           }
           if (unit.owner === 'player' || previousOwner === 'player') {
             audio.playCapture(unit.owner === 'player', isHeavy, this.captureComboCount);
@@ -4478,16 +4645,18 @@ export class PointWarEngine {
       brain.timer -= dt;
       if (brain.timer > 0) continue;
 
-      // Reset timer with organic variance
-      brain.timer = params.aiDecisionInterval * (0.72 + Math.random() * 0.56);
+      const aiBalance = this.getFactionTacticalBalance(brain.faction);
+      // Cornered AI thinks faster & fights harder for comebacks; dominant AI pauses between waves
+      const cadenceMult = aiBalance.isLastStand ? 0.78 : aiBalance.isOverextended ? 1.15 : 1;
+      brain.timer = params.aiDecisionInterval * cadenceMult * (0.76 + Math.random() * 0.48);
 
       const myNodes = this.nodes.filter((n) => n.owner === brain.faction && !n.telegraph);
       if (myNodes.length === 0) continue;
 
-      // 1. Consider upgrading a strong backline node
+      // 1. Consider upgrading a strong backline node when holding safely
       if (Math.random() < params.aiUpgradeChance) {
         const upgradeCandidate = myNodes.find(
-          (n) => n.level < 3 && n.units >= UPGRADE_COST[n.level as 1 | 2] + 10
+          (n) => n.level < 3 && n.units >= UPGRADE_COST[n.level as 1 | 2] + 12
         );
         if (upgradeCandidate) {
           this.tryUpgradeNode(upgradeCandidate);
@@ -4503,7 +4672,7 @@ export class PointWarEngine {
       }
 
       const endangered = myNodes
-        .filter((n) => (incomingDanger.get(n.id) ?? 0) > n.units * 0.75)
+        .filter((n) => (incomingDanger.get(n.id) ?? 0) > n.units * 0.7)
         .sort((a, b) => (incomingDanger.get(b.id) ?? 0) - (incomingDanger.get(a.id) ?? 0))[0];
 
       if (endangered) {
@@ -4515,14 +4684,19 @@ export class PointWarEngine {
               Math.hypot(b.x - endangered.x, b.y - endangered.y)
           )[0];
         if (helper) {
-          this.queueDispatch(helper, endangered, 0.55);
+          this.queueDispatch(helper, endangered, 0.58);
           continue;
         }
       }
 
-      // 3. Pick best offensive source & target
+      // 3. Pick best offensive source & target (wait for stronger tactical waves unless punishing an exposed node)
+      const minLaunchUnits = aiBalance.isLastStand
+        ? 11
+        : brain.personality === 'fortress'
+          ? 24
+          : 16;
       const readySources = myNodes
-        .filter((n) => n.units >= (brain.personality === 'fortress' ? 20 : 12))
+        .filter((n) => n.units >= minLaunchUnits)
         .sort((a, b) => b.units - a.units);
 
       if (readySources.length === 0) continue;
@@ -4536,7 +4710,6 @@ export class PointWarEngine {
         const dist = Math.hypot(cand.x - src.x, cand.y - src.y);
 
         if (cand.owner === brain.faction) {
-          // Only reinforce frontline friendly nodes if src is near cap
           if (src.units > this.getNodeCap(src) * 0.85 && cand.units < 18) {
             const score = 20 - dist * 0.04;
             if (score > bestScore) {
@@ -4548,30 +4721,31 @@ export class PointWarEngine {
         }
 
         const effectiveDef = cand.units * NODE_STATS[cand.kind].defenseMult;
-        const attackForce = src.units * 0.65;
+        const attackForce = src.units * 0.68;
         const canTake = attackForce > effectiveDef + 2;
 
-        // Value high-priority node kinds
         const kindValue =
-          cand.kind === 'artillery'
-            ? 32
+          cand.kind === 'artillery' || cand.kind === 'mortar'
+            ? 34
             : cand.kind === 'forge'
-              ? 28
+              ? 30
               : cand.kind === 'citadel'
-                ? 24
+                ? 25
                 : cand.kind === 'spire'
-                  ? 20
+                  ? 21
                   : 14;
 
-        let score = kindValue - dist * 0.055 - effectiveDef * 0.85;
+        let score = kindValue - dist * 0.055 - effectiveDef * 0.82;
         if (cand.owner === 'neutral') {
-          score += brain.personality === 'rusher' ? 18 : 12;
-        } else if (brain.personality === 'opportunist' && cand.units < 12) {
-          score += 24;
+          score += brain.personality === 'rusher' ? 18 : 11;
+        } else {
+          // Punish exposed / over-emptied frontline bases!
+          if (cand.units <= 9) score += 28;
+          else if (brain.personality === 'opportunist' && cand.units < 14) score += 22;
         }
 
         if (canTake) score += 26;
-        else if (Math.random() > params.aiAggression) score -= 40;
+        else if (Math.random() > params.aiAggression) score -= 42;
 
         if (score > bestScore) {
           bestScore = score;
@@ -4581,26 +4755,25 @@ export class PointWarEngine {
 
       if (bestTarget && bestScore > -18) {
         const launchUnits = src.units * 0.65;
-        // Telegraph major attacks (>14 units) when attacking non-demo player or enemy nodes
         if (launchUnits >= 14 && bestTarget.owner !== brain.faction) {
           src.telegraph = {
             targetId: bestTarget.id,
-            remaining: 0.42,
-            duration: 0.42,
+            remaining: 0.62,
+            duration: 0.62,
           };
         } else {
-          this.queueDispatch(src, bestTarget, 0.6);
+          this.queueDispatch(src, bestTarget, 0.62);
         }
 
-        // Coordinated second prong on Hard / Grandmaster!
-        if (
-          (this.difficulty === 'hard' || this.difficulty === 'grandmaster') &&
+        // Coordinated Pincer wave on Hard / Grandmaster OR when AI is fighting for a Last-Stand Comeback!
+        const tryPincer =
           readySources.length >= 2 &&
-          Math.random() < 0.42
-        ) {
+          ((this.difficulty === 'hard' || this.difficulty === 'grandmaster') && Math.random() < 0.45 ||
+            (aiBalance.isLastStand && Math.random() < 0.72));
+        if (tryPincer) {
           const second = readySources[1];
-          if (second.id !== bestTarget.id && second.units >= 16) {
-            this.queueDispatch(second, bestTarget, 0.55, 1);
+          if (second.id !== bestTarget.id && second.units >= 12) {
+            this.queueDispatch(second, bestTarget, 0.58, 1);
           }
         }
       }
@@ -4611,22 +4784,22 @@ export class PointWarEngine {
 
   private updateAiWeapons(dt: number) {
     const regenMultByDiff: Record<Difficulty, number> = {
-      easy: 0.42,
-      normal: 0.68,
-      hard: 0.92,
-      grandmaster: 1.15,
+      easy: 0.4,
+      normal: 0.65,
+      hard: 0.88,
+      grandmaster: 1.08,
     };
     const decisionIntByDiff: Record<Difficulty, number> = {
-      easy: 6.5,
-      normal: 4.5,
-      hard: 3.2,
-      grandmaster: 2.3,
+      easy: 9.5,
+      normal: 7.0,
+      hard: 5.2,
+      grandmaster: 3.8,
     };
     const techMultByDiff: Record<Difficulty, number> = {
-      easy: 0.85,
-      normal: 0.95,
-      hard: 1.05,
-      grandmaster: 1.18,
+      easy: 0.82,
+      normal: 0.92,
+      hard: 1.02,
+      grandmaster: 1.12,
     };
 
     const allWeapons: WeaponId[] = ['airstrike', 'emp', 'orbital', 'paratroop', 'minefield', 'frenzy'];
@@ -4635,8 +4808,12 @@ export class PointWarEngine {
       const myNodes = this.nodes.filter((n) => n.owner === brain.faction);
       if (myNodes.length === 0) continue;
 
+      const aiBalance = this.getFactionTacticalBalance(brain.faction);
+      const comebackEnergyMult = aiBalance.isLastStand ? 1.35 : 1;
       const regen =
-        (3.4 + Math.min(3.6, myNodes.length * 0.35)) * regenMultByDiff[this.difficulty];
+        (1.8 + Math.min(2.0, myNodes.length * 0.2)) *
+        regenMultByDiff[this.difficulty] *
+        comebackEnergyMult;
       brain.weaponEnergy = Math.min(100, brain.weaponEnergy + regen * dt);
 
       for (const wk of allWeapons) {
@@ -5043,6 +5220,8 @@ export class PointWarEngine {
       doctrine: this.playerDoctrine,
       airliftCost: this.getPlayerAirliftCost(),
       fighterCost: this.getPlayerFighterCost(),
+      isLastStand: this.getFactionTacticalBalance('player').isLastStand,
+      isOverextended: this.getFactionTacticalBalance('player').isOverextended,
       inspectedNode: inspectCandidate
         ? {
             id: inspectCandidate.id,
@@ -5151,8 +5330,8 @@ export class PointWarEngine {
 
     // Periodic drop in contested mid-lane territory
     this.crateSpawnTimer -= dt;
-    if (this.crateSpawnTimer <= 0 && this.crates.length < 3) {
-      this.crateSpawnTimer = 13.5 + Math.random() * 5.5;
+    if (this.crateSpawnTimer <= 0 && this.crates.length < 2) {
+      this.crateSpawnTimer = 17.5 + Math.random() * 6.5;
       const wW = this.isPortraitRotated ? WORLD_HEIGHT : WORLD_WIDTH;
       const wH = this.isPortraitRotated ? WORLD_WIDTH : WORLD_HEIGHT;
 
@@ -5191,7 +5370,7 @@ export class PointWarEngine {
           y: chosenY,
           kind,
           life: 0,
-          maxLife: 24,
+          maxLife: 26,
           bobPhase: Math.random() * Math.PI * 2,
         });
         this.spawnShockwave(chosenX, chosenY, 44, '#f59e0b', 2.2);
@@ -5236,11 +5415,11 @@ export class PointWarEngine {
 
     if (owner === 'player') {
       audio.playCratePickup();
-      const logisticsMult = !this.isDemo && this.playerDoctrine === 'logistics' ? 1.35 : 1;
-      const energyGain = Math.round(28 * logisticsMult);
-      const reinforceGain = Math.round(12 * logisticsMult);
-      const moraleGain = Math.round(24 * logisticsMult);
-      const overdriveGain = !this.isDemo && this.playerDoctrine === 'logistics' ? 11.5 : 8.5;
+      const logisticsMult = !this.isDemo && this.playerDoctrine === 'logistics' ? 1.25 : 1;
+      const energyGain = Math.round(18 * logisticsMult);
+      const reinforceGain = Math.round(8 * logisticsMult);
+      const moraleGain = Math.round(14 * logisticsMult);
+      const overdriveGain = !this.isDemo && this.playerDoctrine === 'logistics' ? 8.5 : 6.5;
       if (crate.kind === 'energy') {
         this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + energyGain);
         this.spawnCallout(crate.x, crate.y - 16, `+${energyGain}⚡ ENERGY`, '#38bdf8');
@@ -5252,7 +5431,7 @@ export class PointWarEngine {
               Math.hypot(a.x - crate.x, a.y - crate.y) - Math.hypot(b.x - crate.x, b.y - crate.y)
           )[0];
         if (nearest) {
-          nearest.units = Math.min(this.getNodeCap(nearest) + 20, nearest.units + reinforceGain);
+          nearest.units = Math.min(this.getNodeCap(nearest) + 16, nearest.units + reinforceGain);
           nearest.pulseScale = 1.24;
           this.spawnShockwave(nearest.x, nearest.y, nearest.radius + 30, vis.bright, 2.4);
           this.spawnCallout(
@@ -5310,7 +5489,7 @@ export class PointWarEngine {
     } else {
       const brain = this.aiBrains.find((b) => b.faction === owner);
       if (crate.kind === 'energy' && brain) {
-        brain.weaponEnergy = Math.min(100, brain.weaponEnergy + 25);
+        brain.weaponEnergy = Math.min(100, brain.weaponEnergy + 16);
       } else if (crate.kind === 'reinforce') {
         const nearest = this.nodes
           .filter((n) => n.owner === owner)
@@ -5319,11 +5498,11 @@ export class PointWarEngine {
               Math.hypot(a.x - crate.x, a.y - crate.y) - Math.hypot(b.x - crate.x, b.y - crate.y)
           )[0];
         if (nearest) {
-          nearest.units = Math.min(this.getNodeCap(nearest) + 15, nearest.units + 10);
+          nearest.units = Math.min(this.getNodeCap(nearest) + 12, nearest.units + 7);
           nearest.pulseScale = 1.2;
         }
       } else {
-        this.enemyOverdriveSec[owner] = Math.max(this.enemyOverdriveSec[owner] ?? 0, 7.5);
+        this.enemyOverdriveSec[owner] = Math.max(this.enemyOverdriveSec[owner] ?? 0, 6.0);
       }
       this.spawnCallout(crate.x, crate.y - 16, 'CAPTURED', vis.bright);
     }
@@ -5332,10 +5511,10 @@ export class PointWarEngine {
   private updateWeapons(dt: number, realDt: number) {
     if (!this.isDemo) {
       const playerCount = this.nodes.filter((n) => n.owner === 'player').length;
-      const artilleryRegenMult = this.playerDoctrine === 'artillery' ? 1.2 : 1;
+      const artilleryRegenMult = this.playerDoctrine === 'artillery' ? 1.15 : 1;
       const regen =
-        (3.8 + Math.min(4, playerCount * 0.38)) *
-        (1 + (this.playerUpgrades.weapons ?? 0) * 0.06) *
+        (1.9 + Math.min(2.2, playerCount * 0.22)) *
+        (1 + (this.playerUpgrades.weapons ?? 0) * 0.04) *
         artilleryRegenMult;
       this.weaponEnergy = Math.min(this.maxWeaponEnergy, this.weaponEnergy + regen * dt);
       if (this.fighterCooldown > 0) {
@@ -5816,9 +5995,9 @@ export class PointWarEngine {
       if (targetUnit) {
         const isPlayerLaser = !this.isDemo && node.owner === 'player';
         const techLvl = isPlayerLaser ? this.playerUpgrades.laserTech ?? 0 : 0;
-        const fortressFireMult = isPlayerLaser && this.playerDoctrine === 'fortress' ? 0.85 : 1;
+        const fortressFireMult = isPlayerLaser && this.playerDoctrine === 'fortress' ? 0.88 : 1;
         const cd =
-          Math.max(0.2, (0.44 - (node.level - 1) * 0.06) / (1 + techLvl * 0.06)) *
+          Math.max(0.36, (0.68 - (node.level - 1) * 0.08) / (1 + techLvl * 0.05)) *
           fortressFireMult;
         node.fireCooldown = cd;
         node.muzzleFlash = 0.85;
@@ -5907,16 +6086,16 @@ export class PointWarEngine {
 
       if (node.units < 6) continue;
 
-      node.fireCooldown = (node.fireCooldown ?? 1.5) - dt;
+      node.fireCooldown = (node.fireCooldown ?? 1.8) - dt;
       if (node.fireCooldown <= 0 && Math.abs(diff) < 0.42) {
         const isMortar = node.kind === 'mortar';
         const isPlayerBoost = !this.isDemo && node.owner === 'player';
         const artLvl = isPlayerBoost ? this.playerUpgrades.artillery : 0;
         const fortressTurretCd =
-          isPlayerBoost && this.playerDoctrine === 'fortress' ? 0.85 : 1;
+          isPlayerBoost && this.playerDoctrine === 'fortress' ? 0.88 : 1;
         const fortressTurretDmg =
-          isPlayerBoost && this.playerDoctrine === 'fortress' ? 1.15 : 1;
-        const baseCd = (isMortar ? 3.15 : 2.65) - (node.level - 1) * 0.34;
+          isPlayerBoost && this.playerDoctrine === 'fortress' ? 1.12 : 1;
+        const baseCd = (isMortar ? 4.4 : 3.8) - (node.level - 1) * 0.38;
         node.fireCooldown = (baseCd / (1 + artLvl * 0.05)) * fortressTurretCd;
         node.recoil = 1;
         node.muzzleFlash = 1;
@@ -5931,13 +6110,13 @@ export class PointWarEngine {
         const tx = targetX + scatterX;
         const ty = targetY + scatterY;
         const dist = Math.hypot(tx - startX, ty - startY);
-        const duration = Math.max(0.62, Math.min(1.42, dist / (isMortar ? 295 : 335)));
+        const duration = Math.max(0.75, Math.min(1.65, dist / (isMortar ? 245 : 285)));
         const arcHeight = Math.max(isMortar ? 92 : 62, Math.min(185, dist * (isMortar ? 0.48 : 0.36)));
         const damage =
-          ((isMortar ? 5.2 : 3.4) + (node.level - 1) * 1.65) *
-          (1 + artLvl * 0.08) *
+          ((isMortar ? 3.8 : 2.5) + (node.level - 1) * 1.15) *
+          (1 + artLvl * 0.06) *
           fortressTurretDmg;
-        const splashRadius = (isMortar ? 66 : 46) + (node.level - 1) * 9;
+        const splashRadius = (isMortar ? 62 : 44) + (node.level - 1) * 8;
 
         this.shells.push({
           id: this.nextShellId++,
@@ -7259,7 +7438,7 @@ export class PointWarEngine {
     let totalPreviewPower = 0;
     const morale = this.getMoraleMultipliers();
     const formPower = this.playerFormation === 'arrow' ? 1.1 : this.playerFormation === 'squad' ? 1.08 : 1.0;
-    const odPower = this.playerOverdriveSec > 0 ? 1.22 : 1;
+    const odPower = this.playerOverdriveSec > 0 ? 1.14 : 1;
 
     for (const id of this.selectedIds) {
       const src = this.nodeById.get(id);
@@ -7841,6 +8020,28 @@ export class PointWarEngine {
         ctx.arc(0, 0, r + 6.5 * boost, 0, Math.PI * 2);
         ctx.fill();
 
+        const tactBalance = !this.isDemo ? this.getFactionTacticalBalance(node.owner) : null;
+        if (tactBalance?.isLastStand) {
+          const pulse = 0.65 + 0.35 * Math.sin(this.ambientTime * 6.5);
+          ctx.save();
+          ctx.strokeStyle = node.owner === 'player' ? `rgba(217, 119, 6, ${pulse})` : vis.color;
+          ctx.lineWidth = 2.6 * Math.min(1.35, boost);
+          ctx.setLineDash([4, 3]);
+          ctx.lineDashOffset = -this.ambientTime * 22;
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 9.2 * boost, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if ((node.fortifySec ?? 0) >= 6) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(20, 25, 32, 0.32)';
+          ctx.lineWidth = 1.8 * Math.min(1.25, boost);
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 5.2 * boost, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         if (this.isPointInFrenzyZone(node.x, node.y, node.owner)) {
           ctx.save();
           ctx.strokeStyle = node.owner === 'player' ? '#f59e0b' : vis.color;
@@ -7917,7 +8118,7 @@ export class PointWarEngine {
         ctx.fill();
       }
 
-      // 4. High-contrast Charcoal Ink Unit Count Plaque anchored cleanly at the foot of each house
+      // 4. Bold High-contrast Charcoal Ink Unit Count Plaque anchored cleanly at the foot of each house
       const countText = String(Math.floor(node.units));
       const fontSize = Math.round((node.kind === 'citadel' ? 14.5 : 14) * textBoost * 10) / 10;
       ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
@@ -7988,13 +8189,13 @@ export class PointWarEngine {
 
         if (showThreat || showReinforce) {
           const badgeTxt = showThreat ? `-${enemyIn}` : `+${allyIn}`;
-          const badgeScale = Math.min(1.45, Math.max(0.92, textBoost * 0.84));
+          const badgeScale = Math.min(1.24, Math.max(0.86, textBoost * 0.78));
           ctx.font = `800 ${Math.round(11 * badgeScale)}px "JetBrains Mono", monospace`;
           const tw = ctx.measureText(badgeTxt).width;
-          const bw = tw + 10 * badgeScale;
-          const bh = 16 * badgeScale;
-          const bx = r * 0.72;
-          const by = -r * 0.72;
+          const bw = tw + 8 * badgeScale;
+          const bh = 15 * badgeScale;
+          const bx = r * 0.76;
+          const by = -r * 0.76;
 
           ctx.fillStyle = showThreat ? '#dc2626' : '#0284c7';
           ctx.strokeStyle = '#141920';
@@ -8009,11 +8210,11 @@ export class PointWarEngine {
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeTxt, bx, by + 0.5);
         } else if (node.owner === 'player' && cap > 0 && node.units >= cap * 0.98) {
-          const badgeScale = Math.min(1.35, Math.max(0.88, textBoost * 0.8));
-          const bx = r * 0.72;
-          const by = -r * 0.72;
+          const badgeScale = Math.min(1.2, Math.max(0.84, textBoost * 0.76));
+          const bx = r * 0.76;
+          const by = -r * 0.76;
           ctx.font = `800 ${Math.round(9.5 * badgeScale)}px "JetBrains Mono", monospace`;
-          const bw = 28 * badgeScale;
+          const bw = 27 * badgeScale;
           const bh = 14 * badgeScale;
           ctx.fillStyle = '#fef3c7';
           ctx.strokeStyle = '#b45309';

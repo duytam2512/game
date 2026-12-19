@@ -267,13 +267,13 @@ export function GameHud({
   );
   const moraleBonusPct =
     hud.moraleTier === 4
-      ? 35
+      ? 20
       : hud.moraleTier === 3
-        ? 24
+        ? 15
         : hud.moraleTier === 2
-          ? 16
+          ? 10
           : hud.moraleTier === 1
-            ? 8
+            ? 5
             : 0;
   const moraleStarsText =
     '★'.repeat(hud.moraleTier) + '☆'.repeat(4 - hud.moraleTier);
@@ -286,20 +286,20 @@ export function GameHud({
       {/* Top Perimeter Bar (Compact & Collapsible so it never covers bases on phones) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2 sm:gap-3">
-          {/* Top-Left: Sector, Force Counts & Compact Weather */}
-          <div className="surface-hud rounded-xl sm:rounded-lg px-2 sm:px-3 py-1 sm:py-1.5 pointer-events-auto flex-1 min-w-0 max-w-[54vw] sm:max-w-[350px] sm:flex-initial sm:min-w-[244px]">
-            <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs">
-              <div className="flex items-center gap-1.5 min-w-0">
+          {/* Top-Left: Compact Sector, Force Counts & Tactical Status */}
+          <div className="surface-hud rounded-xl sm:rounded-lg px-2 py-1 pointer-events-auto flex-initial min-w-0 max-w-[162px] sm:max-w-[216px] sm:min-w-[168px]">
+            <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
+              <div className="flex items-center gap-1 min-w-0">
                 <span className="font-bold text-[#1f2429] truncate">{title}</span>
                 <span
-                  className="hidden sm:inline font-bold text-[10px] shrink-0"
+                  className="hidden md:inline font-bold text-[9.5px] shrink-0"
                   style={{ color: activeDoctrineDef.accent }}
                   title={language === 'vi' ? activeDoctrineDef.summaryVi : activeDoctrineDef.summaryEn}
                 >
                   · {language === 'vi' ? activeDoctrineDef.shortVi : activeDoctrineDef.shortEn}
                 </span>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 shrink-0">
                 <span className="font-mono-num font-bold text-[#1d4ed8]">
                   {formatTime(hud.elapsedSec)}
                 </span>
@@ -308,12 +308,12 @@ export function GameHud({
                   onClick={() => setCompactHud((v) => !v)}
                   aria-label={compactHud ? t.expandHud : t.collapseHud}
                   title={compactHud ? t.expandHud : t.collapseHud}
-                  className="w-5 h-5 rounded flex items-center justify-center text-[#4f5963] hover:text-[#1f2429] hover:bg-[#e2e1d8]/60 cursor-pointer touch-manipulation"
+                  className="w-4 h-4 rounded flex items-center justify-center text-[#4f5963] hover:text-[#1f2429] hover:bg-[#e2e1d8]/60 cursor-pointer touch-manipulation"
                 >
                   {compactHud ? (
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-3 h-3" />
                   ) : (
-                    <ChevronUp className="w-3.5 h-3.5" />
+                    <ChevronUp className="w-3 h-3" />
                   )}
                 </button>
               </div>
@@ -321,7 +321,7 @@ export function GameHud({
 
             {!compactHud && (
               /* Segmented Force Tug-of-War Bar */
-              <div className="mt-1 h-1.5 w-full bg-[#dcdcd2] rounded-sm overflow-hidden flex border border-[#1f2429]/60">
+              <div className="mt-0.5 h-1 w-full bg-[#dcdcd2] rounded-sm overflow-hidden flex border border-[#1f2429]/55">
                 {hud.activeFactions.map((f) => {
                   const count = hud.factionUnits[f] ?? 0;
                   const pct = totalForce > 0 ? (count / totalForce) * 100 : 0;
@@ -340,19 +340,19 @@ export function GameHud({
               </div>
             )}
 
-            {/* Compact Tabular Faction Counts (+ inline weather badge when collapsed) */}
-            <div className="mt-1 flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-mono-num text-[#4f5963]">
-              <div className="flex items-center flex-wrap gap-x-2 sm:gap-x-3 gap-y-0.5 min-w-0">
+            {/* Compact Tabular Faction Counts */}
+            <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] font-mono-num text-[#4f5963]">
+              <div className="flex items-center flex-wrap gap-x-1.5 sm:gap-x-2 gap-y-0.5 min-w-0">
                 {hud.activeFactions.map((f) => {
                   const vis = resolveFactionVisual(f, playerColorId);
                   const clubIdx = resolveFactionClubLogoIndex(f, playerClubLogoIndex, sectorSeed);
                   const count = hud.factionUnits[f] ?? 0;
                   const nodes = hud.factionNodes[f] ?? 0;
                   return (
-                    <span key={f} className="flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
+                    <span key={f} className="flex items-center gap-0.5 whitespace-nowrap">
                       <ClubCrestBadge
                         index={clubIdx}
-                        size={14}
+                        size={11}
                         color={vis.color}
                         dark={vis.dark}
                         bright={vis.bright}
@@ -360,67 +360,82 @@ export function GameHud({
                       <span className={count === 0 ? 'opacity-40' : 'text-[#1f2429] font-bold'}>
                         {count}
                       </span>
-                      <span className="text-[#697480] hidden sm:inline">({nodes})</span>
+                      <span className="text-[#697480] hidden md:inline">({nodes})</span>
                     </span>
                   );
                 })}
               </div>
               {compactHud && showWeatherRow && (
-                <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#b45309] shrink-0">
+                <span className="flex items-center gap-0.5 text-[9.5px] font-bold text-[#b45309] shrink-0">
                   {hud.weatherType === 'rain' ? (
-                    <CloudRain className="w-3 h-3 text-[#0284c7]" />
+                    <CloudRain className="w-2.5 h-2.5 text-[#0284c7]" />
                   ) : (
-                    <Snowflake className="w-3 h-3 text-[#2563eb]" />
+                    <Snowflake className="w-2.5 h-2.5 text-[#2563eb]" />
                   )}
                   <span>-{weatherPenalty}%</span>
                 </span>
               )}
             </div>
 
-            {/* Single Combined Morale, Overdrive & Weather Line (keeps vertical footprint tiny on mobile) */}
-            {!compactHud && (showMoraleRow || showWeatherRow || hud.overdriveSec > 0) && (
-              <div className="mt-0.5 pt-0.5 border-t border-[#1f2429]/12 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono-num">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {showMoraleRow && (
-                    <span className="text-[#4f5963] font-semibold truncate">
-                      <span className={hud.moraleTier > 0 ? 'text-[#d97706]' : 'text-[#94a3b8]'}>
-                        {moraleStarsText}
-                      </span>{' '}
-                      <strong className="text-[#1f2429]">
-                        {moraleBonusPct > 0 ? `+${moraleBonusPct}%` : `${hud.morale}%`}
-                      </strong>
-                    </span>
-                  )}
-                  {hud.overdriveSec > 0 && (
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#fef3c7] border border-[#d97706]/50 text-[#b45309] font-bold text-[10px] shrink-0">
-                      <Zap className="w-2.5 h-2.5 fill-[#f59e0b]" />
-                      {t.overdriveTag} {Math.ceil(hud.overdriveSec)}s
+            {/* Single Combined Morale, Tactical Status, Overdrive & Weather Line */}
+            {!compactHud &&
+              (showMoraleRow ||
+                showWeatherRow ||
+                hud.overdriveSec > 0 ||
+                hud.isLastStand ||
+                hud.isOverextended) && (
+                <div className="mt-0.5 pt-0.5 border-t border-[#1f2429]/12 flex items-center justify-between gap-1.5 text-[9.5px] sm:text-[10px] font-mono-num">
+                  <div className="flex items-center gap-1 min-w-0 truncate">
+                    {showMoraleRow && (
+                      <span className="text-[#4f5963] font-semibold truncate">
+                        <span className={hud.moraleTier > 0 ? 'text-[#d97706]' : 'text-[#94a3b8]'}>
+                          {moraleStarsText}
+                        </span>{' '}
+                        <strong className="text-[#1f2429]">
+                          {moraleBonusPct > 0 ? `+${moraleBonusPct}%` : `${hud.morale}%`}
+                        </strong>
+                      </span>
+                    )}
+                    {hud.isLastStand && (
+                      <span className="font-sans font-extrabold text-[#b45309] shrink-0">
+                        {t.lastStandTag}
+                      </span>
+                    )}
+                    {!hud.isLastStand && hud.isOverextended && (
+                      <span className="font-sans font-bold text-[#64748b] shrink-0">
+                        {t.supplyStrainTag}
+                      </span>
+                    )}
+                    {hud.overdriveSec > 0 && (
+                      <span className="inline-flex items-center gap-0.5 text-[#b45309] font-bold shrink-0">
+                        <Zap className="w-2.5 h-2.5 fill-[#f59e0b]" />
+                        {t.overdriveTag} {Math.ceil(hud.overdriveSec)}s
+                      </span>
+                    )}
+                  </div>
+
+                  {showWeatherRow && (
+                    <span className="flex items-center gap-0.5 font-semibold text-[#1f2429] shrink-0">
+                      {hud.weatherType === 'rain' ? (
+                        <CloudRain className="w-2.5 h-2.5 text-[#0284c7] shrink-0" />
+                      ) : (
+                        <Snowflake className="w-2.5 h-2.5 text-[#2563eb] shrink-0" />
+                      )}
+                      <span className="hidden md:inline">
+                        {hud.weatherType === 'rain' ? t.weatherRain : t.weatherSnow}
+                      </span>
+                      <span className="text-[#b45309] font-bold">-{weatherPenalty}%</span>
                     </span>
                   )}
                 </div>
-
-                {showWeatherRow && (
-                  <span className="flex items-center gap-1 font-semibold text-[#1f2429] shrink-0">
-                    {hud.weatherType === 'rain' ? (
-                      <CloudRain className="w-3 h-3 text-[#0284c7] shrink-0" />
-                    ) : (
-                      <Snowflake className="w-3 h-3 text-[#2563eb] shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {hud.weatherType === 'rain' ? t.weatherRain : t.weatherSnow}
-                    </span>
-                    <span className="text-[#b45309] font-bold">-{weatherPenalty}%</span>
-                  </span>
-                )}
-              </div>
-            )}
+              )}
           </div>
 
           {/* Top-Right: Tactical Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pointer-events-auto">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 pointer-events-auto">
             {/* Send Ratio Segmented Control (Desktop/Tablet Top-Right) */}
             <div
-              className="surface-hud hidden sm:flex items-center rounded-lg p-1"
+              className="surface-hud hidden sm:flex items-center rounded-lg p-0.5"
               aria-label={t.sendRatio}
             >
               {([0.5, 0.75, 1] as DispatchRatio[]).map((r, idx) => {
@@ -431,7 +446,7 @@ export function GameHud({
                     type="button"
                     onClick={() => onChangeRatio(r)}
                     title={`${Math.round(r * 100)}% (${hotkey})`}
-                    className={`px-2.5 min-h-[38px] text-xs font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                    className={`px-2 min-h-[34px] text-[11px] font-mono-num font-bold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                       ratio === r
                         ? 'bg-[#2563eb] text-white shadow-xs'
                         : 'text-[#4f5963] hover:text-[#1f2429]'
@@ -450,7 +465,7 @@ export function GameHud({
                 onClick={() => setMapMenuOpen((v) => !v)}
                 aria-expanded={mapMenuOpen}
                 title={t.mapViewBtn}
-                className={`min-h-[42px] sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+                className={`min-h-[36px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                   mapMenuOpen ? 'bg-[#1f2429] text-white' : 'bg-[#f6f5ef] hover:bg-[#efeee6] text-[#1f2429]'
                 }`}
               >
@@ -593,7 +608,7 @@ export function GameHud({
                 onClick={onZoomOut}
                 disabled={hud.zoom <= 0.84}
                 aria-label={language === 'vi' ? 'Thu nhỏ bản đồ' : 'Zoom out'}
-                className="min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
+                className="min-h-[32px] min-w-[28px] sm:min-h-[34px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -602,7 +617,7 @@ export function GameHud({
                   type="button"
                   onClick={onResetZoom}
                   title={language === 'vi' ? 'Đặt lại thu phóng (1x)' : 'Reset zoom (1x)'}
-                  className="min-h-[38px] sm:min-h-[40px] px-1.5 text-[11px] font-mono-num font-bold text-[#2563eb] cursor-pointer touch-manipulation"
+                  className="min-h-[32px] sm:min-h-[34px] px-1 text-[10.5px] font-mono-num font-bold text-[#2563eb] cursor-pointer touch-manipulation"
                 >
                   {hud.zoom.toFixed(1)}x
                 </button>
@@ -612,7 +627,7 @@ export function GameHud({
                 onClick={onZoomIn}
                 disabled={hud.zoom >= 2.58}
                 aria-label={language === 'vi' ? 'Phóng to bản đồ' : 'Zoom in'}
-                className="min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
+                className="min-h-[32px] min-w-[28px] sm:min-h-[34px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[#1f2429] disabled:opacity-35 active:bg-[#e2e1d8] cursor-pointer touch-manipulation"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -623,7 +638,7 @@ export function GameHud({
               type="button"
               onClick={onToggleSpeed}
               title={`${t.speed} (S)`}
-              className={`min-h-[42px] sm:min-h-[44px] px-2 sm:px-3.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+              className={`min-h-[36px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-mono-num font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                 speed === 0.75
                   ? 'bg-[#0284c7] text-white'
                   : speed === 1
@@ -653,9 +668,9 @@ export function GameHud({
               type="button"
               onClick={onPause}
               aria-label={t.pause}
-              className="btn-ink-paper min-h-[42px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+              className="btn-ink-paper min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] sm:px-3 flex items-center justify-center gap-1 rounded-xl sm:rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
             >
-              <Pause className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <Pause className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t.pause}</span>
             </button>
           </div>

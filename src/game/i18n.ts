@@ -253,6 +253,8 @@ export interface Translations {
   dailyClaimedBtn: string;
   dailyInProgressTag: string;
   dailyFooterHint: string;
+  lastStandTag: string;
+  supplyStrainTag: string;
 }
 
 export const I18N: Record<Language, Translations> = {
@@ -593,6 +595,8 @@ export const I18N: Record<Language, Translations> = {
     dailyClaimedBtn: 'Đã nhận',
     dailyInProgressTag: 'Đang thực hiện',
     dailyFooterHint: 'Tự làm mới sang ngày mới theo đồng hồ trên thiết bị (100% ngoại tuyến).',
+    lastStandTag: 'Quyết tử +25%',
+    supplyStrainTag: 'Giãn tiếp tế',
   },
   en: {
     subtitle: 'Offline real-time node conquest strategy · Local ranked leaderboards',
@@ -931,6 +935,8 @@ export const I18N: Record<Language, Translations> = {
     dailyClaimedBtn: 'Claimed',
     dailyInProgressTag: 'In Progress',
     dailyFooterHint: 'Refreshes daily using your local device date (100% offline).',
+    lastStandTag: 'Last Stand +25%',
+    supplyStrainTag: 'Extended',
   },
 };
 

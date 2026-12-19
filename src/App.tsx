@@ -79,7 +79,7 @@ const DEFAULT_HUD: HudSnapshot = {
   playerNodesCaptured: 0,
   firstMoveMade: false,
   zoom: 1,
-  weaponEnergy: 45,
+  weaponEnergy: 22,
   maxWeaponEnergy: 100,
   activeWeapon: null,
   weaponCooldowns: { airstrike: 0, emp: 0, orbital: 0, paratroop: 0, minefield: 0, frenzy: 0 },
@@ -105,6 +105,8 @@ const DEFAULT_HUD: HudSnapshot = {
   doctrine: 'blitz',
   airliftCost: 10,
   fighterCost: 22,
+  isLastStand: false,
+  isOverextended: false,
   inspectedNode: null,
 };
 
@@ -290,7 +292,7 @@ export default function App() {
         titleEn: isEndless ? sector.nameEn : `${numTag}. ${sector.nameEn}`,
         titleVi: isEndless ? sector.nameVi : `${numTag}. ${sector.nameVi}`,
         difficulty: sector.difficulty,
-        parTimeSec: sector.parTimeSec,
+        parTimeSec: Math.round(sector.parTimeSec * (isEndless ? 1.75 : 1.95)),
         factionsCount: sector.factionsCount,
         terrain: resolved.terrain,
         customSeed,
@@ -364,7 +366,7 @@ export default function App() {
         titleEn: `Skirmish ${cfg.factionsCount}P${presetEn}`,
         titleVi: `Đấu Nhanh ${cfg.factionsCount} Phe${presetVi}`,
         difficulty: cfg.difficulty,
-        parTimeSec,
+        parTimeSec: Math.round(parTimeSec * 1.75),
         factionsCount: cfg.factionsCount,
         skirmishConfig: cfg,
         terrain,
@@ -462,7 +464,13 @@ export default function App() {
     audio.playClick();
     setSpeed((prev) => {
       const next: GameSpeed =
-        prev === 1 ? 0.75 : prev === 0.75 ? 1.5 : prev === 1.5 ? 2 : 1;
+        prev === 1
+          ? 0.75
+          : prev === 0.75
+            ? 1.5
+            : prev === 1.5
+              ? 2
+              : 1;
       return next;
     });
   }, []);

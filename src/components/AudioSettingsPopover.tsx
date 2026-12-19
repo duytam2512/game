@@ -121,7 +121,7 @@ export function AudioSettingsControl({
         aria-expanded={open}
         aria-label={t.audioSettingsTitle}
         title={t.audioSettingsTitle}
-        className={`min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
+        className={`min-h-[36px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl sm:rounded-lg border-[1.5px] border-[#1f2429] shadow-[2px_2px_0_#1f2429] text-xs font-bold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
           open
             ? 'bg-[#1f2429] text-white'
             : allMuted
