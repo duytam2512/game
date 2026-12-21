@@ -65,7 +65,7 @@ export type EngineRecordedReplay = Omit<MatchReplay, 'id' | 'timestamp' | 'stars
 
 import mapTextureUrl from '../assets/images/architectural_ink_sketch_map_1796095754117.jpg';
 
-const BASE_UNIT_SPEED = 23;
+const BASE_UNIT_SPEED = 38;
 const MAP_LAYOUT_SPREAD = 1.34;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 36;
@@ -3328,7 +3328,7 @@ export class PointWarEngine {
     const vis = this.getFactionVisual(src.owner);
 
     const dist = Math.hypot(target.x - src.x, target.y - src.y);
-    const transportSpeed = 78;
+    const transportSpeed = 98;
 
     this.aircraft.push({
       id: this.nextAircraftId++,
@@ -3456,7 +3456,7 @@ export class PointWarEngine {
             ? 11.5
             : 13.5;
     const arsenalScale = src.kind === 'arsenal' ? 0.88 : 1;
-    const intervalBase = Math.max(0.075, Math.min(0.22, (baseGapPx / Math.max(26, speed)) * arsenalScale));
+    const intervalBase = Math.max(0.055, Math.min(0.16, (baseGapPx / Math.max(26, speed)) * arsenalScale));
 
     this.pendingDispatches.push({
       owner: src.owner,
@@ -4281,15 +4281,15 @@ export class PointWarEngine {
       const aimY = baseAimY + (u.aimOffsetY ?? 0) * aimScale;
       const desiredAngle = Math.atan2(aimY - u.y, aimX - u.x);
 
-      const waterFactor = this.isPointInWater(u.x, u.y) ? 0.58 : 1;
+      const waterFactor = this.isPointInWater(u.x, u.y) ? 0.65 : 1;
       const terrainZone = this.getTerrainZoneAt(u.x, u.y);
       const terrainSpeedFactor =
         terrainZone === 'marsh'
-          ? 0.64
+          ? 0.7
           : terrainZone === 'highland'
-            ? 0.74
+            ? 0.8
             : terrainZone === 'forest'
-              ? 0.86
+              ? 0.88
               : 1;
       const weatherFactor = this.getWeatherSpeedMultiplier();
       const empFrozen = this.isPointInEmpZone(u.x, u.y, u.owner);
@@ -9724,7 +9724,7 @@ export class PointWarEngine {
     if (this.weatherType === 'clear' || this.weatherIntensity <= 0.02) {
       return 1;
     }
-    const maxPenalty = this.weatherType === 'snow' ? 0.18 : 0.12;
+    const maxPenalty = this.weatherType === 'snow' ? 0.14 : 0.09;
     return 1 - maxPenalty * this.weatherIntensity;
   }
 

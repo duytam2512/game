@@ -478,9 +478,9 @@ export const I18N: Record<Language, Translations> = {
       marsh: 'Đầm lầy',
     },
     terrainDescs: {
-      highland: '+18% giáp & tầm bắn pháo/laser/radar · hành quân dốc chậm hơn (0.74x)',
-      forest: 'Giảm 58% sát thương đạn pháo & không kích · hành quân 0.86x',
-      marsh: 'Bùn lầy làm chậm mạnh tốc độ hành quân (0.64x) — nên dùng Không vận bay qua',
+      highland: '+18% giáp & tầm bắn pháo/laser/radar · hành quân dốc chậm hơn (0.8x)',
+      forest: 'Giảm 58% sát thương đạn pháo & không kích · hành quân 0.88x',
+      marsh: 'Bùn lầy làm chậm tốc độ hành quân (0.7x) — nên dùng Không vận bay qua',
     },
     skirmishTerrainLabel: 'Địa hình linh hoạt & Môi trường',
     skirmishTerrains: {
@@ -818,9 +818,9 @@ export const I18N: Record<Language, Translations> = {
       marsh: 'Marsh',
     },
     terrainDescs: {
-      highland: '+18% base defense & turret/AA range · uphill march 0.74x',
-      forest: 'Absorbs 58% splash damage from shells & airstrikes · march 0.86x',
-      marsh: 'Deep mud slows ground march (0.64x) — fly over with Airlift',
+      highland: '+18% base defense & turret/AA range · uphill march 0.8x',
+      forest: 'Absorbs 58% splash damage from shells & airstrikes · march 0.88x',
+      marsh: 'Deep mud slows ground march (0.7x) — fly over with Airlift',
     },
     skirmishTerrainLabel: 'Flexible Terrain & Environment',
     skirmishTerrains: {
